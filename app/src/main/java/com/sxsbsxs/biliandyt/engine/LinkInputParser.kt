@@ -52,14 +52,22 @@ object LinkInputParser {
 
         val knownBiliIds = extracted.mapNotNull { bilibiliIdentity(it.second) }.toMutableSet()
         bvidPattern.findAll(input).forEach { match ->
-            val bvid = "BV" + match.value.substring(2)
-            if (knownBiliIds.add("bvid:$bvid")) {
+            val bvid = match.value.uppercase(Locale.ROOT)
+            val baseIdentity = "bvid:$bvid"
+            val alreadyCoveredByUrl = knownBiliIds.any {
+                it == baseIdentity || it.startsWith("$baseIdentity:p")
+            }
+            if (!alreadyCoveredByUrl && knownBiliIds.add(baseIdentity)) {
                 extracted += match.range.first to "https://www.bilibili.com/video/$bvid"
             }
         }
         aidPattern.findAll(input).forEach { match ->
             val aid = match.groupValues.getOrNull(1) ?: return@forEach
-            if (knownBiliIds.add("aid:$aid")) {
+            val baseIdentity = "aid:$aid"
+            val alreadyCoveredByUrl = knownBiliIds.any {
+                it == baseIdentity || it.startsWith("$baseIdentity:p")
+            }
+            if (!alreadyCoveredByUrl && knownBiliIds.add(baseIdentity)) {
                 extracted += match.range.first to "https://www.bilibili.com/video/av$aid"
             }
         }
