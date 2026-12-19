@@ -204,10 +204,12 @@ fun SettingsScreen(
                             SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(notifyOnCompletion = it))
                             }
-                            SettingsSwitchRow("下载归档", "记录已成功下载的视频，之后可跳过重复项目。", youtubeSettings.downloadArchive) {
+                        }
+                        SettingsGroup("YouTube 下载行为") {
+                            SettingsSwitchRow("下载归档", "记录已成功下载的 YouTube 视频，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
                             }
-                            Text("重复任务策略", style = MaterialTheme.typography.titleSmall)
+                            Text("YouTube 重复任务策略", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("overwrite" to "覆盖", "skip" to "跳过", "rename" to "另存副本").forEach { (value, label) ->
                                     FilterChip(selected = youtubeSettings.duplicatePolicy == value,
@@ -215,6 +217,7 @@ fun SettingsScreen(
                                         label = { Text(label) })
                                 }
                             }
+                        }
                         }
 
 
@@ -258,16 +261,20 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                                                 SettingsGroup("Bilibili 文件名模板") {
-                            var videoTemplate by remember(youtubeSettings.biliVideoNameTemplate) { mutableStateOf(youtubeSettings.biliVideoNameTemplate) }
-                            var audioTemplate by remember(youtubeSettings.biliAudioNameTemplate) { mutableStateOf(youtubeSettings.biliAudioNameTemplate) }
-                            var mixedTemplate by remember(youtubeSettings.biliMixedNameTemplate) { mutableStateOf(youtubeSettings.biliMixedNameTemplate) }
-                            OutlinedTextField(videoTemplate, { videoTemplate = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("视频模板") }, supportingText = { Text("可用占位符：{视频标题}、{分P标题}") })
-                            OutlinedTextField(audioTemplate, { audioTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音频模板") })
-                            OutlinedTextField(mixedTemplate, { mixedTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音视频模板") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(
-                                biliVideoNameTemplate = videoTemplate, biliAudioNameTemplate = audioTemplate, biliMixedNameTemplate = mixedTemplate
-                            )) }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
+                            var mixedTemplate by remember(youtubeSettings.biliMixedNameTemplate) {
+                                mutableStateOf(youtubeSettings.biliMixedNameTemplate)
+                            }
+                            OutlinedTextField(
+                                value = mixedTemplate,
+                                onValueChange = { mixedTemplate = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("视频文件名模板") },
+                                supportingText = { Text("当前 Bilibili 引擎对音视频合并任务使用此模板。可用占位符：{视频标题}、{分P标题}。") },
+                                singleLine = true
+                            )
+                            Button(onClick = {
+                                onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = mixedTemplate))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
                             Text("容器扩展名", style = MaterialTheme.typography.titleSmall)
                             Text("由 Bilibili 本次返回的真实媒体容器决定（MP4 / FLV / TS 等）。不提供只改扩展名的伪转换，避免文件后缀与实际封装不一致。",
                                 style = MaterialTheme.typography.bodySmall,
@@ -563,9 +570,6 @@ fun SettingsScreen(
                                 label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
                             Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
                                 modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
-                            SettingsSwitchRow("下载归档", "启用后记录已下载视频，避免重复抓取。", youtubeSettings.downloadArchive) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
-                            }
                         }
                         SettingsGroup("PO Token 获取策略") {
                             Text("策略", style = MaterialTheme.typography.titleSmall)

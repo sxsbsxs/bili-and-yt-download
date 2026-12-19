@@ -83,14 +83,16 @@ class YtDlpDownloadEngine(
             request.addOption("--sponsorblock-mark", settings.sponsorBlockCategories)
         }
         if (settings.formatSort.isNotBlank()) request.addOption("--format-sort", settings.formatSort)
-        if (settings.fetchPotPolicy != "auto") {
-            request.addOption("--extractor-args", "youtube:fetch_pot=${settings.fetchPotPolicy}")
-        }
-        if (settings.playerClient != "default") {
-            request.addOption("--extractor-args", "youtube:player_client=${settings.playerClient}")
-        }
-        if (settings.extractorArgs.isNotBlank()) {
-            request.addOption("--extractor-args", settings.extractorArgs)
+        val youtubeExtractorArgs = buildList {
+            if (settings.fetchPotPolicy != "auto") add("fetch_pot=${settings.fetchPotPolicy}")
+            if (settings.playerClient != "default") add("player_client=${settings.playerClient}")
+        }.joinToString(",")
+        val extractorArgs = buildList {
+            if (youtubeExtractorArgs.isNotBlank()) add("youtube:$youtubeExtractorArgs")
+            if (settings.extractorArgs.isNotBlank()) add(settings.extractorArgs.trim())
+        }.joinToString(";")
+        if (extractorArgs.isNotBlank()) {
+            request.addOption("--extractor-args", extractorArgs)
         }
         if (settings.downloadArchive) {
             val archive = File(appContext.filesDir, "yt-dlp-download-archive.txt")
