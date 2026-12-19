@@ -67,7 +67,14 @@ class YtDlpMetadataProbe(
 
             val python = Python.getInstance()
             val ytDlpModule = python.getModule("yt_dlp")
-            val ydl = ytDlpModule.get("YoutubeDL").call(PyObject.fromJava(options))
+            val optionsDict = python.getBuiltins().callAttr("dict")
+            val optionsMap = optionsDict.asMap()
+            options.forEach { (key, value) ->
+                optionsMap[PyObject.fromJava(key)] = PyObject.fromJava(value)
+            }
+            val youtubeDlClass = ytDlpModule.get("YoutubeDL")
+                ?: throw IllegalStateException("yt-dlp Python 模块缺少 YoutubeDL 类")
+            val ydl = youtubeDlClass.call(optionsDict)
             val rawInfo = ydl.callAttr("extract_info", url, false)
                 ?: throw IllegalStateException("yt-dlp 没有返回媒体信息")
             val safeInfo = ydl.callAttr("sanitize_info", rawInfo)

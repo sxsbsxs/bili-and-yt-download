@@ -3,9 +3,12 @@ package com.sxsbsxs.biliandyt.engine.ytdlp
 import com.sxsbsxs.biliandyt.domain.media.MediaKind
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
 class YtDlpFormatParserTest {
     @Test
     fun parsesVideoOnlyCombinedAndAudioOnlyFormats() {
