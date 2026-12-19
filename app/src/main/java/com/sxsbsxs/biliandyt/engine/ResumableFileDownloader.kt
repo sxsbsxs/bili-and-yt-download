@@ -9,6 +9,11 @@ import java.util.Properties
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -36,7 +41,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         referer: String,
         baseOffset: Long,
         totalBytes: Long?,
-        onProgress: suspend (EngineProgress) -> Unit
+        onProgress: suspend (EngineProgress) -> Unit,
+        maxConnections: Int = 1
     ) {
         require(urls.isNotEmpty()) { "媒体流没有可用下载地址" }
         target.parentFile?.let { check(it.isDirectory || it.mkdirs()) { "无法创建临时下载目录" } }
@@ -49,6 +55,28 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                 )
             )
             return
+        }
+
+        if (expectedBytes >= RANGE_CHUNK_BYTES * 2 && maxConnections > 1 && target.length() == 0L) {
+            try {
+                downloadParallelRanges(
+                    urls = urls.distinct(),
+                    target = target,
+                    expectedBytes = expectedBytes,
+                    referer = referer,
+                    baseOffset = baseOffset,
+                    totalBytes = totalBytes,
+                    maxConnections = maxConnections.coerceIn(1, MAX_CONNECTIONS),
+                    onProgress = onProgress
+                )
+                return
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: IOException) {
+                // Some CDN nodes reject Range requests or throttle large fan-outs.
+                // Discard incomplete range parts and retry through the proven sequential path.
+                cleanupRangeParts(target)
+            }
         }
 
         var lastFailure: IOException? = null
@@ -64,6 +92,159 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         }
         throw lastFailure ?: IOException("所有媒体流地址均下载失败")
     }
+
+    private suspend fun downloadParallelRanges(
+        urls: List<String>,
+        target: File,
+        expectedBytes: Long,
+        referer: String,
+        baseOffset: Long,
+        totalBytes: Long?,
+        maxConnections: Int,
+        onProgress: suspend (EngineProgress) -> Unit
+    ) = coroutineScope {
+        val primaryUrl = urls.first()
+        val metadata = readMetadata(target)
+        val currentFingerprint = fingerprintUrl(primaryUrl)
+        if (metadata.getProperty(KEY_URL) != null &&
+            metadata.getProperty(KEY_URL) != currentFingerprint
+        ) {
+            cleanupRangeParts(target)
+        }
+        saveMetadata(target, primaryUrl, null, null)
+
+        val chunkCount = minOf(
+            maxConnections,
+            ((expectedBytes + RANGE_CHUNK_BYTES - 1L) / RANGE_CHUNK_BYTES)
+                .toInt().coerceAtLeast(1)
+        )
+        val chunkSize = (expectedBytes + chunkCount - 1L) / chunkCount
+        val semaphore = Semaphore(maxConnections)
+        val completedBytes = AtomicLong(0L)
+        val startedAt = System.nanoTime()
+
+        (0 until chunkCount).map { index ->
+            async {
+                val start = index * chunkSize
+                val end = minOf(expectedBytes - 1L, start + chunkSize - 1L)
+                val expectedChunkBytes = end - start + 1L
+                val part = rangePart(target, index)
+
+                if (part.isFile && part.length() == expectedChunkBytes) {
+                    completedBytes.addAndGet(expectedChunkBytes)
+                } else {
+                    part.delete()
+                    val temporary = File(part.parentFile, part.name + ".tmp")
+                    var lastFailure: IOException? = null
+                    var downloaded = false
+                    for (url in urls) {
+                        try {
+                            semaphore.withPermit {
+                                withContext(Dispatchers.IO) {
+                                    val request = Request.Builder()
+                                        .url(url)
+                                        .header("User-Agent", USER_AGENT)
+                                        .header("Referer", referer)
+                                        .header("Accept", "*/*")
+                                        .header("Accept-Encoding", "identity")
+                                        .header("Range", "bytes=$start-$end")
+                                        .get()
+                                        .build()
+                                    client.newCall(request).execute().use { response ->
+                                        if (response.code == 200) {
+                                            throw RangeUnsupportedException("服务器不支持分段 Range 下载")
+                                        }
+                                        if (response.code != 206) {
+                                            throw IOException("分段请求失败：HTTP ${response.code}")
+                                        }
+                                        val range = ContentRange.parse(response.header("Content-Range"))
+                                        if (range == null || range.start != start || range.end != end ||
+                                            (range.total != null && range.total != expectedBytes)
+                                        ) {
+                                            throw RangeUnsupportedException("服务器返回的 Content-Range 不匹配")
+                                        }
+                                        val body = response.body
+                                            ?: throw IOException("分段响应为空")
+                                        FileOutputStream(temporary, false).use { output ->
+                                            body.byteStream().use { input -> input.copyTo(output) }
+                                            output.fd.sync()
+                                        }
+                                        if (temporary.length() != expectedChunkBytes) {
+                                            temporary.delete()
+                                            throw EOFException(
+                                                "分段长度不完整：已下载 ${temporary.length()} / $expectedChunkBytes 字节"
+                                            )
+                                        }
+                                        if (part.exists()) part.delete()
+                                        check(temporary.renameTo(part)) { "无法保存下载分段" }
+                                    }
+                                }
+                            }
+                            downloaded = true
+                            break
+                        } catch (cancelled: CancellationException) {
+                            temporary.delete()
+                            throw cancelled
+                        } catch (unsupported: RangeUnsupportedException) {
+                            temporary.delete()
+                            throw unsupported
+                        } catch (failure: IOException) {
+                            temporary.delete()
+                            lastFailure = failure
+                        }
+                    }
+                    if (!downloaded) {
+                        throw lastFailure ?: IOException("所有媒体地址的分段请求均失败")
+                    }
+                    completedBytes.addAndGet(expectedChunkBytes)
+                }
+
+                val current = completedBytes.get()
+                val elapsed = ((System.nanoTime() - startedAt) / 1_000_000_000.0).coerceAtLeast(0.001)
+                onProgress(
+                    EngineProgress(
+                        downloadedBytes = baseOffset + current,
+                        totalBytes = totalBytes,
+                        bytesPerSecond = (current / elapsed).toLong()
+                    )
+                )
+            }
+        }.awaitAll()
+
+        val assembled = File(target.parentFile, target.name + ".ranges.tmp")
+        FileOutputStream(assembled, false).use { output ->
+            for (index in 0 until chunkCount) {
+                rangePart(target, index).inputStream().use { input -> input.copyTo(output) }
+            }
+            output.fd.sync()
+        }
+        if (target.exists()) target.delete()
+        check(assembled.renameTo(target)) { "无法组装并行下载分段" }
+        cleanupRangeParts(target)
+        metadataFile(target).delete()
+        onProgress(
+            EngineProgress(
+                downloadedBytes = baseOffset + target.length(),
+                totalBytes = totalBytes,
+                bytesPerSecond = 0L
+            )
+        )
+    }
+
+    private fun rangePart(target: File, index: Int): File =
+        File(target.parentFile, target.name + ".range-" + index.toString().padStart(3, '0') + ".part")
+
+    private fun cleanupRangeParts(target: File) {
+        target.parentFile?.listFiles()
+            ?.filter {
+                it.name.startsWith(target.name + ".range-") ||
+                    it.name.startsWith(target.name + ".ranges.tmp")
+            }
+            ?.forEach { it.delete() }
+        metadataFile(target).delete()
+    }
+
+    private class RangeUnsupportedException(message: String) : IOException(message)
 
     private suspend fun downloadFromUrl(
         url: String,
@@ -266,13 +447,14 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         check(temporary.renameTo(destination)) { "无法保存续传校验信息" }
     }
 
-    private data class ContentRange(val start: Long, val total: Long?) {
+    private data class ContentRange(val start: Long, val end: Long, val total: Long?) {
         companion object {
             private val pattern = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""")
             fun parse(value: String?): ContentRange? {
                 val match = value?.let(pattern::matchEntire) ?: return null
                 return ContentRange(
                     start = match.groupValues[1].toLongOrNull() ?: return null,
+                    end = match.groupValues[2].toLongOrNull() ?: return null,
                     total = match.groupValues[3].toLongOrNull()
                 )
             }
@@ -286,6 +468,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         private const val KEY_ETAG = "etag"
         private const val KEY_LAST_MODIFIED = "last_modified"
         private const val PROGRESS_CHUNK = 512L * 1024L
+        private const val RANGE_CHUNK_BYTES = 1024L * 1024L
+        private const val MAX_CONNECTIONS = 256
 
         fun cleanupTaskFiles(directory: File, taskId: String) {
             directory.listFiles()
