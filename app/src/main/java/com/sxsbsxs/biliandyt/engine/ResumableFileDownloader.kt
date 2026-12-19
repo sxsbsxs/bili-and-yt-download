@@ -289,7 +289,7 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         fun cleanupTaskFiles(directory: File, taskId: String) {
             directory.listFiles()
                 ?.filter { file ->
-                    file.name.startsWith("$taskId.") &&
+                    (file.name.startsWith("$taskId.") || file.name.startsWith("$taskId-")) &&
                         (file.name.endsWith(".part") || file.name.endsWith(".part.meta") ||
                             file.name.endsWith(".part.meta.tmp"))
                 }
