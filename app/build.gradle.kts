@@ -55,5 +55,8 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
