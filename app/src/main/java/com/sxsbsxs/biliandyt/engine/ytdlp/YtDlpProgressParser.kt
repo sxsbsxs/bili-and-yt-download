@@ -11,11 +11,11 @@ data class ParsedYtDlpProgress(
 
 /** Parses yt-dlp progress lines without confusing the total-size token for transferred bytes. */
 object YtDlpProgressParser {
-    private val percentPattern = Regex("""(?i)(\\d+(?:\\.\\d+)?)%""")
-    private val speedPattern = Regex("""(?i)([~]?\\d+(?:\\.\\d+)?)\\s*(B|KiB|MiB|GiB|KB|MB|GB)/s""")
-    private val etaPattern = Regex("""(?i)ETA\\s+(\\d{1,2}:\\d{2}(?::\\d{2})?)""")
+    private val percentPattern = Regex("""(?i)(\d+(?:\.\d+)?)%""")
+    private val speedPattern = Regex("""(?i)([~]?\d+(?:\.\d+)?)\s*(B|KiB|MiB|GiB|KB|MB|GB)/s""")
+    private val etaPattern = Regex("""(?i)ETA\s+(\d{1,2}:\d{2}(?::\d{2})?)""")
     private val sizePairPattern = Regex(
-        """(?i)[~]?([\\d.]+)\\s*(B|KiB|MiB|GiB|KB|MB|GB)\\s+of\\s+[~]?([\\d.]+)\\s*(B|KiB|MiB|GiB|KB|MB|GB)"""
+        """(?i)[~]?([\d.]+)\s*(B|KiB|MiB|GiB|KB|MB|GB)\s+of\s+[~]?([\d.]+)\s*(B|KiB|MiB|GiB|KB|MB|GB)"""
     )
 
     fun parse(line: String): ParsedYtDlpProgress {
@@ -58,9 +58,6 @@ object YtDlpProgressParser {
             else -> 0
         }
         return (value * Math.pow(base, exponent.toDouble()))
-            .takeIf(Double::isFinite)
-            ?.toLong()
-            ?.coerceAtLeast(0L)
-            ?: 0L
+            .takeIf(Double::isFinite)?.toLong()?.coerceAtLeast(0L) ?: 0L
     }
 }
