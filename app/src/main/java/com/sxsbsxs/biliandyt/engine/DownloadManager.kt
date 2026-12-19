@@ -130,10 +130,25 @@ class DownloadManager(
         mediaInfo: BiliMediaInfo
     ): List<DownloadTask> {
         require(urls.isNotEmpty()) { "请至少选择一个B站分P。" }
-        val links = urls.flatMap(LinkInputParser::extractUrls).distinctBy { identityForBatch(it) }
+        val links = urls.flatMap { LinkInputParser.extractUrls(it) }
+            .distinctBy { identityForBatch(it) }
         require(links.isNotEmpty() && links.size <= 100) { "B站分P列表无效或超过单次任务上限。" }
         require(links.all(BiliLinkParser::isBilibiliUrl)) { "分P列表包含非B站链接。" }
+        val selectedQn = quality.toIntOrNull()
+            ?: BiliQualityCatalog.fromSelection(quality)?.qn
+            ?: throw IllegalArgumentException("B站画质选择无效，请重新解析视频。")
+        require(mediaInfo.qualities.any { it.qn == selectedQn }) {
+            "该画质不属于本次B站解析结果，请重新解析视频。"
+        }
         val tasks = links.map { link ->
+            val linkedBvid = Regex("BV[0-9A-Za-z]{10}").find(link)?.value
+            val linkedAid = Regex("(?i)(?:/av|[?&]aid=)(\\d+)").find(link)?.groupValues?.get(1)?.toLongOrNull()
+            require(
+                (linkedBvid != null && linkedBvid.equals(mediaInfo.bvid, ignoreCase = true)) ||
+                    (linkedAid != null && linkedAid == mediaInfo.aid)
+            ) {
+                "所选分P链接与本次B站视频信息不匹配，请重新解析。"
+            }
             val pageNumber = runCatching {
                 URI(link).rawQuery.orEmpty().split("&")
                     .firstOrNull { it.substringBefore("=") == "p" }
