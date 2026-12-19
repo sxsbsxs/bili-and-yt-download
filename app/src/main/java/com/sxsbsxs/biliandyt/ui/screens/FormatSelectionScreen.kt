@@ -656,7 +656,6 @@ private fun PlaylistEntryRow(
 }
 
 @Composable
-@Composable
 private fun YoutubeMediaSummary(media: MediaMetadata) {
     Surface(
         Modifier.fillMaxWidth(),
