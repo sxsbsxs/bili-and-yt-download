@@ -21,7 +21,8 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | Link intake | Mixed text, multiple adjacent/newline/Markdown links, raw BV/av identifiers and duplicate removal |
 | Bilibili URL routing | bilibili.com, b23.tv, bili2233.cn and bili2233.ch |
 | Bilibili login | QR generation, scan/confirm polling, expiry handling and local credential clearing; login success requires the expected session cookies |
-| Bilibili media | Video metadata/CID resolution, live playurl quality list, P-page selection, DURL and DASH stream download |
+| Bilibili media | WBI-signed `/x/player/wbi/playurl`, unauthenticated qn=80 request with `fnval=4048` and `try_look=1`, one bounded qn=64 fallback, live quality list, P-page selection, DURL and DASH download |
+| Bilibili WBI | In-memory img/sub key cache, fixed-table mixin key, sorted and filtered URL-encoded parameters, MD5 `w_rid`, seconds-based `wts`; qn=80 prefers H.264/codecid=7 and highest-bandwidth audio |
 | Bilibili collections | Bounded expansion for uploader seasons/series and favorites, with selectable entries and P-page expansion |
 | Media muxing | FFmpegKit muxes downloaded DASH tracks into MP4; task state and progress report merge phase |
 | General sites | Embedded yt-dlp runtime with per-task format selector and output discovery |
@@ -40,7 +41,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 
 - Bilibili QR login and collection endpoints are implemented but still require real-device/account verification against current platform responses.
 - Bilibili collection expansion supports the currently mapped season, series and favorite endpoints, with a bounded maximum of 500 expanded tasks per batch; it is not a complete parser for every Bilibili list/share-link type.
-- The selected Bilibili quality is limited to formats returned by the account's current playurl response. It does not bypass login, membership, paid-content or regional permissions.
+- The selected Bilibili quality is limited to formats returned by the account's current playurl response. An unauthenticated qn=80 attempt includes `try_look=1`; the single fallback removes it and requests qn=64 so the flow stays within two playurl requests. It does not bypass login, membership, paid-content or regional permissions.
 - YouTube playlist entries use a per-video quality ceiling; they are not all individually probed for exact format IDs before enqueue.
 - Automatic subtitles, per-language subtitle selection, subtitle burn-in and arbitrary FFmpeg arguments are not wired.
 - The bundled yt-dlp Android wrapper does not currently expose every upstream option, including configurable rate limiting, all retry controls and fragment concurrency. Unsupported switches are not shown as working settings.
@@ -56,7 +57,7 @@ A queued task is not proof that a site is supported or that its media is downloa
 - `data/db`: Room database, DAO and enum converters.
 - `domain`: repository and download state machine.
 - `engine`: shared engine contract, multi-link parser, download manager and registry.
-- `engine/bilibili`: Bilibili URL parsing, metadata/collection probes and native DURL/DASH engine.
+- `engine/bilibili`: Bilibili URL parsing, metadata/collection probes, pure Kotlin WBI signing, DASH track selection and native DURL/DASH engine.
 - `engine/ytdlp`: embedded yt-dlp runtime adapter and format/progress parsers.
 - `security`: per-platform encrypted cookie vault, QR authorization and redacted logging.
 - `worker`: WorkManager foreground worker.
