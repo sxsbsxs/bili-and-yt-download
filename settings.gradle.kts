@@ -10,6 +10,10 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // CI and the documented local build script install a newer, pinned
+        // yt-dlp-android AAR here before compiling the app. If it is absent,
+        // Gradle falls back to the published Maven Central artifact.
+        mavenLocal()
         maven {
             name = "MavenCentralGoogleMirror"
             url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
@@ -18,14 +22,6 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
-        // Build a pinned upstream yt-dlp-android revision instead of using
-        // the July 2026 Maven AAR, which bundles an older yt-dlp extractor.
-        maven {
-            url = uri("https://jitpack.io")
-            content {
-                includeGroup("com.github.ffmpegkit-maintained.yt-dlp-android")
-            }
-        }
     }
 }
 
