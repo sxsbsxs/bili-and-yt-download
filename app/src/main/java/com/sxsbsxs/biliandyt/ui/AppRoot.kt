@@ -36,6 +36,9 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
 import com.sxsbsxs.biliandyt.ui.screens.*
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
+import com.sxsbsxs.biliandyt.ui.theme.AccentIndigo
+import com.sxsbsxs.biliandyt.ui.theme.BilibiliBlue
+import com.sxsbsxs.biliandyt.ui.theme.BilibiliPink
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,6 +59,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     val cookieVault = remember(context) { CookieVault(context) }
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val dynamicColor by store.dynamicColor.collectAsState(initial = true)
+    val accentPreference by store.accent.collectAsState(initial = null)
     val defaultQuality by store.defaultQuality.collectAsState(initial = "1080P")
     val youtubeSettings by store.youtubeSettings.collectAsState(
         initial = com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings()
@@ -77,6 +81,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     var themeMode by remember { mutableStateOf(storedTheme.toAppThemeMode()) }
     var accent by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(storedTheme) { themeMode = storedTheme.toAppThemeMode() }
+    LaunchedEffect(accentPreference) { accent = accentPreference.toAccentColor() }
 
     BiliAndYtTheme(mode = themeMode, dynamicColor = dynamicColor, accentOverride = accent) {
         AppContent(
@@ -91,7 +96,10 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
             dynamicColor = dynamicColor,
             onDynamicColorChange = { value -> scope.launch { store.setDynamicColor(value) } },
             accent = accent,
-            onAccentChange = { accent = it },
+            onAccentChange = { value ->
+                accent = value
+                scope.launch { store.setAccent(value.toAccentKey()) }
+            },
             defaultQuality = defaultQuality,
             onDefaultQualityChange = { value -> scope.launch { store.setDefaultQuality(value) } },
             youtubeSettings = youtubeSettings,
@@ -420,6 +428,20 @@ private fun AppContent(
             }
         }
     }
+}
+
+private fun String?.toAccentColor(): Color? = when (this) {
+    "bilibili-pink" -> BilibiliPink
+    "bilibili-blue" -> BilibiliBlue
+    "indigo" -> AccentIndigo
+    else -> null
+}
+
+private fun Color?.toAccentKey(): String? = when (this) {
+    BilibiliPink -> "bilibili-pink"
+    BilibiliBlue -> "bilibili-blue"
+    AccentIndigo -> "indigo"
+    else -> null
 }
 
 private fun ThemePreference.toAppThemeMode() = when (this) {
