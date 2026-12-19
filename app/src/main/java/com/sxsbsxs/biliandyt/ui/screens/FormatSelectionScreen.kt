@@ -271,7 +271,7 @@ fun FormatSelectionScreen(
                                 if (genericYtDlpUrl != null) "识别站点并展开播放列表" else "展开播放列表并选择视频"
                             biliCollectionUrl != null -> "展开 B站合集、系列或收藏夹"
                             biliVideoUrl != null -> "读取 B站可用画质并选择分P"
-                            probeUrl != null -> "选择 YouTube 源站实际提供的格式"
+                            probeUrl != null -> "读取视频信息后，选择自动画质或实际可用格式"
                             else -> "选择本次下载的清晰度上限"
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -564,7 +564,7 @@ fun FormatSelectionScreen(
             item {
                 when {
                     probingVideo -> ProbeLoadingCard("正在读取媒体信息", "由 yt-dlp 识别站点、标题、格式、音轨和字幕，不会开始下载。")
-                    probeError != null -> ProbeErrorCard("媒体解析失败", probeError.orEmpty()) {
+                    probeError != null -> ProbeErrorCard("视频信息读取失败", probeError.orEmpty()) {
                         media = null
                         selectedSelector = null
                         if (genericVideoUrl != null) {
@@ -606,6 +606,72 @@ fun FormatSelectionScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            if (media != null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("画质与格式", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "自动模式会优先选择当前可用的最佳视频和音轨。也可以手动选择下方由源站返回的具体格式。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            onClick = { selectedSelector = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = if (selectedSelector == null) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            },
+                            border = BorderStroke(
+                                if (selectedSelector == null) 2.dp else 1.dp,
+                                if (selectedSelector == null) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedSelector == null,
+                                    onClick = { selectedSelector = null }
+                                )
+                                Spacer(Modifier.width(9.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("自动选择最佳画质", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "让 yt-dlp 根据当前账号和视频可用资源自动匹配视频与音轨。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        if (choices.isNotEmpty()) {
+                            Text(
+                                "手动选择 · ${choices.size} 种可用格式",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            choices.forEach { choice ->
+                                YoutubeFormatRow(
+                                    choice = choice,
+                                    selected = selectedSelector == choice.selector
+                                ) {
+                                    selectedSelector = choice.selector
+                                }
+                            }
+                        } else {
+                            Text(
+                                "本次没有返回可手动选择的格式，仍可使用上方的自动模式尝试下载。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -676,11 +742,17 @@ fun FormatSelectionScreen(
                     enabled = false
                 )
                 else -> PrimaryButton(
-                    if (probeUrl != null || genericVideoUrl != null) "加入下载队列"
-                    else if (links.size > 1) "加入 ${links.size} 条任务"
+                    if (probeUrl != null || genericVideoUrl != null) {
+                        val formatLabel = if (selectedSelector == null) {
+                            "自动最佳画质"
+                        } else {
+                            choices.firstOrNull { it.selector == selectedSelector }?.displayName ?: "手动格式"
+                        }
+                        "加入下载队列 · $formatLabel"
+                    } else if (links.size > 1) "加入 ${links.size} 条任务"
                     else "开始下载 · 自动最高画质",
                     {
-                        onDownload("BEST", null, media)
+                        onDownload("BEST", selectedSelector, media)
                     },
                     Modifier.fillMaxWidth(),
                     enabled = links.isNotEmpty() && !probingVideo &&
@@ -807,6 +879,8 @@ private fun ProbeLoadingCard(title: String, detail: String) {
 
 @Composable
 private fun ProbeErrorCard(title: String, message: String, onRetry: () -> Unit) {
+    var showTechnicalDetails by remember(message) { mutableStateOf(false) }
+    val friendlyMessage = friendlyProbeErrorMessage(message)
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -814,10 +888,43 @@ private fun ProbeErrorCard(title: String, message: String, onRetry: () -> Unit) 
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(message, style = MaterialTheme.typography.bodySmall)
+            Text(friendlyMessage, style = MaterialTheme.typography.bodySmall)
+            if (friendlyMessage != message) {
+                TextButton(
+                    onClick = { showTechnicalDetails = !showTechnicalDetails },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text(if (showTechnicalDetails) "收起错误详情" else "查看错误详情")
+                }
+                if (showTechnicalDetails) {
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             OutlinedButton(onClick = onRetry) { Text("重新解析") }
         }
     }
+}
+
+private fun friendlyProbeErrorMessage(message: String): String = when {
+    message.contains("Requested format is not available", ignoreCase = true) ||
+        message.contains("Only images are available", ignoreCase = true) ->
+        "YouTube 当前返回的播放器格式与解析器选择不匹配。先保持播放器客户端为“自动”并重新解析；仍失败时，可在“设置 → 高级解析”切换播放器客户端后再试。"
+    message.contains("No supported JavaScript runtime", ignoreCase = true) ||
+        message.contains("JavaScript challenge", ignoreCase = true) ||
+        message.contains("n challenge", ignoreCase = true) ->
+        "YouTube 要求完成 JavaScript 验证，但当前内置解析组件没有成功完成验证。重新解析通常无法解决，需要更新解析组件或修复运行环境。"
+    message.contains("Sign in to confirm", ignoreCase = true) ||
+        message.contains("not a bot", ignoreCase = true) ->
+        "YouTube 要求验证账号或访问环境。请确认登录凭证已保存，再重新解析；部分视频还可能受账号年龄、地区或会员权限限制。"
+    message.contains("HTTP Error 429", ignoreCase = true) ->
+        "YouTube 暂时限制了请求频率。请暂停重复解析，稍后再试。"
+    message.contains("HTTP Error 403", ignoreCase = true) ->
+        "YouTube 拒绝了当前请求。可能是登录凭证、访问环境或视频权限不匹配，请检查登录状态后重新解析。"
+    else -> message
 }
 
 @Composable
