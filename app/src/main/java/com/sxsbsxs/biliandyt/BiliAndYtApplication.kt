@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt
 
 import android.app.Application
+import android.util.Log
 import androidx.work.Configuration
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliDownloadEngine
@@ -12,8 +13,6 @@ import java.util.concurrent.Executors
 class BiliAndYtApplication : Application(), Configuration.Provider {
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
-            // Match the app's selectable YouTube task limit (1..8) instead of WorkManager's
-            // smaller default worker pool, which would silently cap the setting.
             .setExecutor(Executors.newFixedThreadPool(MAX_DOWNLOAD_WORKERS))
             .setMaxSchedulerLimit(20)
             .build()
@@ -23,10 +22,20 @@ class BiliAndYtApplication : Application(), Configuration.Provider {
         val cookieVault = CookieVault(this)
         DownloadEngineRegistry.register(BiliDownloadEngine(this, cookieVault))
         runCatching { YtDlp.init(this) }
+            .onSuccess { ytDlpInitializationError = null }
+            .onFailure { failure ->
+                ytDlpInitializationError = failure.message ?: failure.javaClass.simpleName
+                Log.e(TAG, "yt-dlp runtime initialization failed", failure)
+            }
         DownloadEngineRegistry.register(YtDlpDownloadEngine(this, cookieVault))
     }
 
-    private companion object {
-        const val MAX_DOWNLOAD_WORKERS = 8
+    companion object {
+        @Volatile
+        var ytDlpInitializationError: String? = null
+            private set
+
+        private const val TAG = "BiliAndYtApplication"
+        private const val MAX_DOWNLOAD_WORKERS = 8
     }
 }
