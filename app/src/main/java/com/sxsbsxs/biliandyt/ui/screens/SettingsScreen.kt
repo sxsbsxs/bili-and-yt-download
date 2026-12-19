@@ -831,8 +831,12 @@ fun SettingsScreen(
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
                             InfoRow(
-                                "YouTube JavaScript 验证",
-                                "应用内 WebView 负责 PO Token（BotGuard）请求；这不等于 yt-dlp EJS 所需的独立 JavaScript Runtime，部分视频仍可能因此缺少格式。"
+                                "YouTube JavaScript 运行时",
+                                "QuickJS-NG 0.15.1 + yt-dlp-ejs 0.9.0，负责执行 YouTube 播放器挑战脚本。"
+                            )
+                            InfoRow(
+                                "PO Token",
+                                "另由应用内 WebView 生成 BotGuard Token；它与 JavaScript 运行时是两套独立机制。"
                             )
                             InfoRow("更新方式", "yt-dlp 与 Python 运行时随安装包提供；独立在线更新及组件包管理尚未接入。")
                             TextButton(onClick = { uriHandler.openUri("https://github.com/yt-dlp/yt-dlp/releases") },
