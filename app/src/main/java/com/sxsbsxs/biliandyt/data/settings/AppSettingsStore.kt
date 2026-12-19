@@ -149,7 +149,7 @@ class AppSettingsStore(private val context: Context) {
     val dynamicColor: Flow<Boolean> = context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: true }
     val accent: Flow<String?> = context.appSettingsDataStore.data.map { it[Keys.ACCENT]?.takeIf { key -> key in ACCENT_KEYS } }
     val defaultQuality: Flow<String> = context.appSettingsDataStore.data.map {
-        it[Keys.DEFAULT_QUALITY] ?: "1080P"
+        it[Keys.DEFAULT_QUALITY] ?: "BEST"
     }
 
     val youtubeSettings: Flow<YoutubeDownloadSettings> = context.appSettingsDataStore.data.map { p ->
@@ -218,8 +218,8 @@ class AppSettingsStore(private val context: Context) {
         }
     }
     suspend fun setDefaultQuality(value: String) {
-        val allowed = setOf("2160P", "1080P", "720P", "480P", "360P")
-        context.appSettingsDataStore.edit { it[Keys.DEFAULT_QUALITY] = value.takeIf { q -> q in allowed } ?: "1080P" }
+        val allowed = setOf("BEST", "1080P")
+        context.appSettingsDataStore.edit { it[Keys.DEFAULT_QUALITY] = value.takeIf { q -> q in allowed } ?: "BEST" }
     }
     suspend fun setMaxConcurrentDownloads(value: Int) {
         setYoutubeSettings(youtubeSettings.first().copy(maxConcurrentDownloads = value))
