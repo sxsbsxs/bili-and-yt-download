@@ -1,57 +1,63 @@
 # Bili & YT Download
 
-Android video downloader foundation with two separate engines:
-- BiliEngine: native Kotlin Bilibili parsing and authorized media access.
-- YtDlpEngine: yt-dlp integration for YouTube and other supported websites.
+An Android video-downloader foundation with two independent engine tracks:
+- **BiliEngine** — native Kotlin parsing and authorized Bilibili media access.
+- **YtDlpEngine** — planned yt-dlp integration for YouTube and other supported websites.
 
-## Implemented foundation
+The shared data and task-management foundation is implemented; the actual site download engines and authentication screens are not yet wired. This repository must not be mistaken for a production-ready downloader yet.
+
+## Current implementation status
 
 | Area | Status |
 |---|---|
-| Android / Compose / Material 3 | Implemented |
-| Room task persistence and Flow observation | Implemented |
-| Download state machine and transition validation | Implemented |
-| Shared queue manager, concurrency gate and engine registry | Implemented |
-| Interrupted-task recovery on app start | Implemented |
+| Android / Kotlin / Compose / Material 3 project | Implemented |
+| Room task entity, DAO, database and enum converters | Implemented |
+| Repository with Flow observation and validated state transitions | Implemented |
+| Shared queue manager, concurrency gate and engine registry | Foundation implemented; requires registered engines |
+| Process-start recovery for interrupted tasks | Implemented; requeues interrupted records and preserves byte progress |
 | Per-platform Android Keystore AES-GCM cookie vault | Implemented |
-| Cookie / token / password log redaction | Implemented |
-| Share-to-app text URL entry | Implemented |
-| Three-tab Compose task UI connected to Room Flow | Implemented |
-| Native Bilibili resolver and downloader | Not implemented yet |
-| yt-dlp runtime and downloader | Not implemented yet |
-| Engine-backed pause/resume and persistent background execution | Requires engine + worker integration |
-| Cookie login screens / WebView session capture | Not implemented yet |
+| Cookie, token, password and common session-cookie log redaction | Implemented |
+| Share-to-app text URL intake | Basic text intent implemented |
+| Four-tab Compose task UI (Home / Queue / Completed / Settings) | Basic implementation |
+| Native Bilibili resolver and downloader | Not implemented |
+| yt-dlp runtime, format parser and downloader | Not implemented |
+| Bilibili QR login and YouTube WebView cookie capture | Not implemented |
+| Foreground download service and WorkManager scheduling | Not implemented |
+| FFmpeg muxing, subtitle and danmaku post-processing | Not implemented |
 
-The queue persists submitted URLs. It intentionally does not invent download progress: until a concrete engine is registered, tasks remain queued. DownloadEngine is the integration point for the native Bilibili and yt-dlp implementations.
+The queue persists submitted URLs. When no engine is registered, a task remains queued; the UI does not fabricate progress. Pause/resume and transfer progress become operational only after an engine implementation is registered.
 
 ## Architecture
 
-- data/model: Room task entity and source/engine/status models.
-- data/db: Room database, DAO and enum converters.
-- domain: state machine and repository; UI observes tasks through Flow.
-- engine: engine contract and shared task manager.
-- security: isolated Bilibili / YouTube cookie encryption and safe logging.
-- ui: Compose task entry, queue and account/privacy surfaces.
-- app/src/test: state-machine and log-redaction unit tests.
+- `data/model`: persisted task and source/engine/status models.
+- `data/db`: Room database, DAO and enum converters.
+- `domain`: repository, state machine and task recovery.
+- `engine`: shared engine contract and task manager; platform implementations are separate.
+- `engine/bilibili` and `engine/ytdlp`: platform-specific metadata models and future implementations.
+- `security`: isolated Bilibili / YouTube cookie encryption and safe logging.
+- `ui`: Compose task entry, queue, completed list and settings surfaces.
+- `app/src/test`: state-machine, repository-behavior and log-redaction unit tests.
 
 ## Security
 
-Cookie values are encrypted with independent AES-GCM keys held by Android Keystore. Only IV + ciphertext are stored in the private app preferences file. Bilibili and YouTube use separate aliases and preference keys. Cookie preferences and the task database are excluded from backup/device-transfer rules. Cleartext HTTP is disabled.
+Cookie values are encrypted with independent AES-GCM keys held by Android Keystore. Only the IV and ciphertext are stored in the app's private preferences. Bilibili and YouTube use separate key aliases and preference keys. App data is excluded from cloud backup and device transfer. Cleartext HTTP is disabled.
 
-Do not log raw request headers, cookies, passwords or tokens. Route diagnostics through SafeLog. The app does not store account passwords. YouTube authentication is planned for an in-app WebView cookie flow only; QR and TV-device authorization are out of scope.
+Do not log raw request/response headers, cookies, passwords or tokens. Route diagnostic messages through `SafeLog`; callers must not log raw bodies. The app does not store account passwords. YouTube authentication is restricted to a planned in-app WebView cookie flow; QR and TV-device authorization are out of scope.
 
 ## Database evolution
 
-Room schema export is enabled at app/schemas. Keep schema snapshots under version control and add explicit Migration objects for every future schema version. Destructive migration fallback is disabled.
+Room schema export is enabled under `app/schemas`. Keep schema snapshots under version control and add explicit `Migration` objects for every future schema version. Destructive migration fallback is disabled.
 
 ## Build and verification
 
 Requires Android Studio, JDK 17 and Android SDK 36.
 
-    gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+```bash
+gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+```
 
-GitHub Actions runs the same validation tasks and uploads the debug APK artifact after a successful build.
+GitHub Actions runs these validation tasks and uploads the debug APK artifact after a successful build.
 
 ## Compliance
 
-Only download content the user is authorized to access and preserve. DRM circumvention, paid-content bypass and platform security-control bypass are out of scope. Third-party components retain their respective licenses.
+Only download content the user is authorized to access and preserve. DRM circumvention, paid-content bypass and platform security-control bypass are out of scope. Third-party components retain their respective licenses; any future yt-dlp / FFmpeg integration must preserve their applicable license notices and distribution obligations.
