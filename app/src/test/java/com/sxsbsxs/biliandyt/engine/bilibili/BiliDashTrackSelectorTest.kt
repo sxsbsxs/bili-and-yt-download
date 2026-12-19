@@ -31,8 +31,9 @@ class BiliDashTrackSelectorTest {
 
         val selected = BiliDashTrackSelector.selectVideoTrack(tracks, 80)
 
-        assertEquals(80, selected?.optInt("id"))
-        assertEquals(12, selected?.optInt("codecid"))
+        assertNotNull(selected)
+        assertEquals(80, selected!!.optInt("id"))
+        assertEquals(12, selected.optInt("codecid"))
     }
 
     @Test
@@ -45,7 +46,8 @@ class BiliDashTrackSelectorTest {
 
         val selected = BiliDashTrackSelector.selectVideoTrack(tracks, 80)
 
-        assertEquals(64, selected?.optInt("id"))
+        assertNotNull(selected)
+        assertEquals(64, selected!!.optInt("id"))
     }
 
     @Test
@@ -64,7 +66,8 @@ class BiliDashTrackSelectorTest {
             listOf(audio(64_000), audio(192_000), audio(128_000))
         )
 
-        assertEquals(192_000L, selected?.optLong("bandwidth"))
+        assertNotNull(selected)
+        assertEquals(192_000L, selected!!.optLong("bandwidth"))
     }
 
     private fun video(id: Int, codec: Int, bandwidth: Long) = JSONObject()
