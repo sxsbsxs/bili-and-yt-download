@@ -107,7 +107,7 @@ class BiliApi(
                         "Bilibili qn=$requestedQn unavailable; using qn<=$fallbackQn after one fallback request"
                     )
                 } else {
-                    Log.w(TAG, "Bilibili playurl first attempt failed; retry without try_look succeeded")
+                    Log.w(TAG, "Bilibili playurl fallback succeeded at qn=$fallbackQn")
                 }
                 return fallback
             }
@@ -169,7 +169,7 @@ class BiliApi(
 
     private fun keyFromImageUrl(value: String): String {
         require(value.isNotBlank()) { "B站 nav 返回空的 WBI 图片地址" }
-        val fileName = value.substringBefore('?').substringAfterLast('/')
+        val fileName = value.substringBefore('?').substringBefore('#').substringAfterLast('/')
         val key = fileName.substringBeforeLast('.', fileName)
         require(key.length >= 32) { "B站 nav 返回的 WBI 图片 key 无效" }
         return key
