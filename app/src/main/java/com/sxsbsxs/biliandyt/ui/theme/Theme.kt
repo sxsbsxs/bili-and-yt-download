@@ -14,8 +14,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 enum class AppThemeMode { SYSTEM, LIGHT, DARK, OLED }
-private val LightColors = lightColorScheme(primary=PrimaryLight,onPrimary=OnPrimaryLight,primaryContainer=PrimaryContainerLight,secondary=SecondaryLight,tertiary=TertiaryLight,background=SurfaceLight,surface=SurfaceLight,surfaceVariant=SurfaceVariantLight,outline=OutlineLight,outlineVariant=OutlineVariantLight,error=ErrorLight,errorContainer=ErrorContainerLight,secondaryContainer=Color(0xFFDCE3F0),onSecondaryContainer=Color(0xFF151C25),onTertiaryContainer=Color(0xFF24152F))
-private val DarkColors = darkColorScheme(primary=PrimaryDark,onPrimary=OnPrimaryDark,primaryContainer=PrimaryContainerDark,secondary=SecondaryDark,tertiary=TertiaryDark,background=SurfaceDark,surface=SurfaceDark,surfaceVariant=SurfaceVariantDark,outline=OutlineDark,outlineVariant=OutlineVariantDark,error=ErrorDark,errorContainer=ErrorContainerDark,secondaryContainer=Color(0xFF34485A),onSecondaryContainer=Color(0xFFD7E8F8),onTertiaryContainer=Color(0xFFF0DDF8))
+private val LightColors = lightColorScheme(
+    primary = PrimaryLight, onPrimary = OnPrimaryLight, primaryContainer = PrimaryContainerLight,
+    secondary = SecondaryLight, tertiary = TertiaryLight, background = SurfaceLight,
+    surface = SurfaceLight, surfaceVariant = SurfaceVariantLight, outline = OutlineLight,
+    outlineVariant = OutlineVariantLight, error = ErrorLight, errorContainer = ErrorContainerLight,
+    secondaryContainer = SecondaryContainerLight, onSecondaryContainer = OnSecondaryContainerLight,
+    tertiaryContainer = TertiaryContainerLight, onTertiaryContainer = OnTertiaryContainerLight
+)
+private val DarkColors = darkColorScheme(
+    primary = PrimaryDark, onPrimary = OnPrimaryDark, primaryContainer = PrimaryContainerDark,
+    secondary = SecondaryDark, tertiary = TertiaryDark, background = SurfaceDark,
+    surface = SurfaceDark, surfaceVariant = SurfaceVariantDark, outline = OutlineDark,
+    outlineVariant = OutlineVariantDark, error = ErrorDark, errorContainer = ErrorContainerDark,
+    secondaryContainer = SecondaryContainerDark, onSecondaryContainer = OnSecondaryContainerDark,
+    tertiaryContainer = TertiaryContainerDark, onTertiaryContainer = OnTertiaryContainerDark
+)
 val LocalDownloadColors = staticCompositionLocalOf { LightDownloadColors }
 
 @Composable

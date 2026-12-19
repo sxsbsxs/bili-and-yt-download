@@ -40,11 +40,11 @@ fun SettingsScreen(
             }
             SettingsSection("下载") {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text("并发任务数")
+                    Text("并发任务数（仅保存偏好，调度器尚未读取）")
                     Text(maxConcurrent.toString(),style=MaterialTheme.typography.labelLarge)
                 }
                 Slider(value=maxConcurrent.toFloat(),onValueChange={onConcurrencyChange(it.toInt().coerceIn(1,8))},valueRange=1f..8f,steps=6)
-                SettingRow("仅 Wi-Fi 下载",if(wifiOnly)"开启" else "关闭",action={onWifiOnlyChange(!wifiOnly)})
+                SettingRow("仅 Wi-Fi（当前未约束下载网络）",if(wifiOnly)"偏好开启" else "偏好关闭",action={onWifiOnlyChange(!wifiOnly)})
                 SettingRow("速度限制",limit,action={limit=if(limit=="不限速")"2 MB/s" else "不限速"})
                 SettingRow("输出目录","系统文件夹选择器待接入")
             }
