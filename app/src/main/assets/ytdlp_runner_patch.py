@@ -1,0 +1,180 @@
+"""Compatibility adapter for the reduced yt-dlp-android AAR runner.
+
+The upstream runner silently ignores unsupported CLI options. This patch translates
+supported app options into the Python YoutubeDL API before each execution.
+"""
+import shlex
+
+APP_YTDLP_RUNNER_PATCH_VERSION = 1
+_original_cli_to_opts = _cli_to_opts
+
+
+def _parse_extractor_args(value):
+    result = {}
+    for group in (value or "").split(";"):
+        extractor, separator, values = group.partition(":")
+        if not separator or not extractor:
+            continue
+        target = result.setdefault(extractor, {})
+        for assignment in values.split(","):
+            key, equals, raw = assignment.partition("=")
+            if not equals or not key:
+                continue
+            target[key] = [part for part in raw.split(",") if part]
+    return result
+
+
+def _patched_cli_to_opts(cli_flags):
+    flags = list(cli_flags or [])
+    passthrough = []
+    opts = {}
+    plugin_paths = []
+    external_downloaders = {}
+    external_downloader_args = {}
+    postprocessors = []
+    extractor_args = {}
+
+    boolean_flags = {
+        "--force-ipv4": "force_ipv4",
+        "--no-check-certificates": "nocheckcertificate",
+        "--write-subs": "writesubtitles",
+        "--write-auto-subs": "writeautomaticsub",
+        "--embed-metadata": "addmetadata",
+        "--embed-thumbnail": "embedthumbnail",
+        "--write-thumbnail": "writethumbnail",
+        "--embed-subs": "embedsubtitles",
+        "--embed-chapters": "embedchapters",
+        "--mtime": "updatetime",
+        "--write-description": "writedescription",
+        "--no-overwrites": "nooverwrites",
+    }
+    value_flags = {
+        "--retries": "retries",
+        "--fragment-retries": "fragment_retries",
+        "--socket-timeout": "socket_timeout",
+        "--concurrent-fragments": "concurrent_fragment_downloads",
+        "--limit-rate": "ratelimit",
+        "--buffer-size": "buffersize",
+        "--format-sort": "format_sort",
+        "--sub-langs": "subtitleslangs",
+        "--download-archive": "download_archive",
+    }
+
+    index = 0
+    while index < len(flags):
+        flag = flags[index]
+
+        if flag == "--no-write-info-json":
+            opts["writeinfojson"] = False
+            index += 1
+            continue
+        if flag == "--no-embed-chapters":
+            opts["embedchapters"] = False
+            index += 1
+            continue
+
+        if flag in boolean_flags:
+            opts[boolean_flags[flag]] = True
+            index += 1
+            continue
+
+        if flag in value_flags:
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for " + flag)
+            opts[value_flags[flag]] = flags[index + 1]
+            index += 2
+            continue
+
+        if flag == "--plugin-dirs":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --plugin-dirs")
+            plugin_paths.append(flags[index + 1])
+            index += 2
+            continue
+
+        if flag == "--downloader":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --downloader")
+            specification = flags[index + 1]
+            protocols, separator, downloader_name = specification.partition(":")
+            if separator:
+                for protocol in protocols.split(","):
+                    if protocol:
+                        external_downloaders[protocol] = downloader_name
+            else:
+                external_downloaders["default"] = specification
+            index += 2
+            continue
+
+        if flag == "--downloader-args":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --downloader-args")
+            downloader_name, separator, raw_args = flags[index + 1].partition(":")
+            if not separator or not downloader_name:
+                raise ValueError("Invalid --downloader-args value")
+            external_downloader_args[downloader_name] = shlex.split(raw_args)
+            index += 2
+            continue
+
+        if flag == "--use-postprocessor":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --use-postprocessor")
+            name, separator, raw_args = flags[index + 1].partition(":")
+            if not name:
+                raise ValueError("Invalid postprocessor name")
+            postprocessor = {"key": name}
+            if separator and raw_args:
+                for item in raw_args.split(";"):
+                    key, equals, value = item.partition("=")
+                    if equals and key:
+                        postprocessor[key] = value
+            postprocessors.append(postprocessor)
+            index += 2
+            continue
+
+        if flag == "--extractor-args":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --extractor-args")
+            incoming = _parse_extractor_args(flags[index + 1])
+            for extractor, settings in incoming.items():
+                extractor_args.setdefault(extractor, {}).update(settings)
+            index += 2
+            continue
+
+        if flag == "--sponsorblock-mark":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --sponsorblock-mark")
+            opts["sponsorblock_mark"] = set(flags[index + 1].split(","))
+            index += 2
+            continue
+
+        passthrough.append(flag)
+        mapping = _FLAG_MAP.get(flag)
+        if mapping and mapping[1] and index + 1 < len(flags):
+            passthrough.append(flags[index + 1])
+            index += 2
+        else:
+            index += 1
+
+    opts.update(_original_cli_to_opts(passthrough))
+
+    if plugin_paths:
+        from yt_dlp.globals import all_plugins_loaded, plugin_dirs
+        from yt_dlp.plugins import load_all_plugins
+        plugin_dirs.value = list(dict.fromkeys(plugin_paths))
+        all_plugins_loaded.value = False
+        load_all_plugins()
+
+    if external_downloaders:
+        opts["external_downloader"] = external_downloaders
+    if external_downloader_args:
+        opts["external_downloader_args"] = external_downloader_args
+    if postprocessors:
+        opts.setdefault("postprocessors", []).extend(postprocessors)
+    if extractor_args:
+        opts["extractor_args"] = extractor_args
+
+    return opts
+
+
+_cli_to_opts = _patched_cli_to_opts

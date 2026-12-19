@@ -41,7 +41,8 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            // The embedded yt-dlp-android AAR only ships arm64-v8a and x86_64.
+            include("arm64-v8a", "x86_64")
             isUniversalApk = true
         }
     }

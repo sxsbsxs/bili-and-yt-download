@@ -6,6 +6,7 @@ import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.engine.DownloadEngine
 import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EngineResult
@@ -74,13 +75,13 @@ class YtDlpDownloadEngine(
                 add("embed=${if (settings.lyricsEmbed) 1 else 0}")
                 add("lrc=${if (settings.lyricsSaveLrc) 1 else 0}")
                 add("order=${settings.lyricsProviderOrder}")
-            }.joinToString(",")
+            }.joinToString(";")
             request.addOption("--use-postprocessor", "Lyrics:$lyricsOptions")
         }
         if (settings.burnSubtitles) {
             request.addOption("--write-subs")
             if (settings.subtitleLanguages.isNotBlank()) request.addOption("--sub-langs", settings.subtitleLanguages)
-            request.addOption("--use-postprocessor", "BurnSubs:when=after_move,preset=${settings.burnSubtitlePreset}")
+            request.addOption("--use-postprocessor", "BurnSubs:when=after_move;preset=${settings.burnSubtitlePreset}")
         }
         if (settings.useAria2c) {
             Aria2cRuntime.install(appContext)

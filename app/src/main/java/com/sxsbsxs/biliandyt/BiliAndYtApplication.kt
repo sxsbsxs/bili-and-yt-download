@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliDownloadEngine
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpDownloadEngine
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
 import com.sxsbsxs.biliandyt.engine.ytdlp.potoken.WebPoTokenMinter
 import com.sxsbsxs.biliandyt.engine.ytdlp.potoken.WebPoTokenServer
 import com.sxsbsxs.biliandyt.security.CookieVault
@@ -28,13 +29,15 @@ class BiliAndYtApplication : Application(), Configuration.Provider {
             .onSuccess {
                 ytDlpInitializationError = null
                 runCatching {
+                    YtDlpRunnerPatcher.install(this, Python.getInstance())
                     if (WebPoTokenMinter.supportsWebView) {
                         WebPoTokenMinter.initialize(this)
                         WebPoTokenServer.start()
                         WebPoTokenServer.exposeToPython(Python.getInstance())
                     }
                 }.onFailure { failure ->
-                    Log.w(TAG, "YouTube PO Token provider bridge is unavailable", failure)
+                    Log.e(TAG, "yt-dlp embedded runner patch failed", failure)
+                    ytDlpInitializationError = "yt-dlp 运行器适配失败：" + (failure.message ?: failure.javaClass.simpleName)
                 }
             }
             .onFailure { failure ->
