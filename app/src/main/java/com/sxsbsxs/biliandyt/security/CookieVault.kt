@@ -28,9 +28,12 @@ class CookieVault(context:Context) {
   return cipher.doFinal(payload.copyOfRange(IV_SIZE,payload.size)).toString(Charsets.UTF_8)
  }
  @Synchronized fun clear(account:CookieAccount) {
-  prefs.edit().remove(account.name).commit()
+  check(prefs.edit().remove(account.name).commit()) { "Unable to clear stored session" }
   val store=KeyStore.getInstance(KEYSTORE).apply { load(null) }
   if(store.containsAlias(account.alias)) store.deleteEntry(account.alias)
+ }
+ @Synchronized fun clearAll() {
+  CookieAccount.values().forEach(::clear)
  }
  private fun key(account:CookieAccount):SecretKey {
   val store=KeyStore.getInstance(KEYSTORE).apply { load(null) }
