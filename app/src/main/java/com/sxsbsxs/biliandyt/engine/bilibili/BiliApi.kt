@@ -180,26 +180,41 @@ class BiliApi(
         val dash = response.optJSONObject("data")?.optJSONObject("dash") ?: return false
         val videos = dash.optJSONArray("video") ?: return false
         val audios = dash.optJSONArray("audio") ?: return false
-        val hasVideo = (0 until videos.length()).any { index ->
-            videos.optJSONObject(index)?.optInt("id") == quality
+        val hasVideo = (0 until videos.length()).mapNotNull(videos::optJSONObject).any { track ->
+            track.optInt("id") == quality && hasUsableMediaUrl(track)
         }
-        return hasVideo && audios.length() > 0
+        val hasAudio = (0 until audios.length()).mapNotNull(audios::optJSONObject)
+            .any(::hasUsableMediaUrl)
+        return hasVideo && hasAudio
     }
 
     private fun hasFallbackMedia(response: JSONObject, quality: Int): Boolean {
         val data = response.optJSONObject("data") ?: return false
         val videos = data.optJSONObject("dash")?.optJSONArray("video")
         val audios = data.optJSONObject("dash")?.optJSONArray("audio")
-        if (videos != null && audios != null && audios.length() > 0 &&
-            (0 until videos.length()).any { index ->
-                val id = videos.optJSONObject(index)?.optInt("id") ?: 0
-                id in 1..quality
+        if (videos != null && audios != null) {
+            val hasVideo = (0 until videos.length()).mapNotNull(videos::optJSONObject).any { track ->
+                track.optInt("id") in 1..quality && hasUsableMediaUrl(track)
             }
-        ) {
-            return true
+            val hasAudio = (0 until audios.length()).mapNotNull(audios::optJSONObject)
+                .any(::hasUsableMediaUrl)
+            if (hasVideo && hasAudio) return true
         }
         // Some lower-quality responses are DURL-only. The native engine still supports them.
-        return (data.optJSONArray("durl")?.length() ?: 0) > 0
+        val durl = data.optJSONArray("durl") ?: return false
+        return (0 until durl.length()).mapNotNull(durl::optJSONObject).any(::hasUsableMediaUrl)
+    }
+
+    private fun hasUsableMediaUrl(track: JSONObject): Boolean {
+        val primary = track.optString("base_url")
+            .ifBlank { track.optString("baseUrl") }
+            .ifBlank { track.optString("url") }
+        if (primary.startsWith("https://") || primary.startsWith("http://")) return true
+        val backups = track.optJSONArray("backup_url") ?: track.optJSONArray("backupUrl")
+        return (0 until (backups?.length() ?: 0)).any { index ->
+            val candidate = backups?.optString(index).orEmpty()
+            candidate.startsWith("https://") || candidate.startsWith("http://")
+        }
     }
 
     internal fun requestJson(url: HttpUrl): JSONObject =
