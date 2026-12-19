@@ -161,6 +161,36 @@ class BiliDownloadEngine(
                 "B站接口响应缺少data字段：" + json.optString("message", "未知错误")
             )
 
+        // fnval=4048 requests DASH. Prefer complete DASH tracks so the selected H.264
+        // 1080P track is not bypassed by a parallel DURL representation.
+        val dash = data.optJSONObject("dash")
+        if (dash != null) {
+            val videos = dash.optJSONArray("video")
+            val audios = dash.optJSONArray("audio")
+            val videoTracks = (0 until (videos?.length() ?: 0))
+                .mapNotNull { videos?.optJSONObject(it) }
+            val audioTracks = (0 until (audios?.length() ?: 0))
+                .mapNotNull { audios?.optJSONObject(it) }
+
+            val selectedVideo = BiliDashTrackSelector.selectVideoTrack(videoTracks, requestedQn)
+            val selectedAudio = BiliDashTrackSelector.selectAudioTrack(audioTracks)
+            val videoTrack = selectedVideo?.toSegment()
+            val audioTrack = selectedAudio?.toSegment()
+
+            if (selectedVideo != null && videoTrack != null && audioTrack != null) {
+                if (selectedVideo.optInt("id") != requestedQn) {
+                    Log.w(
+                        TAG,
+                        "Bilibili requested qn=$requestedQn; selected lower available qn=${selectedVideo.optInt("id")}"
+                    )
+                } else if (requestedQn == 80 && selectedVideo.optInt("codecid") != BiliDashTrackSelector.H264_CODEC_ID) {
+                    Log.w(TAG, "Bilibili qn=80 H.264 is unavailable; using the available qn=80 codec")
+                }
+                return PlayUrl(emptyList(), videoTrack, audioTrack)
+            }
+            Log.w(TAG, "Bilibili DASH response was incomplete; checking DURL compatibility fallback")
+        }
+
         val durl = data.optJSONArray("durl")
         val segments = (0 until (durl?.length() ?: 0)).mapNotNull { index ->
             durl?.optJSONObject(index)?.toSegment()
@@ -172,36 +202,7 @@ class BiliDownloadEngine(
             return PlayUrl(segments = segments, container = container)
         }
 
-        val dash = data.optJSONObject("dash")
-            ?: throw IllegalStateException("B站没有返回可用的DASH或DURL媒体流")
-        val videos = dash.optJSONArray("video")
-        val audios = dash.optJSONArray("audio")
-        val videoTracks = (0 until (videos?.length() ?: 0))
-            .mapNotNull { videos?.optJSONObject(it) }
-        val audioTracks = (0 until (audios?.length() ?: 0))
-            .mapNotNull { audios?.optJSONObject(it) }
-
-        // Prefer qn=80 + H.264/codecid=7 for 1080P compatibility, then exact qn,
-        // then the highest available track not exceeding the requested quality.
-        val selectedVideo = BiliDashTrackSelector.selectVideoTrack(videoTracks, requestedQn)
-            ?: throw IllegalStateException(
-                "B站DASH没有可用视频轨道（请求 qn=$requestedQn，且没有不高于该档位的轨道）"
-            )
-
-        if (selectedVideo.optInt("id") != requestedQn) {
-            Log.w(
-                TAG,
-                "Bilibili requested qn=$requestedQn; selected lower available qn=${selectedVideo.optInt("id")}"
-            )
-        }
-
-        val selectedAudio = BiliDashTrackSelector.selectAudioTrack(audioTracks)
-            ?: throw IllegalStateException("B站DASH没有返回音频轨道")
-        val videoTrack = selectedVideo.toSegment()
-            ?: throw IllegalStateException("B站视频轨道的 base_url 和 backup_url 均为空")
-        val audioTrack = selectedAudio.toSegment()
-            ?: throw IllegalStateException("B站音频轨道的 base_url 和 backup_url 均为空")
-        return PlayUrl(emptyList(), videoTrack, audioTrack)
+        throw IllegalStateException("B站没有返回可用的DASH视频+音频轨道或DURL媒体流")
     }
 
     private suspend fun downloadDashAndMux(
