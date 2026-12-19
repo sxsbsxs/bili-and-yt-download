@@ -345,9 +345,7 @@ class DownloadManager(
     ) {
         val task = repository.getTask(taskId) ?: return
         val youtubeSettings = settingsStore.youtubeSettings.first()
-        val networkType = if (
-            task.engineType == EngineType.YT_DLP && youtubeSettings.wifiOnly
-        ) {
+        val networkType = if (youtubeSettings.wifiOnly) {
             NetworkType.UNMETERED
         } else {
             NetworkType.CONNECTED
