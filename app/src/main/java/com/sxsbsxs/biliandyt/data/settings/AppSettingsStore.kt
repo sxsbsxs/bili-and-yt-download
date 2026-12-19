@@ -17,7 +17,7 @@ enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
 
 data class YoutubeDownloadSettings(
     val maxConcurrentDownloads: Int = 3,
-    val maxConcurrentConnections: Int = 16,
+    val maxConcurrentConnections: Int = 64,
     val wifiOnly: Boolean = false,
     val downloadMode: String = VIDEO,
     val container: String = "mp4",
@@ -81,7 +81,7 @@ class AppSettingsStore(private val context: Context) {
         context.appSettingsDataStore.data.map { preferences ->
             YoutubeDownloadSettings(
                 maxConcurrentDownloads = (preferences[Keys.YT_MAX_CONCURRENT] ?: 3).coerceIn(1, 8),
-                maxConcurrentConnections = (preferences[Keys.YT_MAX_CONNECTIONS] ?: 16).coerceIn(1, 256),
+                maxConcurrentConnections = (preferences[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
                 wifiOnly = preferences[Keys.YT_WIFI_ONLY] ?: false,
                 downloadMode = preferences[Keys.YT_DOWNLOAD_MODE]
                     ?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) }
