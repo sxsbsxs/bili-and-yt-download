@@ -134,6 +134,56 @@ class BiliApiPlayUrlFallbackTest {
     }
 
     @Test
+    fun refreshesWbiKeyOnceForSignatureRejectionBeforeQn64Fallback() {
+        val refreshedImgKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        val refreshedSubKey = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        val refreshedMixinKey = BiliWbiSigner.createMixinKey(refreshedImgKey, refreshedSubKey)
+
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody("""{"code":-403,"message":"signature rejected"}"""))
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$refreshedImgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$refreshedSubKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody(playUrlResponse(64)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        assertEquals(0, result.optInt("code"))
+        val firstNav = server.takeRequest()
+        val firstPlayurl = server.takeRequest()
+        val refreshedNav = server.takeRequest()
+        val fallbackPlayurl = server.takeRequest()
+        assertEquals("/x/web-interface/nav", firstNav.requestUrl!!.encodedPath)
+        assertEquals("/x/player/wbi/playurl", firstPlayurl.requestUrl!!.encodedPath)
+        assertEquals("/x/web-interface/nav", refreshedNav.requestUrl!!.encodedPath)
+        assertEquals("/x/player/wbi/playurl", fallbackPlayurl.requestUrl!!.encodedPath)
+        assertEquals("64", fallbackPlayurl.requestUrl!!.queryParameter("qn"))
+        assertNull(fallbackPlayurl.requestUrl!!.queryParameter("try_look"))
+
+        val fallbackWts = fallbackPlayurl.requestUrl!!.queryParameter("wts")!!.toLong()
+        val expected = BiliWbiSigner.sign(
+            parameters = mapOf(
+                "avid" to "170001",
+                "cid" to "273713",
+                "qn" to "64",
+                "fnval" to "4048",
+                "fnver" to "0",
+                "fourk" to "1"
+            ),
+            mixinKey = refreshedMixinKey,
+            timestampSeconds = fallbackWts
+        )
+        assertEquals(expected.wRid, fallbackPlayurl.requestUrl!!.queryParameter("w_rid"))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
     fun unauthenticatedPlayurlApiErrorMakesOnlyOneNoTryLookQn64Fallback() {
         server.enqueue(
             MockResponse().setBody(
