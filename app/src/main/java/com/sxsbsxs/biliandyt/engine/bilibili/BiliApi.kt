@@ -61,7 +61,7 @@ class BiliApi(
         return requestJson(url)
     }
 
-    fun getPlayUrl(aid: Long, cid: Long, quality: Int): JSONObject {
+    fun getPlayUrl(aid: Long, cid: Long, quality: Int, allowFallback: Boolean = true): JSONObject {
         require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
         val requestedQn = quality.takeIf { it > 0 } ?: 80
         val hasSessionCookie = readBilibiliCookie() != null
@@ -83,6 +83,10 @@ class BiliApi(
             throw cancelled
         } catch (failure: Exception) {
             firstFailure = failure
+        }
+
+        if (!allowFallback) {
+            throw IllegalStateException("B站播放地址首次请求失败，已按设置关闭自动刷新/回退。", firstFailure)
         }
 
         // Do not exceed two playurl requests. For the ordinary 1080P request the one fallback

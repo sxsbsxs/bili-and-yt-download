@@ -59,6 +59,36 @@ class YtDlpDownloadEngine(
             .addOption("--newline")
             // Applies to HLS/DASH fragment streams; plain HTTP files may not be splittable.
             .addOption("--concurrent-fragments", settings.maxConcurrentConnections.toString())
+            .addOption("--retries", settings.retries.toString())
+            .addOption("--fragment-retries", settings.fragmentRetries.toString())
+            .addOption("--socket-timeout", settings.socketTimeoutSeconds.toString())
+
+        if (settings.forceIpv4) request.addOption("--force-ipv4")
+        if (settings.noCheckCertificates) request.addOption("--no-check-certificates")
+        if (settings.rateLimit.isNotBlank()) request.addOption("--limit-rate", settings.rateLimit)
+        if (settings.bufferSize.isNotBlank()) request.addOption("--buffer-size", settings.bufferSize)
+        if (settings.embedMetadata) request.addOption("--embed-metadata")
+        if (settings.embedThumbnail) request.addOption("--embed-thumbnail")
+        if (settings.writeDescription) request.addOption("--write-description")
+        if (!settings.writeInfoJson) request.addOption("--no-write-info-json")
+        if (settings.writeAutoSubtitles) {
+            request.addOption("--write-auto-subs")
+            request.addOption("--sub-langs", settings.subtitleAutoLanguages)
+        }
+        if (settings.sponsorBlock) {
+            request.addOption("--sponsorblock-mark", settings.sponsorBlockCategories)
+        }
+        if (settings.formatSort.isNotBlank()) request.addOption("--format-sort", settings.formatSort)
+        val extractorArgs = buildList {
+            if (settings.playerClient != "default") add("youtube:player_client=${settings.playerClient}")
+            if (settings.extractorArgs.isNotBlank()) add(settings.extractorArgs)
+        }.joinToString(";")
+        if (extractorArgs.isNotBlank()) request.addOption("--extractor-args", extractorArgs)
+        if (settings.downloadArchive) {
+            val archive = File(appContext.filesDir, "yt-dlp-download-archive.txt")
+            request.addOption("--download-archive", archive.absolutePath)
+        }
+        if (settings.duplicatePolicy == "skip") request.addOption("--no-overwrites")
 
         configureMediaRequest(request, task, settings)
 

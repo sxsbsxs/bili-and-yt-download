@@ -268,6 +268,8 @@ private fun AppContent(
                 SubPage.FORMATS -> FormatSelectionScreen(
                     sourceText = pendingInput,
                     defaultQuality = defaultQuality,
+                    downloadSettings = youtubeSettings,
+                    onDownloadSettingsChange = onYoutubeSettingsChange,
                     onBack = { subPage = SubPage.NONE },
                     onProbeYoutube = { url -> youtubeProbe.probe(url) },
                     onProbeYoutubePlaylist = { url -> youtubePlaylistProbe.probe(url) },

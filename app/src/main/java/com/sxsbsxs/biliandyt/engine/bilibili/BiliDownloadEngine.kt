@@ -60,22 +60,25 @@ class BiliDownloadEngine(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
-        val maxConnections = settingsStore.youtubeSettings.first().maxConcurrentConnections
+        val settings = settingsStore.youtubeSettings.first()
+        val maxConnections = settings.maxConcurrentConnections
         val sourceUrl = extractVideoUrl(task.sourceUrl)
         val video = resolveVideo(sourceUrl)
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
-        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality)
+        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls)
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
-            return@withContext downloadDashAndMux(
-                task, video, playUrl, directory, maxConnections, onProgress
+            val result = downloadDashAndMux(
+                task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
+            saveSidecars(video, result.outputPath, directory, settings)
+            return@withContext result
         }
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, playUrl.container),
+            buildFileName(video.title, video.aid, playUrl.container, settings),
             task.id
         )
         val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
@@ -91,7 +94,8 @@ class BiliDownloadEngine(
                 baseOffset = parts.take(index).sumOf { it.length() },
                 totalBytes = total,
                 onProgress = onProgress,
-                maxConnections = maxConnections
+                maxConnections = maxConnections,
+                maxRetries = settings.biliRetryCount
             )
         }
         val assembled = File(directory, task.id + ".output.part")
@@ -106,6 +110,7 @@ class BiliDownloadEngine(
             throw IllegalStateException("无法覆盖已有文件")
         }
         check(assembled.renameTo(output)) { "无法生成最终视频文件" }
+        saveSidecars(video, output.absolutePath, directory, settings)
         EngineResult(output.absolutePath)
     }
 
@@ -164,15 +169,23 @@ class BiliDownloadEngine(
             aid = data.optLong("aid"),
             cid = cid,
             title = title,
-            referer = "https://www.bilibili.com/video/" + (bvid ?: "av${data.optLong("aid")}")
+            referer = "https://www.bilibili.com/video/" + (bvid ?: "av${data.optLong("aid")}"),
+            coverUrl = data.optString("pic").takeIf { it.startsWith("http") },
+            subtitleUrls = data.optJSONObject("subtitle")?.optJSONArray("list")?.let { list ->
+                (0 until list.length()).mapNotNull { index ->
+                    list.optJSONObject(index)?.optString("subtitle_url")
+                        ?.takeIf(String::isNotBlank)
+                        ?.let { if (it.startsWith("//")) "https:$it" else it }
+                }
+            }.orEmpty()
         )
     }
 
-    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
+    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean): PlayUrl {
         val requestedQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
             ?: requestedQuality?.filter(Char::isDigit)?.toIntOrNull()
             ?: 80
-        val json = biliApi.getPlayUrl(aid, cid, requestedQn)
+        val json = biliApi.getPlayUrl(aid, cid, requestedQn, autoRefresh)
         val data = json.optJSONObject("data")
             ?: throw IllegalStateException(
                 "B站接口响应缺少data字段：" + json.optString("message", "未知错误")
@@ -189,7 +202,8 @@ class BiliDownloadEngine(
             val audioTracks = (0 until (audios?.length() ?: 0))
                 .mapNotNull { audios?.optJSONObject(it) }
 
-            val selectedVideo = BiliDashTrackSelector.selectVideoTrack(videoTracks, requestedQn)
+            val preferredCodecId = when (preferredCodec) { "hevc" -> 12; "av1" -> 13; "any" -> -1; else -> BiliDashTrackSelector.H264_CODEC_ID }
+            val selectedVideo = BiliDashTrackSelector.selectVideoTrack(videoTracks, requestedQn, preferredCodecId)
             val selectedAudio = BiliDashTrackSelector.selectAudioTrack(audioTracks)
             val videoTrack = selectedVideo?.toSegment()
             val audioTrack = selectedAudio?.toSegment()
@@ -228,11 +242,13 @@ class BiliDownloadEngine(
         playUrl: PlayUrl,
         directory: File,
         maxConnections: Int,
+        maxRetries: Int,
+        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid, "mp4"), task.id)
+        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid, settings.biliMp4Extension, settings), task.id)
         val videoFile = File(directory, task.id + ".video.m4s.part")
         val audioFile = File(directory, task.id + ".audio.m4s.part")
         val total = (videoTrack.size + audioTrack.size).takeIf { it > 0L }
@@ -244,7 +260,8 @@ class BiliDownloadEngine(
             baseOffset = 0L,
             totalBytes = total,
             onProgress = onProgress,
-            maxConnections = maxConnections
+            maxConnections = maxConnections,
+            maxRetries = maxRetries
         )
         resumableDownloader.download(
             urls = audioTrack.urls,
@@ -254,7 +271,8 @@ class BiliDownloadEngine(
             baseOffset = videoFile.length(),
             totalBytes = total,
             onProgress = onProgress,
-            maxConnections = maxConnections
+            maxConnections = maxConnections,
+            maxRetries = maxRetries
         )
         val downloaded = videoFile.length() + audioFile.length()
         onProgress(
@@ -324,8 +342,56 @@ class BiliDownloadEngine(
         .get()
         .build()
 
-    private fun buildFileName(title: String, aid: Long, extension: String = "mp4"): String {
-        val safe = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
+    private fun saveSidecars(
+        video: Video,
+        outputPath: String,
+        directory: File,
+        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+    ) {
+        val output = File(outputPath)
+        val base = output.nameWithoutExtension
+        fun fetchSidecar(url: String, suffix: String, maxBytes: Long) {
+            runCatching {
+                val request = Request.Builder().url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Referer", video.referer)
+                    .get().build()
+                client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "HTTP ${response.code}" }
+                    val body = requireNotNull(response.body)
+                    check(body.contentLength() <= maxBytes || body.contentLength() == -1L) { "附件过大" }
+                    val bytes = body.bytes()
+                    check(bytes.isNotEmpty() && bytes.size.toLong() <= maxBytes) { "附件为空或超过大小限制" }
+                    File(directory, "$base.$suffix").writeBytes(bytes)
+                }
+            }.onFailure { Log.w(TAG, "Unable to save optional Bilibili sidecar: $suffix") }
+        }
+        if (settings.biliDownloadCover) {
+            video.coverUrl?.let { fetchSidecar(it, "cover.jpg", 15L * 1024 * 1024) }
+        }
+        if (settings.biliDownloadDanmaku) {
+            fetchSidecar("https://comment.bilibili.com/${video.cid}.xml", "danmaku.xml", 50L * 1024 * 1024)
+        }
+        if (settings.biliDownloadSubtitles) {
+            video.subtitleUrls.forEachIndexed { index, url ->
+                fetchSidecar(url, "subtitle-${index + 1}.json", 5L * 1024 * 1024)
+            }
+        }
+    }
+
+    private fun buildFileName(
+        title: String,
+        aid: Long,
+        extension: String = "mp4",
+        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+    ): String {
+        val template = settings.biliMixedNameTemplate
+            .replace("{视频标题}", title)
+            .replace("{分P标题}", "")
+            .replace("{视频ID}", aid.toString())
+            .replace("{质量}", "")
+        val safe = (if (template.isBlank()) title else template)
+            .replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
             .trim().trim('.').take(100).ifBlank { "bilibili_video" }
         val safeExtension = extension.lowercase().takeIf {
             it in setOf("mp4", "flv", "ts", "m4s", "blv")
@@ -341,7 +407,14 @@ class BiliDownloadEngine(
         )
     }
 
-    private data class Video(val aid: Long, val cid: Long, val title: String, val referer: String)
+    private data class Video(
+        val aid: Long,
+        val cid: Long,
+        val title: String,
+        val referer: String,
+        val coverUrl: String? = null,
+        val subtitleUrls: List<String> = emptyList()
+    )
     private data class Segment(val urls: List<String>, val size: Long)
     private data class PlayUrl(
         val segments: List<Segment>,
