@@ -177,7 +177,7 @@ class BiliDownloadEngine(
             "1080P+" in requested || "1080+" in requested -> 112
             "1080P60" in requested || "1080P 60" in requested -> 116
             "720P60" in requested || "720P 60" in requested -> 74
-            parsedQn in setOf(16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127) -> parsedQn
+            parsedQn != null && parsedQn in setOf(16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127) -> parsedQn
             parsedQn == 1080 -> 80
             parsedQn == 720 -> 64
             parsedQn == 480 -> 32
