@@ -3,6 +3,7 @@ package com.sxsbsxs.biliandyt.engine.bilibili
 import android.content.Context
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.engine.DownloadEngine
 import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EnginePhase
@@ -12,9 +13,11 @@ import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,6 +34,10 @@ class BiliDownloadEngine(
     context: Context,
     private val cookieVault: CookieVault,
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 256
+            maxRequestsPerHost = 256
+        })
         .followRedirects(true)
         .followSslRedirects(true)
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -39,7 +46,13 @@ class BiliDownloadEngine(
         .build()
 ) : DownloadEngine {
     private val appContext = context.applicationContext
+    private val settingsStore = AppSettingsStore(appContext)
     private val biliApi by lazy { BiliApi(client, cookieVault) }
+
+    init {
+        client.dispatcher.maxRequests = 256
+        client.dispatcher.maxRequestsPerHost = 256
+    }
     private val resumableDownloader by lazy { ResumableFileDownloader(client) }
     override val engineType = EngineType.BILIBILI_NATIVE
 
@@ -47,6 +60,7 @@ class BiliDownloadEngine(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
+        val maxConnections = settingsStore.youtubeSettings.first().maxConcurrentConnections
         val sourceUrl = extractVideoUrl(task.sourceUrl)
         val video = resolveVideo(sourceUrl)
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
@@ -55,7 +69,9 @@ class BiliDownloadEngine(
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
-            return@withContext downloadDashAndMux(task, video, playUrl, directory, onProgress)
+            return@withContext downloadDashAndMux(
+                task, video, playUrl, directory, maxConnections, onProgress
+            )
         }
         val output = uniqueOutputFile(
             directory,
@@ -74,7 +90,8 @@ class BiliDownloadEngine(
                 referer = video.referer,
                 baseOffset = parts.take(index).sumOf { it.length() },
                 totalBytes = total,
-                onProgress = onProgress
+                onProgress = onProgress,
+                maxConnections = maxConnections
             )
         }
         val assembled = File(directory, task.id + ".output.part")
@@ -210,6 +227,7 @@ class BiliDownloadEngine(
         video: Video,
         playUrl: PlayUrl,
         directory: File,
+        maxConnections: Int,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
@@ -225,7 +243,8 @@ class BiliDownloadEngine(
             referer = video.referer,
             baseOffset = 0L,
             totalBytes = total,
-            onProgress = onProgress
+            onProgress = onProgress,
+            maxConnections = maxConnections
         )
         resumableDownloader.download(
             urls = audioTrack.urls,
@@ -234,7 +253,8 @@ class BiliDownloadEngine(
             referer = video.referer,
             baseOffset = videoFile.length(),
             totalBytes = total,
-            onProgress = onProgress
+            onProgress = onProgress,
+            maxConnections = maxConnections
         )
         val downloaded = videoFile.length() + audioFile.length()
         onProgress(
