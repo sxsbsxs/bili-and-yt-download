@@ -175,13 +175,18 @@ class BiliDownloadEngine(
     private fun resolveProgressiveUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
         val requested = requestedQuality?.uppercase().orEmpty()
         val parsedQn = requested.filter { it.isDigit() }.toIntOrNull()
-        val qn = when (parsedQn) {
-            16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127 -> parsedQn
-            1080 -> 80
-            1080 + 1 -> 112
-            720 -> 64
-            480 -> 32
-            360 -> 16
+        val qn = when {
+            "8K" in requested -> 127
+            "4K" in requested || "2160" in requested -> 120
+            "DOLBY" in requested || "杜比" in requested -> 126
+            "HDR" in requested -> 125
+            "1080P+" in requested || "1080+" in requested -> 112
+            "1080P60" in requested || "1080P 60" in requested -> 116
+            parsedQn in setOf(16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127) -> parsedQn
+            parsedQn == 1080 -> 80
+            parsedQn == 720 -> 64
+            parsedQn == 480 -> 32
+            parsedQn == 360 -> 16
             else -> 80
         }
         val url = HttpUrl.Builder()
