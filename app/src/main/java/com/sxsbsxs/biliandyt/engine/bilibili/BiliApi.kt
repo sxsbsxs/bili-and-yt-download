@@ -64,7 +64,7 @@ class BiliApi(
     fun getPlayUrl(aid: Long, cid: Long, quality: Int): JSONObject {
         require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
         val requestedQn = quality.takeIf { it > 0 } ?: 80
-        val hasSessionCookie = !cookieVault.read(CookieAccount.BILIBILI).isNullOrBlank()
+        val hasSessionCookie = readBilibiliCookie() != null
 
         var firstFailure: Exception? = null
         try {
@@ -216,6 +216,16 @@ class BiliApi(
         }
     }
 
+    private fun readBilibiliCookie(): String? =
+        runCatching { cookieVault.read(CookieAccount.BILIBILI) }
+            .onFailure {
+                // A broken/rotated local Keystore entry must not crash public playback.
+                // Never include the cookie value or exception text in logs.
+                Log.w(TAG, "Unable to read the saved Bilibili session; continuing without Cookie")
+            }
+            .getOrNull()
+            ?.takeIf(String::isNotBlank)
+
     internal fun requestJson(url: HttpUrl): JSONObject =
         decodeApiResponse(requestJsonEnvelope(url).toString())
 
@@ -226,9 +236,7 @@ class BiliApi(
             .header("Referer", "https://www.bilibili.com/")
             .header("Accept", "application/json")
             .apply {
-                cookieVault.read(CookieAccount.BILIBILI)
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { header("Cookie", it) }
+                readBilibiliCookie()?.let { header("Cookie", it) }
             }
             .get()
             .build()
