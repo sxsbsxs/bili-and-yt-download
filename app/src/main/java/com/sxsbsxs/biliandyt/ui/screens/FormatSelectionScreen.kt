@@ -205,12 +205,12 @@ fun FormatSelectionScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (links.size > 1) "批量下载来源" else "下载来源", style = MaterialTheme.typography.titleMedium)
-                    Text("\${links.size} 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("${links.size} 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     links.take(4).forEachIndexed { index, link ->
-                        Text("\${index + 1}. $link", style = MaterialTheme.typography.bodySmall,
+                        Text("${index + 1}. $link", style = MaterialTheme.typography.bodySmall,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (links.size > 4) Text("另有 \${links.size - 4} 条链接",
+                    if (links.size > 4) Text("另有 ${links.size - 4} 条链接",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -245,7 +245,7 @@ fun FormatSelectionScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("选择视频", style = MaterialTheme.typography.titleLarge)
-                            Text("已选 \${selectedPlaylistEntries.size} / \${data.entries.size} 条",
+                            Text("已选 ${selectedPlaylistEntries.size} / ${data.entries.size} 条",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { selectedEntryIds = data.entries.map { it.id }.toSet() }) { Text("全选") }
@@ -260,7 +260,7 @@ fun FormatSelectionScreen(
                     }
                 }
                 if (data.totalEntries > data.entries.size) {
-                    item { Text("列表共有 \${data.totalEntries} 条，此次最多展示前 \${data.entries.size} 条。请分批处理剩余条目。",
+                    item { Text("列表共有 ${data.totalEntries} 条，此次最多展示前 ${data.entries.size} 条。请分批处理剩余条目。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
@@ -282,7 +282,7 @@ fun FormatSelectionScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("选择视频", style = MaterialTheme.typography.titleLarge)
-                            Text("已选 \${selectedBiliCollectionEntries.size} / \${data.entries.size} 条",
+                            Text("已选 ${selectedBiliCollectionEntries.size} / ${data.entries.size} 条",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { selectedBiliCollectionAids = data.entries.map { it.aid }.toSet() }) { Text("全选") }
@@ -298,7 +298,7 @@ fun FormatSelectionScreen(
                     }
                 }
                 if (data.totalEntries > data.entries.size) {
-                    item { Text("列表总数 \${data.totalEntries} 条，当前展开 \${data.entries.size} 条；可分批加入已展开的视频。",
+                    item { Text("列表总数 ${data.totalEntries} 条，当前展开 ${data.entries.size} 条；可分批加入已展开的视频。",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
@@ -336,7 +336,7 @@ fun FormatSelectionScreen(
                                     RadioButton(selectedBiliQn == quality.qn, { selectedBiliQn = quality.qn })
                                     Column(Modifier.weight(1f)) {
                                         Text(quality.label, style = MaterialTheme.typography.titleSmall)
-                                        Text(if (quality.needLogin) "该档位有账号权限要求" else "qn=\${quality.qn}",
+                                        Text(if (quality.needLogin) "该档位有账号权限要求" else "qn=${quality.qn}",
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -349,7 +349,7 @@ fun FormatSelectionScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("视频分P", style = MaterialTheme.typography.titleLarge)
-                                Text("已选 \${selectedBiliPages.size} / \${data.pages.size} 段",
+                                Text("已选 ${selectedBiliPages.size} / ${data.pages.size} 段",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = { selectedBiliPages = data.pages.map { it.page }.toSet() }) { Text("全选") }
@@ -357,7 +357,7 @@ fun FormatSelectionScreen(
                         }
                     }
                     data.pages.forEach { page ->
-                        item(key = "bili-page-\${page.page}") {
+                        item(key = "bili-page-${page.page}") {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
@@ -366,7 +366,7 @@ fun FormatSelectionScreen(
                                     selectedBiliPages = if (checked) selectedBiliPages + page.page else selectedBiliPages - page.page
                                 })
                                 Column(Modifier.weight(1f)) {
-                                    Text("P\${page.page} · \${page.part}", style = MaterialTheme.typography.titleSmall)
+                                    Text("P${page.page} · ${page.part}", style = MaterialTheme.typography.titleSmall)
                                     Text(durationLabel(page.durationSeconds), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -417,13 +417,13 @@ fun FormatSelectionScreen(
         item {
             when {
                 playlistUrl != null -> PrimaryButton(
-                    "加入 \${selectedPlaylistEntries.size} 条任务 · $selectedQuality",
+                    "加入 ${selectedPlaylistEntries.size} 条任务 · $selectedQuality",
                     { onEnqueueYoutubePlaylist(selectedPlaylistEntries, selectedQuality) },
                     Modifier.fillMaxWidth(),
                     enabled = !probingPlaylist && selectedPlaylistEntries.isNotEmpty()
                 )
                 biliCollectionUrl != null -> PrimaryButton(
-                    "加入 \${selectedBiliCollectionEntries.size} 条 B站任务 · $selectedQuality",
+                    "加入 ${selectedBiliCollectionEntries.size} 条 B站任务 · $selectedQuality",
                     {
                         onEnqueueBilibiliCollection(
                             selectedBiliCollectionEntries,
@@ -435,7 +435,7 @@ fun FormatSelectionScreen(
                     enabled = !probingBiliCollection && selectedBiliCollectionEntries.isNotEmpty()
                 )
                 biliVideoUrl != null -> PrimaryButton(
-                    "加入 \${selectedBiliPages.size} 个分P · \${selectedBiliQuality?.label ?: "选择画质"}",
+                    "加入 ${selectedBiliPages.size} 个分P · ${selectedBiliQuality?.label ?: "选择画质"}",
                     {
                         val urls = biliMedia?.let { info ->
                             selectedBiliPages.sorted().map { buildBiliPageUrl(info.webpageUrl, it) }
@@ -447,7 +447,7 @@ fun FormatSelectionScreen(
                 )
                 else -> PrimaryButton(
                     if (probeUrl != null) "加入下载队列"
-                    else if (links.size > 1) "加入 \${links.size} 条任务 · $selectedQuality"
+                    else if (links.size > 1) "加入 ${links.size} 条任务 · $selectedQuality"
                     else "开始下载 · $selectedQuality",
                     {
                         onDownload(selectedQuality, if (probeUrl != null) selectedSelector else null, media)
@@ -467,7 +467,7 @@ private fun BiliMediaSummary(info: BiliMediaInfo) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(info.title, style = MaterialTheme.typography.titleMedium)
             info.uploader?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Text("\${info.bvid} · \${info.pages.size} 个分P · AID \${info.aid}",
+            Text("${info.bvid} · ${info.pages.size} 个分P · AID ${info.aid}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -480,7 +480,7 @@ private fun BiliCollectionSummary(info: BiliCollectionInfo) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(info.title, style = MaterialTheme.typography.titleMedium)
             info.uploader?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Text("\${info.totalEntries} 条视频 · 已展开 \${info.entries.size} 条",
+            Text("${info.totalEntries} 条视频 · 已展开 ${info.entries.size} 条",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -501,7 +501,7 @@ private fun BiliCollectionEntryRow(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("\${entry.bvid ?: "av\${entry.aid}"} · \${durationLabel(entry.durationSeconds)}",
+                Text("${entry.bvid ?: "av${entry.aid}"} · ${durationLabel(entry.durationSeconds)}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
