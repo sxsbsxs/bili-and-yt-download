@@ -108,8 +108,12 @@ object LinkInputParser {
                 .firstOrNull { it.substringBefore("=") == "p" }
                 ?.substringAfter("=", "")?.toIntOrNull()
         }.getOrNull()
-        bvidPattern.find(url)?.value?.let { return "bvid:BV" + it.substring(2) + (page?.let { p -> ":p$p" } ?: "") }
-        aidPattern.find(url)?.groupValues?.getOrNull(1)?.let { return "aid:$it" + (page?.let { p -> ":p$p" } ?: "") }
+        bvidPattern.find(url)?.value?.let {
+            return "bvid:${it.uppercase(Locale.ROOT)}" + (page?.let { p -> ":p$p" } ?: "")
+        }
+        aidPattern.find(url)?.groupValues?.getOrNull(1)?.let {
+            return "aid:$it" + (page?.let { p -> ":p$p" } ?: "")
+        }
         return null
     }
 }
