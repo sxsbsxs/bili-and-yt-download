@@ -114,10 +114,9 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         saveMetadata(target, primaryUrl, null, null)
 
         val chunkCount = minOf(
-            maxConnections,
-            ((expectedBytes + RANGE_CHUNK_BYTES - 1L) / RANGE_CHUNK_BYTES)
-                .toInt().coerceAtLeast(1)
-        )
+            maxConnections.toLong(),
+            ((expectedBytes + RANGE_CHUNK_BYTES - 1L) / RANGE_CHUNK_BYTES).coerceAtLeast(1L)
+        ).toInt()
         val chunkSize = (expectedBytes + chunkCount - 1L) / chunkCount
         val semaphore = Semaphore(maxConnections)
         val completedBytes = AtomicLong(0L)
