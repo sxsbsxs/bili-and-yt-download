@@ -26,6 +26,7 @@ class YtDlpProgressParserTest {
             "[download] 12.5% of ~2.00GB at ~3.0MB/s ETA 01:02:03"
         )
         assertEquals(12.5f, result.percent!!, 0.001f)
+        assertEquals(250_000_000L, result.downloadedBytes)
         assertEquals(2_000_000_000L, result.totalBytes)
         assertEquals(3_000_000L, result.bytesPerSecond)
         assertEquals(3723L, result.etaSeconds)
