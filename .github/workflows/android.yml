@@ -27,10 +27,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android NDK for QuickJS
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "ndk;27.2.12479018"
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: ndk;27.2.12479018
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -78,10 +81,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android NDK for QuickJS
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "ndk;27.2.12479018"
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: ndk;27.2.12479018
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
