@@ -46,6 +46,7 @@ import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadManager
+import com.sxsbsxs.biliandyt.engine.LinkInputParser
 import com.sxsbsxs.biliandyt.ui.theme.LocalDownloadColors
 import kotlinx.coroutines.launch
 
@@ -105,9 +106,9 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                     onAdd = {
                         val submitted = url.trim()
                         runAction {
-                            manager.enqueue(submitted)
+                            val added = manager.enqueueAll(submitted)
                             url = ""
-                            message = "已加入后台下载队列，正在解析视频信息。"
+                            message = "已识别并加入 " + added.size + " 条任务；每条链接独立解析和下载。"
                         }
                     },
                     onOpenQueue = { selectedTab = 1 }
@@ -141,6 +142,7 @@ private fun HomeScreen(
     onOpenQueue: () -> Unit
 ) {
     val recent = tasks.sortedByDescending { it.updatedAt }.take(3)
+    val detectedLinks = remember(url) { runCatching { LinkInputParser.extractUrls(url).size }.getOrDefault(0) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 18.dp),
@@ -167,17 +169,26 @@ private fun HomeScreen(
                         value = url,
                         onValueChange = onUrlChange,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("粘贴 B 站 / YouTube / 其他视频链接") },
-                        minLines = 2,
-                        maxLines = 3,
+                        placeholder = { Text("粘贴分享文字、多个网址或 BV / av 号") },
+                        minLines = 3,
+                        maxLines = 6,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         shape = RoundedCornerShape(12.dp)
                     )
+                    if (detectedLinks > 0) {
+                        Text(
+                            "已识别 " + detectedLinks + " 条链接 · 支持混合文字、换行和连续粘贴",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Button(
                         onClick = onAdd,
-                        enabled = url.isNotBlank(),
+                        enabled = detectedLinks > 0,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("解析并加入下载队列") }
+                    ) {
+                        Text(if (detectedLinks > 1) "批量加入 " + detectedLinks + " 条任务" else "解析并加入下载队列")
+                    }
                     message?.let { InlineNotice(it) }
                 }
             }

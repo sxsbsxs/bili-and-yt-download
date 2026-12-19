@@ -1,0 +1,85 @@
+package com.sxsbsxs.biliandyt.engine
+
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
+import java.net.URI
+import java.util.Locale
+
+/** Extracts every HTTP(S) media URL from pasted text and share messages. */
+object LinkInputParser {
+    private val schemePattern = Regex("(?i)https?://")
+    private val bvidPattern = Regex("""(?i)BV[0-9A-Za-z]{10}""")
+    private val aidPattern = Regex("""(?i)\bav(\d+)\b""")
+    private val trailingPunctuation = setOf(
+        '.', ',', ';', ':', '!', '?', '，', '。', '；', '：', '！', '？', '、',
+        ')', '）', ']', '】', '》', '」', '』', '}', '>'
+    )
+    private const val MAX_LINKS = 100
+
+    fun extractUrls(input: String): List<String> {
+        if (input.isBlank()) return emptyList()
+        val starts = schemePattern.findAll(input).toList()
+        val extracted = mutableListOf<String>()
+        starts.forEachIndexed { index, match ->
+            val nextStart = starts.getOrNull(index + 1)?.range?.first ?: input.length
+            var end = nextStart
+            for (position in match.range.first until nextStart) {
+                val char = input[position]
+                if (char.isWhitespace() || char == '<' || char == '>' || char == '"' || char == '\'') {
+                    end = position
+                    break
+                }
+                if (char.code > 0x7e) {
+                    end = position
+                    break
+                }
+            }
+            val candidate = input.substring(match.range.first, end)
+                .trim()
+                .trimEnd { it in trailingPunctuation }
+            validateHttpUrl(candidate)?.let(extracted::add)
+        }
+
+        val knownBiliIds = extracted.mapNotNull(::bilibiliIdentity).toMutableSet()
+        bvidPattern.findAll(input).forEach { match ->
+            val bvid = "BV" + match.value.substring(2)
+            if (knownBiliIds.add("bvid:$bvid")) extracted.add("https://www.bilibili.com/video/$bvid")
+        }
+        aidPattern.findAll(input).forEach { match ->
+            val aid = match.groupValues.getOrNull(1) ?: return@forEach
+            if (knownBiliIds.add("aid:$aid")) extracted.add("https://www.bilibili.com/video/av$aid")
+        }
+
+        val unique = LinkedHashMap<String, String>()
+        extracted.forEach { url -> unique.putIfAbsent(identity(url), url) }
+        require(unique.size <= MAX_LINKS) { "一次最多处理 $MAX_LINKS 条链接，请分批粘贴。" }
+        return unique.values.toList()
+    }
+
+    private fun validateHttpUrl(value: String): String? {
+        if (value.isBlank()) return null
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return null
+        if (scheme != "http" && scheme != "https") return null
+        if (uri.host.isNullOrBlank() || uri.userInfo != null) return null
+        return value
+    }
+
+    private fun identity(url: String): String {
+        val uri = runCatching { URI(url) }.getOrNull()
+        bilibiliIdentity(url)?.let { return it }
+        return buildString {
+            append(uri?.scheme?.lowercase(Locale.ROOT) ?: "https")
+            append("://")
+            append(uri?.host?.lowercase(Locale.ROOT).orEmpty())
+            append(uri?.rawPath.orEmpty().ifBlank { "/" })
+            uri?.rawQuery?.let { append('?').append(it) }
+        }
+    }
+
+    private fun bilibiliIdentity(url: String): String? {
+        if (!BiliLinkParser.isBilibiliUrl(url)) return null
+        bvidPattern.find(url)?.value?.let { return "bvid:BV" + it.substring(2) }
+        aidPattern.find(url)?.groupValues?.getOrNull(1)?.let { return "aid:$it" }
+        return null
+    }
+}

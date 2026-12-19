@@ -32,11 +32,28 @@ class DownloadManager(
             .forEach { schedule(it.id) }
     }
 
-    suspend fun enqueue(url: String): DownloadTask {
-        val normalized = BiliLinkParser.extractInputUrl(url)
-        require(normalized.startsWith("https://") || normalized.startsWith("http://")) {
-            "请输入有效的 http/https 视频链接"
+    /** Compatibility API for callers that submit exactly one URL. */
+    suspend fun enqueue(input: String): DownloadTask {
+        val links = LinkInputParser.extractUrls(input)
+        require(links.size == 1) {
+            "识别到 " + links.size + " 条链接；请使用批量入口，避免静默丢弃其他链接。"
         }
+        return enqueueAll(links.single()).single()
+    }
+
+    /** Every extracted link is persisted and scheduled as an independent task. */
+    suspend fun enqueueAll(input: String): List<DownloadTask> {
+        val links = LinkInputParser.extractUrls(input)
+        require(links.isNotEmpty()) {
+            "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
+        }
+        val tasks = links.map(::newTask)
+        tasks.forEach { repository.create(it) }
+        tasks.forEach { schedule(it.id) }
+        return tasks
+    }
+
+    private fun newTask(normalized: String): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
             BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
@@ -45,23 +62,16 @@ class DownloadManager(
             else -> SourceType.OTHER
         }
         val now = System.currentTimeMillis()
-        val task = DownloadTask(
+        return DownloadTask(
             id = UUID.randomUUID().toString(),
             sourceUrl = normalized,
             normalizedUrl = normalized,
             sourceType = source,
-            engineType = if (source == SourceType.BILIBILI) {
-                EngineType.BILIBILI_NATIVE
-            } else {
-                EngineType.YT_DLP
-            },
+            engineType = if (source == SourceType.BILIBILI) EngineType.BILIBILI_NATIVE else EngineType.YT_DLP,
             status = DownloadStatus.QUEUED,
             createdAt = now,
             updatedAt = now
         )
-        repository.create(task)
-        schedule(task.id)
-        return task
     }
 
     suspend fun pause(id: String) {
