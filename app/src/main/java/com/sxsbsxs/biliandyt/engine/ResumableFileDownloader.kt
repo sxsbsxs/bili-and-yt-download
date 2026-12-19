@@ -482,7 +482,9 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                             file.name.endsWith(".ytdl.part") ||
                             file.name.endsWith(".temp") ||
                             file.name.endsWith(".temp.part") ||
-                            file.name.contains(".part-Frag", ignoreCase = true))
+                            file.name.contains(".part-Frag", ignoreCase = true) ||
+                            file.name.contains(".range-") ||
+                            file.name.contains(".ranges.tmp"))
                 }
                 ?.forEach { it.delete() }
         }
