@@ -25,6 +25,11 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
 
     suspend fun create(task: DownloadTask) = mutex.withLock { dao.insert(task) }
 
+    suspend fun createAll(tasks: List<DownloadTask>) = mutex.withLock {
+        require(tasks.isNotEmpty()) { "Cannot persist an empty download batch" }
+        dao.insertAll(tasks)
+    }
+
     suspend fun transition(
         id: String,
         target: DownloadStatus,

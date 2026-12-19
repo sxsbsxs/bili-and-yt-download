@@ -48,7 +48,7 @@ class DownloadManager(
             "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
         }
         val tasks = links.map(::newTask)
-        tasks.forEach { repository.create(it) }
+        repository.createAll(tasks)
         tasks.forEach { schedule(it.id) }
         return tasks
     }

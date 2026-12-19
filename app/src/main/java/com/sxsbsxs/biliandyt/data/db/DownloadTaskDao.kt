@@ -18,6 +18,11 @@ interface DownloadTaskDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(task: DownloadTask)
 
+    @Transaction
+    suspend fun insertAll(tasks: List<DownloadTask>) {
+        tasks.forEach { insert(it) }
+    }
+
     @Query(
         "UPDATE download_tasks SET status = 'DOWNLOADING', speed = 0, updatedAt = :updatedAt " +
             "WHERE id = :id AND status = 'QUEUED'"

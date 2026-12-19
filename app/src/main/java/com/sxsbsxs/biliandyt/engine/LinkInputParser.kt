@@ -18,8 +18,9 @@ object LinkInputParser {
 
     fun extractUrls(input: String): List<String> {
         if (input.isBlank()) return emptyList()
+        val extracted = mutableListOf<Pair<Int, String>>()
         val starts = schemePattern.findAll(input).toList()
-        val extracted = mutableListOf<String>()
+
         starts.forEachIndexed { index, match ->
             val nextStart = starts.getOrNull(index + 1)?.range?.first ?: input.length
             var end = nextStart
@@ -37,7 +38,7 @@ object LinkInputParser {
             val candidate = input.substring(match.range.first, end)
                 .trim()
                 .trimEnd { it in trailingPunctuation }
-            validateHttpUrl(candidate)?.let(extracted::add)
+            validateHttpUrl(candidate)?.let { extracted += match.range.first to it }
         }
 
         bareHostPattern.findAll(input).forEach { match ->
@@ -46,21 +47,27 @@ object LinkInputParser {
             val nonAscii = match.value.indexOfFirst { it.code > 0x7e }
             val token = if (nonAscii >= 0) match.value.substring(0, nonAscii) else match.value
             val candidate = "https://" + token.trimEnd { it in trailingPunctuation }
-            validateHttpUrl(candidate)?.let(extracted::add)
+            validateHttpUrl(candidate)?.let { extracted += match.range.first to it }
         }
 
-        val knownBiliIds = extracted.mapNotNull(::bilibiliIdentity).toMutableSet()
+        val knownBiliIds = extracted.mapNotNull { bilibiliIdentity(it.second) }.toMutableSet()
         bvidPattern.findAll(input).forEach { match ->
             val bvid = "BV" + match.value.substring(2)
-            if (knownBiliIds.add("bvid:$bvid")) extracted.add("https://www.bilibili.com/video/$bvid")
+            if (knownBiliIds.add("bvid:$bvid")) {
+                extracted += match.range.first to "https://www.bilibili.com/video/$bvid"
+            }
         }
         aidPattern.findAll(input).forEach { match ->
             val aid = match.groupValues.getOrNull(1) ?: return@forEach
-            if (knownBiliIds.add("aid:$aid")) extracted.add("https://www.bilibili.com/video/av$aid")
+            if (knownBiliIds.add("aid:$aid")) {
+                extracted += match.range.first to "https://www.bilibili.com/video/av$aid"
+            }
         }
 
         val unique = LinkedHashMap<String, String>()
-        extracted.forEach { url -> unique.putIfAbsent(identity(url), url) }
+        extracted.sortedBy { it.first }.forEach { (_, url) ->
+            unique.putIfAbsent(identity(url), url)
+        }
         require(unique.size <= MAX_LINKS) { "一次最多处理 $MAX_LINKS 条链接，请分批粘贴。" }
         return unique.values.toList()
     }
