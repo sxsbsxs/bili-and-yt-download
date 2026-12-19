@@ -66,7 +66,7 @@ class BiliDownloadEngine(
         val video = resolveVideo(sourceUrl)
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
-        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec)
+        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls)
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
@@ -181,11 +181,11 @@ class BiliDownloadEngine(
         )
     }
 
-    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String): PlayUrl {
+    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean): PlayUrl {
         val requestedQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
             ?: requestedQuality?.filter(Char::isDigit)?.toIntOrNull()
             ?: 80
-        val json = biliApi.getPlayUrl(aid, cid, requestedQn)
+        val json = biliApi.getPlayUrl(aid, cid, requestedQn, autoRefresh)
         val data = json.optJSONObject("data")
             ?: throw IllegalStateException(
                 "B站接口响应缺少data字段：" + json.optString("message", "未知错误")
