@@ -40,7 +40,7 @@ class YtDlpDownloadEngine(
             appContext.getExternalFilesDir(null) ?: appContext.filesDir,
             "downloads"
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
-        val outputTemplate = File(directory, "${task.id}.%(ext)s").absolutePath
+        val outputTemplate = File(directory, "${task.id}-%(title).150B.%(ext)s").absolutePath
         val request = YtDlpRequest(task.sourceUrl)
             .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
@@ -76,17 +76,28 @@ class YtDlpDownloadEngine(
                     }
                 }
 
-            val callback = DownloadProgressCallback { progress, _, _ ->
-                val percent = progress.takeIf { it.isFinite() }?.coerceIn(0f, 100f) ?: 0f
+            val callback = DownloadProgressCallback { progress, eta, line ->
+                val parsed = YtDlpProgressParser.parse(line.orEmpty())
+                val total = parsed.totalBytes
+                val percent = parsed.percent
+                    ?: progress.takeIf { it.isFinite() }?.coerceIn(0f, 100f)
+                    ?: 0f
+                val downloaded = parsed.downloadedBytes
+                    ?: total?.let { (it * percent / 100f).toLong() }
+                    ?: 0L
+                val phase = if (parsed.merging) {
+                    com.sxsbsxs.biliandyt.engine.EnginePhase.MERGING
+                } else {
+                    com.sxsbsxs.biliandyt.engine.EnginePhase.TRANSFERRING
+                }
                 runBlocking {
-                    onProgress(
-                        EngineProgress(
-                            downloadedBytes = 0L,
-                            totalBytes = null,
-                            bytesPerSecond = 0L,
-                            progressPercent = percent
-                        )
-                    )
+                    onProgress(EngineProgress(
+                        downloadedBytes = downloaded,
+                        totalBytes = total,
+                        bytesPerSecond = parsed.bytesPerSecond ?: 0L,
+                        progressPercent = percent,
+                        phase = phase
+                    ))
                 }
             }
 
