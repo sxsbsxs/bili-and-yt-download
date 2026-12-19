@@ -22,6 +22,7 @@ fi
 
 git -C "$SOURCE_DIR" fetch --depth 1 origin "$UPSTREAM_REV"
 git -C "$SOURCE_DIR" checkout --detach "$UPSTREAM_REV"
+git -C "$SOURCE_DIR" reset --hard "$UPSTREAM_REV"
 
 # The upstream module signs Maven Central publications. This build only creates
 # a local dependency cache for this app, so do not require a maintainer's GPG key.
