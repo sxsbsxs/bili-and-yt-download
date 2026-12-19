@@ -5,6 +5,7 @@ import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
 import com.sxsbsxs.biliandyt.engine.DownloadEngine
 import com.sxsbsxs.biliandyt.engine.EngineProgress
+import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
@@ -24,10 +25,7 @@ import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import java.util.concurrent.ExecutionException
 
-/**
- * Native Bilibili downloader for public progressive MP4 (DURL) streams.
- * DASH-only responses are rejected explicitly rather than producing a silent video-only file.
- */
+/** Native Bilibili resolver/downloader for DURL and DASH streams, with explicit audio muxing. */
 class BiliDownloadEngine(
     context: Context,
     private val cookieVault: CookieVault,
@@ -130,8 +128,9 @@ class BiliDownloadEngine(
         val initialHost = runCatching { HttpUrl.get(initial).host.lowercase() }.getOrNull()
             ?: throw IllegalArgumentException("B站链接格式无效")
         val allowed = initialHost == "bilibili.com" || initialHost.endsWith(".bilibili.com") ||
-            initialHost == "b23.tv" || initialHost == "bili2233.cn" ||
-            initialHost.endsWith(".bili2233.cn") || initialHost == "bili2233.ch"
+            initialHost == "b23.tv" || initialHost.endsWith(".b23.tv") ||
+            initialHost == "bili2233.cn" || initialHost.endsWith(".bili2233.cn") ||
+            initialHost == "bili2233.ch" || initialHost.endsWith(".bili2233.ch")
         require(allowed) { "该链接不是受支持的B站域名：$initialHost" }
         val resolved = client.newCall(
             Request.Builder().url(initial).header("User-Agent", USER_AGENT).get().build()
@@ -187,6 +186,7 @@ class BiliDownloadEngine(
             "HDR" in requested -> 125
             "1080P+" in requested || "1080+" in requested -> 112
             "1080P60" in requested || "1080P 60" in requested -> 116
+            "720P60" in requested || "720P 60" in requested -> 74
             parsedQn in setOf(16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127) -> parsedQn
             parsedQn == 1080 -> 80
             parsedQn == 720 -> 64
@@ -275,6 +275,16 @@ class BiliDownloadEngine(
         try {
             fetchTrack(videoTrack, videoFile)
             fetchTrack(audioTrack, audioFile)
+            val elapsedBeforeMux = ((System.nanoTime() - startedAt) / 1_000_000_000.0)
+                .coerceAtLeast(0.001)
+            onProgress(
+                EngineProgress(
+                    downloadedBytes = downloaded,
+                    totalBytes = total,
+                    bytesPerSecond = (downloaded / elapsedBeforeMux).toLong(),
+                    phase = EnginePhase.MERGING
+                )
+            )
             val session = FFmpegKit.executeWithArguments(
                 arrayOf(
                     "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,

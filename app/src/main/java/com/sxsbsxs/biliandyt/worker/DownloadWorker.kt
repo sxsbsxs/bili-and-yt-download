@@ -14,6 +14,7 @@ import com.sxsbsxs.biliandyt.data.db.AppDatabase
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
+import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.security.SafeLog
 import kotlinx.coroutines.CancellationException
 
@@ -51,6 +52,12 @@ class DownloadWorker(
 
         return try {
             val result = engine.download(task) { progress ->
+                if (progress.phase == EnginePhase.MERGING) {
+                    val current = repository.getTask(task.id)
+                    if (current?.status == DownloadStatus.DOWNLOADING) {
+                        repository.transition(task.id, DownloadStatus.MERGING)
+                    }
+                }
                 repository.updateProgress(
                     task.id,
                     progress.downloadedBytes,
@@ -67,8 +74,12 @@ class DownloadWorker(
                 )
             }
             val current = repository.getTask(task.id)
-            if (current != null && current.status == DownloadStatus.DOWNLOADING) {
-                if (result.requiresMerge) {
+            if (current != null && current.status in setOf(
+                    DownloadStatus.DOWNLOADING,
+                    DownloadStatus.MERGING
+                )
+            ) {
+                if (result.requiresMerge && current.status == DownloadStatus.DOWNLOADING) {
                     repository.transition(task.id, DownloadStatus.MERGING)
                 }
                 repository.updateOutputPath(task.id, result.outputPath)

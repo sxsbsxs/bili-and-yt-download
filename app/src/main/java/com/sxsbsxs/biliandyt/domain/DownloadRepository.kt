@@ -54,8 +54,8 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
         require(downloadedBytes >= 0 && (totalBytes == null || totalBytes >= 0))
         require(progressPercent == null || progressPercent in 0f..100f)
         val current = requireNotNull(dao.getById(id))
-        check(current.status == DownloadStatus.DOWNLOADING) {
-            "Progress update outside DOWNLOADING state"
+        check(current.status in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)) {
+            "Progress update outside active transfer/merge state"
         }
         val total = totalBytes?.takeIf { it > 0L }
         val percent = progressPercent ?: total?.let {
