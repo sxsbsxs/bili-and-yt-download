@@ -1,0 +1,120 @@
+package com.sxsbsxs.biliandyt.engine.bilibili
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.sxsbsxs.biliandyt.security.CookieVault
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BiliApiPlayUrlFallbackTest {
+    private val server = MockWebServer()
+    private lateinit var api: BiliApi
+
+    private val imgKey = "1234567890abcdef1234567890abcdef"
+    private val subKey = "fedcba0987654321fedcba0987654321"
+    private val mixinKey = BiliWbiSigner.createMixinKey(imgKey, subKey)
+
+    @Before
+    fun setUp() {
+        server.start()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val rewrittenUrl = request.url.newBuilder()
+                    .scheme("http")
+                    .host(server.hostName)
+                    .port(server.port)
+                    .build()
+                chain.proceed(request.newBuilder().url(rewrittenUrl).build())
+            }
+            .build()
+        api = BiliApi(client, CookieVault(context))
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    @Test
+    fun unauthenticated1080pUsesTryLookThenOneQn64Fallback() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody(playUrlResponse(64)))
+        server.enqueue(MockResponse().setBody(playUrlResponse(64)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        assertEquals(0, result.optInt("code"))
+        val navRequest = server.takeRequest()
+        val firstPlayurl = server.takeRequest()
+        val fallbackPlayurl = server.takeRequest()
+
+        assertEquals("/x/web-interface/nav", navRequest.requestUrl!!.encodedPath)
+        assertEquals("/x/player/wbi/playurl", firstPlayurl.requestUrl!!.encodedPath)
+        assertEquals("80", firstPlayurl.requestUrl!!.queryParameter("qn"))
+        assertEquals("4048", firstPlayurl.requestUrl!!.queryParameter("fnval"))
+        assertEquals("1", firstPlayurl.requestUrl!!.queryParameter("try_look"))
+        assertEquals("170001", firstPlayurl.requestUrl!!.queryParameter("avid"))
+        assertEquals("273713", firstPlayurl.requestUrl!!.queryParameter("cid"))
+        assertNotNull(firstPlayurl.requestUrl!!.queryParameter("wts"))
+        assertTrue(firstPlayurl.requestUrl!!.queryParameter("w_rid").orEmpty().matches(Regex("[0-9a-f]{32}")))
+
+        val wts = firstPlayurl.requestUrl!!.queryParameter("wts")!!.toLong()
+        val expected = BiliWbiSigner.sign(
+            parameters = mapOf(
+                "avid" to "170001",
+                "cid" to "273713",
+                "qn" to "80",
+                "fnval" to "4048",
+                "fnver" to "0",
+                "fourk" to "1",
+                "try_look" to "1"
+            ),
+            mixinKey = mixinKey,
+            timestampSeconds = wts
+        )
+        assertEquals(expected.wRid, firstPlayurl.requestUrl!!.queryParameter("w_rid"))
+
+        assertEquals("/x/player/wbi/playurl", fallbackPlayurl.requestUrl!!.encodedPath)
+        assertEquals("64", fallbackPlayurl.requestUrl!!.queryParameter("qn"))
+        assertEquals("4048", fallbackPlayurl.requestUrl!!.queryParameter("fnval"))
+        assertNull(fallbackPlayurl.requestUrl!!.queryParameter("try_look"))
+        assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("wts"))
+        assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("w_rid"))
+        assertEquals(0, server.requestCount - 1) // exactly two playurl requests plus one nav request
+    }
+
+    private fun playUrlResponse(quality: Int): String =
+        """{
+            "code":0,
+            "data":{
+                "quality":$quality,
+                "dash":{
+                    "video":[
+                        {"id":$quality,"codecid":7,"bandwidth":1200000,"baseUrl":"https://cdn.example/video.m4s","backupUrl":[]}
+                    ],
+                    "audio":[
+                        {"id":30280,"bandwidth":192000,"baseUrl":"https://cdn.example/audio.m4s","backupUrl":[]}
+                    ]
+                }
+            }
+        }"""
+}
