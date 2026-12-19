@@ -40,10 +40,22 @@ private enum class SettingsPage(val title: String, val subtitle: String, val ico
     NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Wifi),
     PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
     FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Folder),
-    ADVANCED("高级解析", "YouTube 客户端、PO Token 与 Extractor 参数", Icons.Outlined.Tune),
+    ADVANCED("高级解析", "YouTube 客户端、QuickJS/EJS、PO Token 与 Extractor 参数", Icons.Outlined.Tune),
     APPEARANCE("外观与交互", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
     UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Update),
     ABOUT("关于", "项目、引擎和许可信息", Icons.Outlined.Info)
+}
+
+private fun SettingsPage.searchTerms(): String = when (this) {
+    SettingsPage.ACCOUNTS -> "bilibili b站 youtube cookie 登录 登出 账号 账户 授权 二维码 扫码 导入凭证"
+    SettingsPage.DOWNLOAD -> "画质 清晰度 自动最佳 best quality 并发 连接数 队列 同时任务 wifi 流量 计费网络 通知 失败 临时文件 归档 重复 覆盖 跳过"
+    SettingsPage.NETWORK -> "代理 proxy ipv4 ipv6 超时 timeout socket 重试 retry 速度 限速 缓冲 buffer 证书 tls 网络"
+    SettingsPage.PROCESSING -> "音频 仅音频 mp3 m4a opus wav flac 码率 容器 mp4 mkv webm 字幕 手动 自动 语言 封面 缩略图 元数据 章节 描述 sponsorblock 歌词 lrc 烧录 dearrow"
+    SettingsPage.FOLDERS -> "路径 目录 保存位置 文件名 命名 模板 后缀 输出 字符"
+    SettingsPage.ADVANCED -> "播放器客户端 player client web safari android tv po token botguard ejs javascript quickjs extractor 参数 格式排序 format sort 命令模板 aria2c"
+    SettingsPage.APPEARANCE -> "主题 亮色 暗色 深色 oled 系统 动态颜色 壁纸 强调色 accent"
+    SettingsPage.UPDATING -> "版本 更新 release github yt-dlp python 组件 runtime quickjs"
+    SettingsPage.ABOUT -> "项目 github 许可 license 开源 使用说明"
 }
 
 @Composable
@@ -115,7 +127,8 @@ fun SettingsScreen(
                 )
                 val matches: (SettingsPage) -> Boolean = {
                     searchQuery.isBlank() ||
-                        (it.title + " " + it.subtitle).contains(searchQuery.trim(), ignoreCase = true)
+                        (it.title + " " + it.subtitle + " " + it.searchTerms())
+                            .contains(searchQuery.trim(), ignoreCase = true)
                 }
                 SettingsSectionTitle("下载设置")
                 listOf(SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
