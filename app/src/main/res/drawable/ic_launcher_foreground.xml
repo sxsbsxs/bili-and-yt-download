@@ -9,15 +9,15 @@
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M36,25 L28,16 M72,25 L80,16 M31,29 H77 C83,29 87,33 87,39 V67 C87,73 83,77 77,77 H31 C25,77 21,73 21,67 V39 C21,33 25,29 31,29 Z" />
+        android:pathData="M36,28 L30,22 M72,28 L78,22 M31,31 H77 C81,31 84,34 84,38 V67 C84,71 81,74 77,74 H31 C27,74 24,71 24,67 V38 C24,34 27,31 31,31 Z" />
     <path
         android:fillColor="#FB7299"
-        android:pathData="M44,40 L67,53 L44,66 Z" />
+        android:pathData="M43,41 L65,52.5 L43,64 Z" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#171717"
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M54,70 V90 M44,80 L54,90 L64,80 M37,93 H71" />
+        android:pathData="M54,67 V83 M46,76 L54,84 L62,76 M40,86 H68" />
 </vector>
