@@ -10,6 +10,7 @@ import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
+import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runInterruptible
@@ -168,7 +169,8 @@ class BiliDownloadEngine(
     private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
         val requested = requestedQuality?.uppercase().orEmpty()
         val parsedQn = requested.filter { it.isDigit() }.toIntOrNull()
-        val qn = when {
+        val catalogQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
+        val qn = catalogQn ?: when {
             "8K" in requested -> 127
             "4K" in requested || "2160" in requested -> 120
             "DOLBY" in requested || "杜比" in requested -> 126
@@ -339,20 +341,20 @@ class BiliDownloadEngine(
         return EngineResult(output.absolutePath)
     }
 
-    private fun formatSelector(quality: String?): String {
-        val raw = quality?.filter { it.isDigit() }?.toIntOrNull()
-        val height = when (raw) {
+    internal fun formatSelector(quality: String?): String {
+        val fromCatalog = BiliQualityCatalog.fromSelection(quality)
+        val raw = quality?.filter(Char::isDigit)?.toIntOrNull()
+        val height = fromCatalog?.minHeight ?: when (raw) {
             16 -> 360
             32 -> 480
             64, 74 -> 720
             80, 112, 116 -> 1080
-            120 -> 2160
-            125, 126 -> 2160
+            120, 125, 126 -> 2160
             127 -> 4320
             else -> raw
         }
         return if (height != null && height in 144..4320) {
-            "bestvideo[height<=$height]+bestaudio/best[height<=$height]/best"
+            "bestvideo[height<=$height]+bestaudio/best[height<=$height]"
         } else {
             "bestvideo+bestaudio/best"
         }
