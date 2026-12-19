@@ -29,6 +29,7 @@ class BiliApiPlayUrlFallbackTest {
 
     @Before
     fun setUp() {
+        BiliApi.resetWbiCacheForTests()
         server.start()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val client = OkHttpClient.Builder()
@@ -48,6 +49,35 @@ class BiliApiPlayUrlFallbackTest {
     @After
     fun tearDown() {
         server.shutdown()
+    }
+
+    @Test
+    fun unauthenticated1080pReturnsExactH264DashWithoutFallbackWhenAvailable() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody(playUrlResponse(80)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        val dash = result.optJSONObject("data")!!.optJSONObject("dash")!!
+        val videos = dash.optJSONArray("video")!!
+        val selected = BiliDashTrackSelector.selectVideoTrack(
+            (0 until videos.length()).mapNotNull(videos::optJSONObject),
+            80
+        )
+        assertEquals(80, selected?.optInt("id"))
+        assertEquals(7, selected?.optInt("codecid"))
+
+        val navRequest = server.takeRequest()
+        val playurlRequest = server.takeRequest()
+        assertEquals("/x/web-interface/nav", navRequest.requestUrl!!.encodedPath)
+        assertEquals("/x/player/wbi/playurl", playurlRequest.requestUrl!!.encodedPath)
+        assertEquals("80", playurlRequest.requestUrl!!.queryParameter("qn"))
+        assertEquals("1", playurlRequest.requestUrl!!.queryParameter("try_look"))
+        assertEquals(2, server.requestCount)
     }
 
     @Test
