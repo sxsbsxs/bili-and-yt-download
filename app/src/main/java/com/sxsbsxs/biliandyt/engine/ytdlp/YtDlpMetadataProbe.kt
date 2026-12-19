@@ -55,8 +55,12 @@ class YtDlpMetadataProbe(
         if (settings.noCheckCertificates) options["nocheckcertificate"] = true
         if (settings.proxy.isNotBlank()) options["proxy"] = settings.proxy
         val extractorOptions = linkedMapOf<String, Any>()
+        val youtubeExtractorOptions = linkedMapOf<String, Any>()
         if (settings.playerClient != "default") {
-            extractorOptions["youtube"] = mapOf("player_client" to listOf(settings.playerClient))
+            youtubeExtractorOptions["player_client"] = listOf(settings.playerClient)
+        }
+        if (settings.fetchPotPolicy != "auto") {
+            youtubeExtractorOptions["fetch_pot"] = listOf(settings.fetchPotPolicy)
         }
         if (settings.extractorArgs.isNotBlank()) {
             settings.extractorArgs.split(';').forEach { entry ->
@@ -71,10 +75,14 @@ class YtDlpMetadataProbe(
                             values[key] = value.split(',').filter(String::isNotBlank)
                         }
                     }
-                    if (values.isNotEmpty()) extractorOptions[extractor] = values
+                    if (values.isNotEmpty()) {
+                        if (extractor == "youtube") youtubeExtractorOptions.putAll(values)
+                        else extractorOptions[extractor] = values
+                    }
                 }
             }
         }
+        if (youtubeExtractorOptions.isNotEmpty()) extractorOptions["youtube"] = youtubeExtractorOptions
         if (extractorOptions.isNotEmpty()) options["extractor_args"] = extractorOptions
 
         var cookieFile: File? = null
