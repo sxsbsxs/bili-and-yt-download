@@ -52,7 +52,7 @@ object BiliWbiSigner {
         }
         val digest = MessageDigest.getInstance("MD5")
             .digest((canonicalQuery + mixinKey).toByteArray(StandardCharsets.UTF_8))
-        val wRid = digest.joinToString("") { byte -> "%02x".format(byte) }
+        val wRid = digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         val signed = LinkedHashMap<String, String>(values.size + 1)
         values.toSortedMap().forEach { (key, value) -> signed[key] = value }
         signed["w_rid"] = wRid
