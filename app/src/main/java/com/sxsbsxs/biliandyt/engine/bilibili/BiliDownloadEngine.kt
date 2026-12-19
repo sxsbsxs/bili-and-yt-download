@@ -126,7 +126,7 @@ class BiliDownloadEngine(
         val cid = page?.optLong("cid")?.takeIf { it > 0L } ?: data.optLong("cid")
         if (cid <= 0L) throw IllegalStateException("B站视频信息缺少CID")
         val title = data.optString("title", "bilibili_video").ifBlank { "bilibili_video" }
-        Video(
+        return Video(
             aid = data.optLong("aid"),
             cid = cid,
             title = title,
@@ -167,7 +167,7 @@ class BiliDownloadEngine(
             }
         }
         if (segments.isEmpty()) throw IllegalStateException("B站未返回可下载的视频流")
-        PlayUrl(segments)
+        return PlayUrl(segments)
     }
 
     private fun apiJson(url: HttpUrl): JSONObject {
