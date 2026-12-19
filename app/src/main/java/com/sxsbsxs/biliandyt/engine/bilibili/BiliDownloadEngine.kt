@@ -183,15 +183,7 @@ class BiliDownloadEngine(
 
         // Prefer qn=80 + H.264/codecid=7 for 1080P compatibility, then exact qn,
         // then the highest available track not exceeding the requested quality.
-        val exactH264 = videoTracks.firstOrNull {
-            it.optInt("id") == requestedQn && it.optInt("codecid") == H264_CODEC_ID
-        }
-        val exactQuality = videoTracks.firstOrNull { it.optInt("id") == requestedQn }
-        val selectedVideo = exactH264
-            ?: exactQuality
-            ?: videoTracks
-                .filter { it.optInt("id") in 1..requestedQn }
-                .maxByOrNull { it.optInt("id") }
+        val selectedVideo = BiliDashTrackSelector.selectVideoTrack(videoTracks, requestedQn)
             ?: throw IllegalStateException(
                 "B站DASH没有可用视频轨道（请求 qn=$requestedQn，且没有不高于该档位的轨道）"
             )
@@ -203,7 +195,7 @@ class BiliDownloadEngine(
             )
         }
 
-        val selectedAudio = audioTracks.maxByOrNull { it.optLong("bandwidth") }
+        val selectedAudio = BiliDashTrackSelector.selectAudioTrack(audioTracks)
             ?: throw IllegalStateException("B站DASH没有返回音频轨道")
         val videoTrack = selectedVideo.toSegment()
             ?: throw IllegalStateException("B站视频轨道的 base_url 和 backup_url 均为空")
@@ -339,7 +331,6 @@ class BiliDownloadEngine(
 
     private companion object {
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
-        const val H264_CODEC_ID = 7
         const val TAG = "BiliDownloadEngine"
     }
 }
