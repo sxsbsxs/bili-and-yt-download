@@ -33,7 +33,7 @@ private val DarkColors = darkColorScheme(
 val LocalDownloadColors = staticCompositionLocalOf { LightDownloadColors }
 
 @Composable
-fun BiliAndYtTheme(mode:AppThemeMode=AppThemeMode.SYSTEM,dynamicColor:Boolean=true,accentOverride:Color?=null,content:@Composable ()->Unit) {
+fun BiliAndYtTheme(mode:AppThemeMode=AppThemeMode.SYSTEM,dynamicColor:Boolean=false,accentOverride:Color?=null,content:@Composable ()->Unit) {
  val context=LocalContext.current
  val systemDark=isSystemInDarkTheme()
  val dark=when(mode){AppThemeMode.SYSTEM->systemDark;AppThemeMode.LIGHT->false;AppThemeMode.DARK,AppThemeMode.OLED->true}

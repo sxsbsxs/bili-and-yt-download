@@ -57,7 +57,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     val store = remember(context) { AppSettingsStore(context) }
     val cookieVault = remember(context) { CookieVault(context) }
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
-    val dynamicColor by store.dynamicColor.collectAsState(initial = true)
+    val dynamicColor by store.dynamicColor.collectAsState(initial = false)
     val accentPreference by store.accent.collectAsState(initial = null)
     val defaultQuality by store.defaultQuality.collectAsState(initial = "1080P")
     val youtubeSettings by store.youtubeSettings.collectAsState(

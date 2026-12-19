@@ -1,10 +1,8 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,7 +11,11 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.VideoFile
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.*
@@ -31,12 +33,12 @@ import com.sxsbsxs.biliandyt.ui.theme.*
 private enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
     ACCOUNTS("账号与登录", "Bilibili 扫码、YouTube Cookie 与账号状态", Icons.Outlined.AccountCircle),
     DOWNLOAD("下载任务", "最高画质、并发、队列与重复下载", Icons.Outlined.Download),
-    NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Tune),
-    PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.Info),
-    FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Info),
+    NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Wifi),
+    PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
+    FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Folder),
     ADVANCED("高级解析", "YouTube 客户端、PO Token 与 Extractor 参数", Icons.Outlined.Tune),
     APPEARANCE("外观与交互", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
-    UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Info),
+    UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Update),
     ABOUT("关于", "项目、引擎和许可信息", Icons.Outlined.Info)
 }
 
@@ -91,7 +93,7 @@ fun SettingsScreen(
 
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (page == null) {
                 OutlinedTextField(
@@ -629,27 +631,32 @@ fun SettingsScreen(
 private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = Color.Transparent
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 12.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(modifier = Modifier.size(42.dp), shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(page.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp))
-                }
-            }
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(
+                page.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(page.title, style = MaterialTheme.typography.titleMedium)
-                Text(summary, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(page.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Icon(Icons.Outlined.ChevronRight, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
