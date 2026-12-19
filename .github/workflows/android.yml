@@ -87,6 +87,16 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bili-release.jks"
           test -s "$RUNNER_TEMP/bili-release.jks"
+      - name: Validate keystore alias and private-key password
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/bili-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/signing-preflight.csr" >/dev/null
+          rm -f "$RUNNER_TEMP/signing-preflight.csr"
       - name: Build signed release APKs
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/bili-release.jks
