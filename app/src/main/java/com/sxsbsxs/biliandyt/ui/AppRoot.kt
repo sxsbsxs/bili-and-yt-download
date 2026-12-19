@@ -264,7 +264,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 个B站分P加入下载队列。"
                         }
                     },
@@ -274,7 +274,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 条B站合集视频加入下载队列。"
                         }
                     },
@@ -284,7 +284,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 条任务按 $quality 清晰度加入队列。"
                         }
                     }
