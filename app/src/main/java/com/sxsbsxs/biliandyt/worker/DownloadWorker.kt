@@ -84,13 +84,9 @@ class DownloadWorker(
                 }
             }
 
-            val result = if (task.engineType == EngineType.YT_DLP) {
-                val limit = AppSettingsStore(applicationContext)
-                    .youtubeSettings.first().maxConcurrentDownloads
-                YtDlpConcurrencyGate.withPermit(limit, downloadBlock)
-            } else {
-                downloadBlock()
-            }
+            val limit = AppSettingsStore(applicationContext)
+                .youtubeSettings.first().maxConcurrentDownloads
+            val result = YtDlpConcurrencyGate.withPermit(limit, downloadBlock)
 
             val current = repository.getTask(task.id)
             if (current != null && current.status in setOf(
