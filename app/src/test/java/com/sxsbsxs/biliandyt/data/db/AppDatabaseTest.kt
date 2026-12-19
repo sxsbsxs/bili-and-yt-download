@@ -77,7 +77,7 @@ class AppDatabaseTest {
         val restored = dao.getById("interrupted")!!
         assertEquals(DownloadStatus.DOWNLOADING, restored.status)
         assertEquals(1024L, restored.downloadedBytes)
-        assertEquals(60f, restored.progress)
+        assertEquals(60f, restored.progress, 0.001f)
         assertEquals(0L, restored.speed)
     }
 
