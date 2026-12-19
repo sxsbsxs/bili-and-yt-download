@@ -60,5 +60,5 @@ object BiliWbiSigner {
     }
 
     private fun encode(value: String): String =
-        URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+        URLEncoder.encode(value, StandardCharsets.UTF_8.name()).replace("%7E", "~")
 }
