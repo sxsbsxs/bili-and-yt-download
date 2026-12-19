@@ -1,0 +1,4 @@
+package com.sxsbsxs.biliandyt.domain.media
+data class MediaMetadata(val id:String?,val webpageUrl:String,val title:String,val description:String?,val uploader:String?,val uploaderUrl:String?,val thumbnailUrl:String?,val durationSeconds:Long?,val liveStatus:String?,val extractor:String,val formats:List<FormatInfo>,val subtitles:Map<String,List<SubtitleTrack>> = emptyMap(),val chapters:List<MediaChapter> = emptyList()) { init { require(webpageUrl.startsWith("http://")||webpageUrl.startsWith("https://"));require(title.isNotBlank()) } }
+data class SubtitleTrack(val language:String,val name:String?,val url:String,val extension:String?)
+data class MediaChapter(val title:String,val startSeconds:Double,val endSeconds:Double) { init { require(startSeconds>=0&&endSeconds>=startSeconds) } }
