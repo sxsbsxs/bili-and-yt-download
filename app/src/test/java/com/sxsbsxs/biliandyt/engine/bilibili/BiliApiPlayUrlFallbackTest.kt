@@ -68,8 +68,9 @@ class BiliApiPlayUrlFallbackTest {
             (0 until videos.length()).mapNotNull(videos::optJSONObject),
             80
         )
-        assertEquals(80, selected?.optInt("id"))
-        assertEquals(7, selected?.optInt("codecid"))
+        assertNotNull(selected)
+        assertEquals(80, selected!!.optInt("id"))
+        assertEquals(7, selected.optInt("codecid"))
 
         val navRequest = server.takeRequest()
         val playurlRequest = server.takeRequest()
@@ -130,6 +131,30 @@ class BiliApiPlayUrlFallbackTest {
         assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("wts"))
         assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("w_rid"))
         assertEquals(3, server.requestCount) // one nav request and exactly two playurl requests
+    }
+
+    @Test
+    fun unauthenticatedPlayurlApiErrorMakesOnlyOneNoTryLookQn64Fallback() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody("""{"code":-101,"message":"not logged in"}"""))
+        server.enqueue(MockResponse().setBody(playUrlResponse(64)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        assertEquals(0, result.optInt("code"))
+        val nav = server.takeRequest()
+        val first = server.takeRequest()
+        val fallback = server.takeRequest()
+        assertEquals("/x/web-interface/nav", nav.requestUrl!!.encodedPath)
+        assertEquals("80", first.requestUrl!!.queryParameter("qn"))
+        assertEquals("1", first.requestUrl!!.queryParameter("try_look"))
+        assertEquals("64", fallback.requestUrl!!.queryParameter("qn"))
+        assertNull(fallback.requestUrl!!.queryParameter("try_look"))
+        assertEquals(3, server.requestCount)
     }
 
     private fun playUrlResponse(quality: Int): String =
