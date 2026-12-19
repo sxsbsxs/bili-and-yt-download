@@ -63,11 +63,12 @@ class BiliApi(
             .addQueryParameter("fnval", "4048")
             .addQueryParameter("fnver", "0")
             .addQueryParameter("fourk", "1")
+            .apply { if (cookieVault.read(CookieAccount.BILIBILI).isNullOrBlank()) addQueryParameter("try_look", "1") }
             .build()
         return requestJson(url)
     }
 
-    private fun requestJson(url: HttpUrl): JSONObject {
+    internal fun requestJson(url: HttpUrl): JSONObject {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
