@@ -15,6 +15,7 @@ import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
 import com.sxsbsxs.biliandyt.engine.EnginePhase
+import com.sxsbsxs.biliandyt.engine.EngineErrorMapper
 import com.sxsbsxs.biliandyt.security.SafeLog
 import kotlinx.coroutines.CancellationException
 
@@ -45,7 +46,7 @@ class DownloadWorker(
                 task.id,
                 DownloadStatus.FAILED,
                 ENGINE_UNAVAILABLE,
-                "当前版本尚未注册对应下载引擎，请更新应用后重试。"
+                EngineErrorMapper.map(IllegalStateException(ENGINE_UNAVAILABLE)).userMessage
             )
             return Result.failure(workDataOf(KEY_ERROR_CODE to ENGINE_UNAVAILABLE))
         }
@@ -96,12 +97,17 @@ class DownloadWorker(
                     DownloadStatus.MERGING
                 )
             ) {
-                SafeLog.e("DownloadWorker", "Task execution failed: ${task.id}", failure)
+                val mappedError = EngineErrorMapper.map(failure)
+                SafeLog.e(
+                    "DownloadWorker",
+                    "Task execution failed: " + task.id + " [" + mappedError.code.name + "]",
+                    failure
+                )
                 repository.transition(
                     task.id,
                     DownloadStatus.FAILED,
-                    failure.javaClass.simpleName.take(80),
-                    SafeLog.redact(failure.message ?: "下载任务执行失败")
+                    mappedError.code.name,
+                    SafeLog.redact(mappedError.userMessage + " " + mappedError.diagnosticMessage)
                 )
             }
             Result.failure(
