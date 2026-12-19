@@ -8,12 +8,13 @@ internal object BiliDashTrackSelector {
 
     fun selectVideoTrack(
         tracks: List<JSONObject>,
-        requestedQuality: Int
+        requestedQuality: Int,
+        preferredCodecId: Int = H264_CODEC_ID
     ): JSONObject? {
         require(requestedQuality > 0)
         val usableTracks = tracks.filter(::hasUsableMediaUrl)
         val exactH264 = usableTracks.firstOrNull {
-            it.optInt("id") == requestedQuality && it.optInt("codecid") == H264_CODEC_ID
+            it.optInt("id") == requestedQuality && it.optInt("codecid") == preferredCodecId
         }
         val exactQuality = usableTracks.firstOrNull { it.optInt("id") == requestedQuality }
         return exactH264
