@@ -51,16 +51,31 @@ class YtDlpMetadataProbe(
         options["retries"] = settings.retries
         options["fragment_retries"] = settings.fragmentRetries
         options["socket_timeout"] = settings.socketTimeoutSeconds
-        if (settings.forceIpv4) options["forceipv4"] = true
+        if (settings.forceIpv4) options["force_ipv4"] = true
         if (settings.noCheckCertificates) options["nocheckcertificate"] = true
         if (settings.proxy.isNotBlank()) options["proxy"] = settings.proxy
-        val extractorArgs = buildList {
-            if (settings.playerClient != "default") add("youtube:player_client=${settings.playerClient}")
-            if (settings.extractorArgs.isNotBlank()) add(settings.extractorArgs)
-        }.joinToString(";")
-        if (extractorArgs.isNotBlank()) options["extractor_args"] = mapOf(
-            extractorArgs.substringBefore(':') to extractorArgs.substringAfter(':')
-        )
+        val extractorOptions = linkedMapOf<String, Any>()
+        if (settings.playerClient != "default") {
+            extractorOptions["youtube"] = mapOf("player_client" to listOf(settings.playerClient))
+        }
+        if (settings.extractorArgs.isNotBlank()) {
+            settings.extractorArgs.split(';').forEach { entry ->
+                val extractor = entry.substringBefore(':').trim()
+                val assignments = entry.substringAfter(':', "").split(',')
+                if (extractor.isNotBlank()) {
+                    val values = linkedMapOf<String, Any>()
+                    assignments.forEach { assignment ->
+                        val key = assignment.substringBefore('=').trim()
+                        val value = assignment.substringAfter('=', "").trim()
+                        if (key.matches(Regex("[A-Za-z0-9_-]+")) && value.isNotBlank()) {
+                            values[key] = value.split(',').filter(String::isNotBlank)
+                        }
+                    }
+                    if (values.isNotEmpty()) extractorOptions[extractor] = values
+                }
+            }
+        }
+        if (extractorOptions.isNotEmpty()) options["extractor_args"] = extractorOptions
 
         var cookieFile: File? = null
         try {
