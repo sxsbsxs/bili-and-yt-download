@@ -82,7 +82,7 @@ data class YoutubeDownloadSettings(
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
         val playerClients = setOf("default", "android", "web", "web_safari", "tv")
         val codecs = setOf("avc", "hevc", "av1", "any")
-        val duplicatePolicies = setOf("overwrite", "skip", "rename")
+        val duplicatePolicies = setOf("overwrite", "skip")
         val fetchPotPolicies = setOf("auto", "always", "never")
     }
 }

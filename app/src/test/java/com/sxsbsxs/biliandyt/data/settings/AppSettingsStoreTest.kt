@@ -88,6 +88,7 @@ class AppSettingsStoreTest {
                 biliDownloadSubtitles = true,
                 biliMixedNameTemplate = "{视频标题}-{视频ID}",
                 notifyOnCompletion = false,
+                cleanupPartialFiles = true,
                 embedSubtitles = false,
                 writeThumbnail = true,
                 embedChapters = false,
@@ -112,6 +113,7 @@ class AppSettingsStoreTest {
         assertTrue(saved.biliDownloadSubtitles)
         assertEquals("{视频标题}-{视频ID}", saved.biliMixedNameTemplate)
         assertFalse(saved.notifyOnCompletion)
+        assertTrue(saved.cleanupPartialFiles)
         assertFalse(saved.embedSubtitles)
         assertTrue(saved.writeThumbnail)
         assertFalse(saved.embedChapters)

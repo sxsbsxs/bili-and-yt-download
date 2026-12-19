@@ -138,6 +138,17 @@ class DownloadWorker(
             }
             throw cancelled
         } catch (failure: Exception) {
+            val cleanupEnabled = runCatching {
+                AppSettingsStore(applicationContext).youtubeSettings.first().cleanupPartialFiles
+            }.getOrDefault(false)
+            if (cleanupEnabled) {
+                val downloadDirectory = File(
+                    applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
+                    "downloads"
+                )
+                ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
+            }
+
             val current = repository.getTask(task.id)
             if (current != null && current.status in setOf(
                     DownloadStatus.DOWNLOADING,

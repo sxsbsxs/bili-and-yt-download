@@ -204,6 +204,9 @@ fun SettingsScreen(
                             SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(notifyOnCompletion = it))
                             }
+                            SettingsSwitchRow("失败时清理临时文件", "任务失败后删除该任务未完成的 .part / 分片临时文件；暂停时保留断点。", youtubeSettings.cleanupPartialFiles) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(cleanupPartialFiles = it))
+                            }
                         }
                         SettingsGroup("YouTube 下载行为") {
                             SettingsSwitchRow("下载归档", "记录已成功下载的 YouTube 视频，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
@@ -211,7 +214,7 @@ fun SettingsScreen(
                             }
                             Text("YouTube 重复任务策略", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
-                                listOf("overwrite" to "覆盖", "skip" to "跳过", "rename" to "另存副本").forEach { (value, label) ->
+                                listOf("overwrite" to "覆盖", "skip" to "跳过").forEach { (value, label) ->
                                     FilterChip(selected = youtubeSettings.duplicatePolicy == value,
                                         onClick = { onYoutubeSettingsChange(youtubeSettings.copy(duplicatePolicy = value)) },
                                         label = { Text(label) })
