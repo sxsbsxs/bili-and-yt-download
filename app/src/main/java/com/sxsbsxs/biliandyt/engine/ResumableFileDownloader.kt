@@ -168,10 +168,11 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                                             body.byteStream().use { input -> input.copyTo(output) }
                                             output.fd.sync()
                                         }
-                                        if (temporary.length() != expectedChunkBytes) {
+                                        val actualChunkBytes = temporary.length()
+                                        if (actualChunkBytes != expectedChunkBytes) {
                                             temporary.delete()
                                             throw EOFException(
-                                                "分段长度不完整：已下载 ${temporary.length()} / $expectedChunkBytes 字节"
+                                                "分段长度不完整：已下载 $actualChunkBytes / $expectedChunkBytes 字节"
                                             )
                                         }
                                         if (part.exists()) part.delete()
