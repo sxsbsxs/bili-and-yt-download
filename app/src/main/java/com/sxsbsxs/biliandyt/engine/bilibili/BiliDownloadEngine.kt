@@ -107,12 +107,12 @@ class BiliDownloadEngine(
 
     private fun extractVideoUrl(input: String): String {
         val raw = input.trim()
-        val candidate = Regex("""https?://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
-            .find(raw)?.value?.trimEnd('，', '。', '！', '？', ')', '）', '】', ']', '>')
+        val candidate = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+            .find(raw)?.value?.trimEnd('，', '。', '！', '？', ',', '.', ';', ')', '）', '】', ']', '>')
         if (candidate != null) return candidate
         val bvid = Regex("""BV[0-9A-Za-z]{10}""").find(raw)?.value
         if (bvid != null) return "https://www.bilibili.com/video/$bvid"
-        val aid = Regex("""(?i)\\bav(\\d+)\\b""").find(raw)?.groupValues?.get(1)
+        val aid = Regex("""(?i)\bav(\d+)\b""").find(raw)?.groupValues?.get(1)
         if (aid != null) return "https://www.bilibili.com/video/av$aid"
         throw IllegalArgumentException("没有识别到B站视频链接。请粘贴B站分享文字、bili2233.cn/b23.tv短链、BV号或av号")
     }
