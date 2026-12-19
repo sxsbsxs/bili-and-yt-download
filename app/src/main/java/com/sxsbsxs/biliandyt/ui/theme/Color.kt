@@ -69,3 +69,11 @@ val DarkDownloadColors = DownloadSemanticColors(
     ErrorDark, ErrorContainerDark,
     InfoDark, InfoContainerDark
 )
+
+// Brand-only site identifiers; never use these as large surface fills.
+val BrandCyan = Color(0xFF0061A4)
+val AccentTeal = Color(0xFF007C91)
+val AccentIndigo = Color(0xFF6750A4)
+val BilibiliPink = Color(0xFFFB7299)
+val BilibiliBlue = Color(0xFF00AEEC)
+val YouTubeRed = Color(0xFFFF0033)
