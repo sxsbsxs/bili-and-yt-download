@@ -1,0 +1,3 @@
+package com.sxsbsxs.biliandyt.engine.bilibili
+import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliPage
+object BiliPageResolver { fun select(pages:List<BiliPage>,requested:Int?):BiliPage { require(pages.isNotEmpty()){"视频没有可用分P"};if(requested==null)return pages.first();return pages.firstOrNull{it.page==requested}?:throw IllegalArgumentException("分P不存在：P$requested") };fun expandAll(pages:List<BiliPage>)=pages.sortedBy{it.page}.distinctBy{it.cid} }
