@@ -12,7 +12,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 
 | Area | Current implementation |
 |---|---|
-| Android project | Kotlin, Compose, Material 3, Gradle Version Catalog, minSdk 26 |
+| Android project | Kotlin, Compose, Material 3, Gradle Version Catalog, minSdk 24 |
 | Persistence | Room task entity/DAO/database; task list exposed through Flow |
 | Task lifecycle | Validated state machine; persistent queue; WorkManager foreground execution |
 | Recovery | Queued work is rescheduled on app start; interrupted work is reclaimed by its persistent worker |
@@ -73,6 +73,16 @@ A queued task is not proof that a site is supported or that its media is downloa
 - Signed media CDN URLs are not persisted in resume metadata; only a SHA-256 URL fingerprint and HTTP validators are stored.
 - Do not commit real credentials, exported cookie files or signing material.
 
+## Android compatibility and APK variants
+
+- **Minimum OS:** Android 7.0 (API 24) and newer. This is the app's minimum API level; it does not mean a separate APK is built for every Android release.
+- **CPU ABI variants:** `arm64-v8a` (64-bit ARM), `armeabi-v7a` (32-bit ARM), `x86_64` (64-bit Intel/AMD), and `x86` (32-bit Intel).
+- **Universal APK:** an additional APK containing the native libraries for all ABIs packaged by the build. It is larger than an ABI-specific APK.
+- **Device selection:** install the ABI-specific APK matching the device when available; use the universal APK as the fallback.
+- **Compatibility caveat:** an ABI split is useful only when every bundled native dependency provides that ABI. The CI/release build must validate the actual native-library contents before declaring an ABI supported.
+
+The current release workflow is tag-driven (`v*`) and runs only after lint, unit tests and the debug build pass. Signed release APKs use the four repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. A successful release should contain the ABI APKs and universal APK; no release is considered available until the workflow and uploaded files are verified.
+
 ## Build and verification
 
 Requires JDK 17 and Android SDK 36.
@@ -81,7 +91,7 @@ Requires JDK 17 and Android SDK 36.
 gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 ```
 
-GitHub Actions runs lint, unit tests and a debug APK build. A downloadable APK should be treated as valid only after its workflow completes successfully.
+GitHub Actions runs lint, unit tests and a debug APK build. The release workflow additionally runs release lint and creates signed ABI-specific and universal APKs when a `v*` tag is pushed. A downloadable APK should be treated as valid only after its workflow completes successfully.
 
 ## Compliance
 
