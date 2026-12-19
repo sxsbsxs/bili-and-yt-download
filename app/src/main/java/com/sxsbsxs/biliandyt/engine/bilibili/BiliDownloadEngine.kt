@@ -12,6 +12,8 @@ import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -307,8 +309,12 @@ class BiliDownloadEngine(
                 )
             }
         }
+        val future = YtDlp.executeAsync(request, callback)
         val response = try {
-            YtDlp.executeAsync(request, callback).get()
+            runInterruptible { future.get() }
+        } catch (cancelled: CancellationException) {
+            future.cancel(true)
+            throw cancelled
         } catch (failure: ExecutionException) {
             throw (failure.cause ?: failure)
         }
