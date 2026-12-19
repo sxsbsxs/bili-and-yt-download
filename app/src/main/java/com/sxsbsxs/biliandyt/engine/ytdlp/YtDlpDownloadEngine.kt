@@ -86,7 +86,7 @@ class YtDlpDownloadEngine(
             val callback = DownloadProgressCallback { progress, eta, line ->
                 line?.takeIf { it.isNotBlank() }?.let { raw ->
                     val safeLine = SafeLog.redact(raw)
-                        .replace(Regex("""https?://\\S+"""), "[URL]")
+                        .replace(Regex("""https?://\S+"""), "[URL]")
                         .take(240)
                     if (safeLine.isNotBlank()) {
                         recentOutput.addLast(safeLine)
