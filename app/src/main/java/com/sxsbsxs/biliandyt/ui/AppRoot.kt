@@ -151,6 +151,23 @@ private fun AppContent(
     var pendingInput by remember { mutableStateOf("") }
     var playbackTask by remember { mutableStateOf<DownloadTask?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(cookieVault, biliQrLoginService) {
+        val savedCookie = withContext(Dispatchers.IO) {
+            runCatching { cookieVault.read(CookieAccount.BILIBILI) }.getOrNull()
+        }
+        if (!savedCookie.isNullOrBlank()) {
+            val valid = withContext(Dispatchers.IO) {
+                runCatching { biliQrLoginService.verifySession(savedCookie) }.getOrNull()
+            }
+            if (valid == true) {
+                onBiliCookieSavedChange(true)
+            } else if (valid == false) {
+                withContext(Dispatchers.IO) { cookieVault.clear(CookieAccount.BILIBILI) }
+                onBiliCookieSavedChange(false)
+                message = "Bilibili 登录状态已失效，请重新扫码登录。"
+            }
+        }
+    }
     val tasks by repository.observeTasks().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
