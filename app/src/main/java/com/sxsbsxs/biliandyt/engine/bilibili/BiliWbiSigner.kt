@@ -45,12 +45,11 @@ object BiliWbiSigner {
             "调用方不能覆盖WBI签名字段"
         }
 
-        val values = parameters + ("wts" to timestampSeconds.toString())
+        val values = (parameters + ("wts" to timestampSeconds.toString()))
+            .mapValues { (_, value) -> value.filterNot { it in FILTERED_VALUE_CHARS } }
         val canonicalQuery = values.toSortedMap().entries.joinToString("&") { (key, value) ->
-            val filtered = value.filterNot { it in FILTERED_VALUE_CHARS }
-            "\${encode(key)}=\${encode(filtered)}"
+            "${encode(key)}=${encode(value)}"
         }
-        val digest = MessageDigest.getInstance("MD5")
             .digest((canonicalQuery + mixinKey).toByteArray(StandardCharsets.UTF_8))
         val wRid = digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
         val signed = LinkedHashMap<String, String>(values.size + 1)
