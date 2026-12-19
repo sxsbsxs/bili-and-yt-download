@@ -139,7 +139,16 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
                     else if(task.status==DownloadStatus.DOWNLOADING || task.status==DownloadStatus.FETCHING_INFO) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                    when(task.status) { DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> AppIconButton("Ⅱ","暂停",onPause?:{},compact=true); DownloadStatus.PAUSED -> AppIconButton("▶","继续",onResume?:{},compact=true); DownloadStatus.FAILED -> AppIconButton("↻","重试",onRetry?:{},compact=true); else -> AppIconButton("⋯","详情",onDetails?:{},compact=true) }
+                    when {
+                        task.status in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED) && onPause != null ->
+                            AppIconButton("Ⅱ", "暂停", onPause, compact = true)
+                        task.status == DownloadStatus.PAUSED && onResume != null ->
+                            AppIconButton("▶", "继续", onResume, compact = true)
+                        task.status == DownloadStatus.FAILED && onRetry != null ->
+                            AppIconButton("↻", "重试", onRetry, compact = true)
+                        onDetails != null ->
+                            AppIconButton("⋯", "详情", onDetails, compact = true)
+                    }
                     if(onDetails!=null) AppTextButton("详情",onDetails)
                 }
             }
