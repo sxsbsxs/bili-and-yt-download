@@ -860,7 +860,8 @@ fun SettingsScreen(
                         SettingsGroup("应用信息") {
                             InfoRow("项目", "Bili & YT Download")
                             InfoRow("下载引擎", "Bilibili 原生引擎 + yt-dlp")
-                            InfoRow("开源许可", "GPL-3.0")
+                            InfoRow("YouTube JavaScript", "QuickJS-NG 0.15.1 + yt-dlp-ejs 0.9.0")
+                            InfoRow("开源许可", "应用 GPL-3.0；第三方组件许可文本随 APK 附带。")
                         }
                         SettingsGroup("使用说明") {
                             Text("请仅下载你有权访问和保存的内容。账号登录不会提升平台授予的内容权限。",
