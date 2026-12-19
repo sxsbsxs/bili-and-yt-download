@@ -311,7 +311,6 @@ fun FormatSelectionScreen(
                 }
             }
             biliMedia?.let { data ->
-              }
                 item {
                     Surface(
                         Modifier.fillMaxWidth(),
