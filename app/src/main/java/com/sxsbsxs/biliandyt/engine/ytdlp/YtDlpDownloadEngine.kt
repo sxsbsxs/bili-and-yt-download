@@ -52,7 +52,7 @@ class YtDlpDownloadEngine(
             appContext.getExternalFilesDir(null) ?: appContext.filesDir,
             "downloads"
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
-        val outputTemplate = File(directory, "${task.id}-%(title).150B.%(ext)s").absolutePath
+        val outputTemplate = File(directory, "${task.id}-${settings.youtubeOutputTemplate}.%(ext)s").absolutePath
         val request = YtDlpRequest(task.sourceUrl)
             .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
@@ -83,11 +83,15 @@ class YtDlpDownloadEngine(
             request.addOption("--sponsorblock-mark", settings.sponsorBlockCategories)
         }
         if (settings.formatSort.isNotBlank()) request.addOption("--format-sort", settings.formatSort)
-        val extractorArgs = buildList {
-            if (settings.playerClient != "default") add("youtube:player_client=${settings.playerClient}")
-            if (settings.extractorArgs.isNotBlank()) add(settings.extractorArgs)
-        }.joinToString(";")
-        if (extractorArgs.isNotBlank()) request.addOption("--extractor-args", extractorArgs)
+        if (settings.fetchPotPolicy != "auto") {
+            request.addOption("--extractor-args", "youtube:fetch_pot=${settings.fetchPotPolicy}")
+        }
+        if (settings.playerClient != "default") {
+            request.addOption("--extractor-args", "youtube:player_client=${settings.playerClient}")
+        }
+        if (settings.extractorArgs.isNotBlank()) {
+            request.addOption("--extractor-args", settings.extractorArgs)
+        }
         if (settings.downloadArchive) {
             val archive = File(appContext.filesDir, "yt-dlp-download-archive.txt")
             request.addOption("--download-archive", archive.absolutePath)

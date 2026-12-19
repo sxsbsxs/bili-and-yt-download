@@ -56,6 +56,8 @@ data class YoutubeDownloadSettings(
     val extractorArgs: String = "",
     val formatSort: String = "",
     val downloadArchive: Boolean = false,
+    val fetchPotPolicy: String = "auto",
+    val youtubeOutputTemplate: String = "%(title).150B",
     val duplicatePolicy: String = "overwrite",
     val preferredVideoCodec: String = "avc",
     val autoRefreshExpiredUrls: Boolean = true,
@@ -81,6 +83,7 @@ data class YoutubeDownloadSettings(
         val playerClients = setOf("default", "android", "web", "web_safari", "tv")
         val codecs = setOf("avc", "hevc", "av1", "any")
         val duplicatePolicies = setOf("overwrite", "skip", "rename")
+        val fetchPotPolicies = setOf("auto", "always", "never")
     }
 }
 
@@ -128,6 +131,21 @@ object YoutubeSettingsValidation {
         val normalized = value.trim()
         require(normalized.isEmpty() || normalized.matches(Regex("[0-9]+(?:[KMGkmg])?"))) {
             "缓冲区格式无效，例如 16M；留空使用 yt-dlp 默认值。"
+        }
+        return normalized
+    }
+
+    fun normalizeFetchPotPolicy(value: String): String {
+        val normalized = value.trim().lowercase()
+        require(normalized in YoutubeDownloadSettings.fetchPotPolicies) { "PO Token 获取策略无效" }
+        return normalized
+    }
+
+    fun normalizeYoutubeOutputTemplate(value: String): String {
+        val normalized = value.trim().ifBlank { "%(title).150B" }
+        require(normalized.length <= 180 && normalized.none { it < ' ' } &&
+            '/' !in normalized && '\\' !in normalized && !normalized.contains("..")) {
+            "文件名模板不能包含路径或目录跳转字符，且长度不能超过 180。"
         }
         return normalized
     }
@@ -188,6 +206,8 @@ class AppSettingsStore(private val context: Context) {
             extractorArgs = runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(p[Keys.EXTRACTOR_ARGS] ?: "") }.getOrDefault(""),
             formatSort = (p[Keys.FORMAT_SORT] ?: "").take(160),
             downloadArchive = p[Keys.DOWNLOAD_ARCHIVE] ?: false,
+            fetchPotPolicy = runCatching { YoutubeSettingsValidation.normalizeFetchPotPolicy(p[Keys.FETCH_POT_POLICY] ?: "auto") }.getOrDefault("auto"),
+            youtubeOutputTemplate = runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(p[Keys.YOUTUBE_OUTPUT_TEMPLATE] ?: "%(title).150B") }.getOrDefault("%(title).150B"),
             duplicatePolicy = p[Keys.DUPLICATE_POLICY]?.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
             preferredVideoCodec = p[Keys.PREFERRED_CODEC]?.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             autoRefreshExpiredUrls = p[Keys.AUTO_REFRESH_URLS] ?: true,
@@ -247,6 +267,8 @@ class AppSettingsStore(private val context: Context) {
             playerClient = value.playerClient.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
             extractorArgs = YoutubeSettingsValidation.normalizeExtractorArgs(value.extractorArgs),
             formatSort = value.formatSort.trim().take(160),
+            fetchPotPolicy = YoutubeSettingsValidation.normalizeFetchPotPolicy(value.fetchPotPolicy),
+            youtubeOutputTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(value.youtubeOutputTemplate),
             duplicatePolicy = value.duplicatePolicy.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
             preferredVideoCodec = value.preferredVideoCodec.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             biliRetryCount = value.biliRetryCount.coerceIn(0, 20),
@@ -282,6 +304,8 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.SPONSOR_BLOCK] = n.sponsorBlock; p[Keys.SPONSOR_BLOCK_CATEGORIES] = n.sponsorBlockCategories
             p[Keys.PLAYER_CLIENT] = n.playerClient; p[Keys.EXTRACTOR_ARGS] = n.extractorArgs
             p[Keys.FORMAT_SORT] = n.formatSort; p[Keys.DOWNLOAD_ARCHIVE] = n.downloadArchive
+            p[Keys.FETCH_POT_POLICY] = n.fetchPotPolicy
+            p[Keys.YOUTUBE_OUTPUT_TEMPLATE] = n.youtubeOutputTemplate
             p[Keys.DUPLICATE_POLICY] = n.duplicatePolicy; p[Keys.PREFERRED_CODEC] = n.preferredVideoCodec
             p[Keys.AUTO_REFRESH_URLS] = n.autoRefreshExpiredUrls; p[Keys.BILI_RETRIES] = n.biliRetryCount
             p[Keys.BILI_VIDEO_TEMPLATE] = n.biliVideoNameTemplate; p[Keys.BILI_AUDIO_TEMPLATE] = n.biliAudioNameTemplate
@@ -314,6 +338,8 @@ class AppSettingsStore(private val context: Context) {
         val SPONSOR_BLOCK = booleanPreferencesKey("ytdlp_sponsorblock"); val SPONSOR_BLOCK_CATEGORIES = stringPreferencesKey("ytdlp_sponsorblock_categories")
         val PLAYER_CLIENT = stringPreferencesKey("ytdlp_player_client"); val EXTRACTOR_ARGS = stringPreferencesKey("ytdlp_extractor_args")
         val FORMAT_SORT = stringPreferencesKey("ytdlp_format_sort"); val DOWNLOAD_ARCHIVE = booleanPreferencesKey("ytdlp_download_archive")
+        val FETCH_POT_POLICY = stringPreferencesKey("ytdlp_fetch_pot_policy")
+        val YOUTUBE_OUTPUT_TEMPLATE = stringPreferencesKey("youtube_output_template")
         val DUPLICATE_POLICY = stringPreferencesKey("download_duplicate_policy"); val PREFERRED_CODEC = stringPreferencesKey("bili_preferred_codec")
         val AUTO_REFRESH_URLS = booleanPreferencesKey("bili_auto_refresh_urls"); val BILI_RETRIES = intPreferencesKey("bili_retry_count")
         val BILI_VIDEO_TEMPLATE = stringPreferencesKey("bili_video_name_template"); val BILI_AUDIO_TEMPLATE = stringPreferencesKey("bili_audio_name_template")

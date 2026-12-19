@@ -3,6 +3,9 @@ package com.sxsbsxs.biliandyt.worker
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -159,6 +162,13 @@ class DownloadWorker(
     }
 
     private fun notifyDownloadCompleted(taskId: String, title: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                applicationContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "download_completed"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
