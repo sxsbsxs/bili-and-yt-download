@@ -52,8 +52,8 @@ object LinkInputParser {
 
         val knownBiliIds = extracted.mapNotNull { bilibiliIdentity(it.second) }.toMutableSet()
         bvidPattern.findAll(input).forEach { match ->
-            val bvid = match.value.uppercase(Locale.ROOT)
-            val baseIdentity = "bvid:$bvid"
+            val bvid = match.value
+            val baseIdentity = "bvid:${bvid.uppercase(Locale.ROOT)}"
             val alreadyCoveredByUrl = knownBiliIds.any {
                 it == baseIdentity || it.startsWith("$baseIdentity:p")
             }
