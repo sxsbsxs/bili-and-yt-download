@@ -33,10 +33,15 @@ fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
                 colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     OutlinedTextField(
                         value = url,
                         onValueChange = onUrlChange,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f),
                         placeholder = { Text("粘贴视频链接、分享文案或 BV / av 号") },
                         minLines = 2,
                         maxLines = 4,
@@ -58,12 +63,6 @@ fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    PrimaryButton(
-                        if (links.size > 1) "解析 ${links.size} 条链接" else "解析视频",
-                        onClick = onAdd,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = links.isNotEmpty()
-                    )
                 }
             }
         }
