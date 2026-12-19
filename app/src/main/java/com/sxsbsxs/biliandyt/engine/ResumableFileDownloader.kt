@@ -81,8 +81,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         }
 
         var lastFailure: IOException? = null
-        for (url in urls.distinct()) {
-            repeat(maxRetries.coerceIn(0, 20) + 1) { attempt ->
+        repeat(maxRetries.coerceIn(0, 20) + 1) {
+            for (url in urls.distinct()) {
                 try {
                     downloadFromUrl(url, target, expectedBytes, referer, baseOffset, totalBytes, onProgress)
                     return
@@ -90,11 +90,6 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                     throw cancelled
                 } catch (failure: IOException) {
                     lastFailure = failure
-                    if (attempt < maxRetries.coerceIn(0, 20)) {
-                        target.parentFile?.let { parent ->
-                            File(parent, target.name + ".retry").delete()
-                        }
-                    }
                 }
             }
         }
