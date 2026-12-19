@@ -28,14 +28,6 @@ import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
 import java.net.URI
 
-private val qualityOptions = listOf(
-    "2160P" to "最高 2160P（4K）；源站提供且账号有权限时可用",
-    "1080P" to "最高 1080P",
-    "720P" to "最高 720P",
-    "480P" to "最高 480P",
-    "360P" to "最高 360P"
-)
-
 @Composable
 fun FormatSelectionScreen(
     sourceText: String,
@@ -52,7 +44,7 @@ fun FormatSelectionScreen(
     onEnqueueBilibiliCollection: (List<com.sxsbsxs.biliandyt.engine.bilibili.model.BiliCollectionEntry>, String, String?) -> Unit,
     onDownload: (String, String?, MediaMetadata?) -> Unit
 ) {
-    var selectedQuality by remember(defaultQuality) { mutableStateOf(defaultQuality) }
+    var selectedQuality by remember(defaultQuality) { mutableStateOf("BEST") }
     val links = remember(sourceText) {
         runCatching { LinkInputParser.extractUrls(sourceText) }.getOrDefault(emptyList())
     }
@@ -106,7 +98,7 @@ fun FormatSelectionScreen(
             runCatching { onProbeYoutube(probeUrl) }
                 .onSuccess { result ->
                     media = result
-                    selectedSelector = YtDlpFormatChoices.from(result.formats).firstOrNull()?.selector
+                    selectedSelector = null
                 }
                 .onFailure { probeError = it.message ?: "YouTube 媒体解析失败" }
             probingVideo = false
@@ -269,7 +261,6 @@ fun FormatSelectionScreen(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            item { QualityCeilingSection(selectedQuality, { selectedQuality = it }, "列表视频质量上限") }
         } else if (biliCollectionUrl != null) {
             item {
                 when {
@@ -307,7 +298,6 @@ fun FormatSelectionScreen(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            item { QualityCeilingSection(selectedQuality, { selectedQuality = it }, "B站列表画质上限") }
         } else if (biliVideoUrl != null) {
             item {
                 when {
@@ -321,32 +311,7 @@ fun FormatSelectionScreen(
                 }
             }
             biliMedia?.let { data ->
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("源站实际可用画质", style = MaterialTheme.typography.titleLarge)
-                        Text("画质来自本次 B站 playurl 响应；需要登录/大会员的档位会明确标记。",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(data.qualities, key = { it.qn }) { quality ->
-                                FilterChip(
-                                    selected = selectedBiliQn == quality.qn,
-                                    onClick = { selectedBiliQn = quality.qn },
-                                    label = {
-                                        Text(
-                                            quality.label + if (quality.needLogin) " · 需登录" else "",
-                                            maxLines = 1
-                                        )
-                                    }
-                                )
-                            }
-                        }
-                        Text(
-                            selectedBiliQuality?.let { "已选 ${it.label} · qn=${it.qn}" } ?: "没有可选画质",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+              }
                 item {
                     Surface(
                         Modifier.fillMaxWidth(),
@@ -451,21 +416,8 @@ fun FormatSelectionScreen(
                         }
                     }
                 }
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("源站可用格式", style = MaterialTheme.typography.titleLarge)
-                        Text("每一项都来自本次 yt-dlp 解析结果。分离的视频流会与可用音轨组合；不显示源站未提供的档位。",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        choices.forEach { choice ->
-                            YoutubeFormatRow(choice, selectedSelector == choice.selector) { selectedSelector = choice.selector }
-                        }
-                        if (choices.isEmpty()) Text("当前账号或视频没有返回可选择的媒体格式。",
-                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
             }
         } else {
-            item { QualityCeilingSection(selectedQuality, { selectedQuality = it }) }
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -480,13 +432,13 @@ fun FormatSelectionScreen(
         item {
             when {
                 playlistUrl != null -> PrimaryButton(
-                    "加入 ${selectedPlaylistEntries.size} 条任务 · $selectedQuality",
+                    "加入 ${selectedPlaylistEntries.size} 条任务",
                     { onEnqueueYoutubePlaylist(selectedPlaylistEntries, selectedQuality) },
                     Modifier.fillMaxWidth(),
                     enabled = !probingPlaylist && selectedPlaylistEntries.isNotEmpty()
                 )
                 biliCollectionUrl != null -> PrimaryButton(
-                    "加入 ${selectedBiliCollectionEntries.size} 条 B站任务 · $selectedQuality",
+                    "加入 ${selectedBiliCollectionEntries.size} 条 B站任务",
                     {
                         onEnqueueBilibiliCollection(
                             selectedBiliCollectionEntries,
@@ -498,7 +450,7 @@ fun FormatSelectionScreen(
                     enabled = !probingBiliCollection && selectedBiliCollectionEntries.isNotEmpty()
                 )
                 biliVideoUrl != null -> PrimaryButton(
-                    "加入 ${selectedBiliPages.size} 个分P · ${selectedBiliQuality?.label ?: "选择画质"}",
+                    "加入 ${selectedBiliPages.size} 个分P · 自动最高画质",
                     {
                         val urls = biliMedia?.let { info ->
                             selectedBiliPages.sorted().map { buildBiliPageUrl(info.webpageUrl, it) }
@@ -510,13 +462,13 @@ fun FormatSelectionScreen(
                 )
                 else -> PrimaryButton(
                     if (probeUrl != null) "加入下载队列"
-                    else if (links.size > 1) "加入 ${links.size} 条任务 · $selectedQuality"
-                    else "开始下载 · $selectedQuality",
+                    else if (links.size > 1) "加入 ${links.size} 条任务"
+                    else "开始下载 · 自动最高画质",
                     {
-                        onDownload(selectedQuality, if (probeUrl != null) selectedSelector else null, media)
+                        onDownload("BEST", null, media)
                     },
                     Modifier.fillMaxWidth(),
-                    enabled = links.isNotEmpty() && !probingVideo && (probeUrl == null || selectedSelector != null)
+                    enabled = links.isNotEmpty() && !probingVideo
                 )
             }
         }
@@ -705,35 +657,6 @@ private fun PlaylistEntryRow(
 }
 
 @Composable
-private fun QualityCeilingSection(
-    selected: String,
-    onSelected: (String) -> Unit,
-    title: String = "视频清晰度上限"
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            "每条视频按源站实际提供的档位选择，不会把其他视频的格式 ID 套用过来。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(qualityOptions, key = { it.first }) { (label, _) ->
-                FilterChip(
-                    selected = selected == label,
-                    onClick = { onSelected(label) },
-                    label = { Text(label) }
-                )
-            }
-        }
-        Text(
-            qualityOptions.firstOrNull { it.first == selected }?.second.orEmpty(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
 @Composable
 private fun YoutubeMediaSummary(media: MediaMetadata) {
     Surface(
