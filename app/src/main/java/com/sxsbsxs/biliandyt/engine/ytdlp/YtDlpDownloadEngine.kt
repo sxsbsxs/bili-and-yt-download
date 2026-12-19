@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.engine.ytdlp
 
 import android.content.Context
+import com.chaquo.python.Python
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
@@ -39,6 +40,9 @@ class YtDlpDownloadEngine(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
+        check(Python.isStarted()) {
+            "engine_unavailable: yt-dlp Python 运行时尚未初始化，请重启应用或重新安装完整 APK。"
+        }
         val settings = settingsStore.youtubeSettings.first()
         val directory = File(
             appContext.getExternalFilesDir(null) ?: appContext.filesDir,
