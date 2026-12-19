@@ -1,7 +1,6 @@
 package com.sxsbsxs.biliandyt.engine.ytdlp
 
 import android.content.Context
-import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaChapter
@@ -67,11 +66,7 @@ class YtDlpMetadataProbe(
 
             val python = Python.getInstance()
             val ytDlpModule = python.getModule("yt_dlp")
-            val optionsDict = python.getBuiltins().callAttr("dict")
-            val optionsMap = optionsDict.asMap()
-            options.forEach { (key, value) ->
-                optionsMap[PyObject.fromJava(key)] = PyObject.fromJava(value)
-            }
+            val optionsDict = YtDlpPythonOptions.toPythonDict(python, options)
             val youtubeDlClass = ytDlpModule.get("YoutubeDL")
                 ?: throw IllegalStateException("yt-dlp Python 模块缺少 YoutubeDL 类")
             val ydl = youtubeDlClass.call(optionsDict)

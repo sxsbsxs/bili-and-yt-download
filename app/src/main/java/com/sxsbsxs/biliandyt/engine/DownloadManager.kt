@@ -11,6 +11,7 @@ import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
+import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
@@ -77,6 +78,44 @@ class DownloadManager(
             }
         }
         val tasks = links.map { newTask(it, quality, formatSelector, mediaMetadata) }
+        repository.createAll(tasks)
+        for (task in tasks) schedule(task.id)
+        return tasks
+    }
+
+    suspend fun enqueueYoutubePlaylist(
+        entries: List<YtDlpPlaylistEntry>,
+        quality: String? = null
+    ): List<DownloadTask> {
+        require(entries.isNotEmpty()) { "请至少选择一条播放列表视频。" }
+        val uniqueEntries = entries.distinctBy { it.id }
+        require(uniqueEntries.size <= 500) { "一次最多加入 500 条播放列表任务，请分批选择。" }
+        val now = System.currentTimeMillis()
+        val tasks = uniqueEntries.map { entry ->
+            val uri = URI(entry.webpageUrl)
+            val host = uri.host.orEmpty().lowercase()
+            val scheme = uri.scheme?.lowercase()
+            require((scheme == "http" || scheme == "https") &&
+                (host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be")
+            ) { "播放列表包含非 YouTube 视频地址。" }
+            require(entry.id.matches(Regex("[A-Za-z0-9_-]{6,64}"))) {
+                "播放列表包含无效的视频 ID。"
+            }
+            DownloadTask(
+                id = UUID.randomUUID().toString(),
+                sourceUrl = entry.webpageUrl,
+                normalizedUrl = entry.webpageUrl,
+                title = entry.title,
+                coverUrl = entry.thumbnailUrl,
+                uploader = entry.uploader,
+                sourceType = SourceType.YOUTUBE,
+                engineType = EngineType.YT_DLP,
+                status = DownloadStatus.QUEUED,
+                quality = quality,
+                createdAt = now,
+                updatedAt = now
+            )
+        }
         repository.createAll(tasks)
         for (task in tasks) schedule(task.id)
         return tasks

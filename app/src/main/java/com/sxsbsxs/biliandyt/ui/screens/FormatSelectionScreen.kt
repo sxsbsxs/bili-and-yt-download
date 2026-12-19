@@ -15,6 +15,8 @@ import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.LinkInputParser
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoice
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
+import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
+import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
 import com.sxsbsxs.biliandyt.ui.components.AppIconButton
 import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
@@ -34,42 +36,68 @@ fun FormatSelectionScreen(
     defaultQuality: String,
     onBack: () -> Unit,
     onProbeYoutube: suspend (String) -> MediaMetadata,
+    onProbeYoutubePlaylist: suspend (String) -> YtDlpPlaylistInfo,
+    onEnqueueYoutubePlaylist: (List<YtDlpPlaylistEntry>, String) -> Unit,
     onDownload: (String, String?, MediaMetadata?) -> Unit
 ) {
     var selectedQuality by remember(defaultQuality) { mutableStateOf(defaultQuality) }
     val links = remember(sourceText) {
         runCatching { LinkInputParser.extractUrls(sourceText) }.getOrDefault(emptyList())
     }
-    val probeUrl = remember(links) {
-        links.singleOrNull()?.takeIf { url ->
-            val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
-            host == "youtube.com" || host.endsWith(".youtube.com") ||
-                host == "youtu.be" || host.endsWith(".youtu.be")
-        }
+    val youtubeUrl = remember(links) {
+        links.singleOrNull()?.takeIf(::isYoutubeUrl)
     }
+    val playlistUrl = remember(youtubeUrl) {
+        youtubeUrl?.takeIf(::hasPlaylistId)
+    }
+    val probeUrl = remember(youtubeUrl, playlistUrl) {
+        youtubeUrl?.takeIf { playlistUrl == null }
+    }
+
     var media by remember(probeUrl) { mutableStateOf<MediaMetadata?>(null) }
     var probeError by remember(probeUrl) { mutableStateOf<String?>(null) }
-    var probing by remember(probeUrl) { mutableStateOf(probeUrl != null) }
-    var probeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
+    var probingVideo by remember(probeUrl) { mutableStateOf(probeUrl != null) }
+    var videoProbeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
     var selectedSelector by remember(probeUrl) { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(probeUrl, probeAttempt) {
+    var playlist by remember(playlistUrl) { mutableStateOf<YtDlpPlaylistInfo?>(null) }
+    var playlistError by remember(playlistUrl) { mutableStateOf<String?>(null) }
+    var probingPlaylist by remember(playlistUrl) { mutableStateOf(playlistUrl != null) }
+    var playlistProbeAttempt by remember(playlistUrl) { mutableIntStateOf(0) }
+    var selectedEntryIds by remember(playlistUrl) { mutableStateOf<Set<String>>(emptySet()) }
+
+    LaunchedEffect(probeUrl, videoProbeAttempt) {
         if (probeUrl != null) {
-            probing = true
+            probingVideo = true
             probeError = null
             runCatching { onProbeYoutube(probeUrl) }
                 .onSuccess { result ->
                     media = result
                     selectedSelector = YtDlpFormatChoices.from(result.formats).firstOrNull()?.selector
                 }
-                .onFailure {
-                    probeError = it.message ?: "YouTube 媒体解析失败"
+                .onFailure { probeError = it.message ?: "YouTube 媒体解析失败" }
+            probingVideo = false
+        }
+    }
+
+    LaunchedEffect(playlistUrl, playlistProbeAttempt) {
+        if (playlistUrl != null) {
+            probingPlaylist = true
+            playlistError = null
+            runCatching { onProbeYoutubePlaylist(playlistUrl) }
+                .onSuccess { result ->
+                    playlist = result
+                    selectedEntryIds = result.entries.map { it.id }.toSet()
                 }
-            probing = false
+                .onFailure { playlistError = it.message ?: "YouTube 播放列表解析失败" }
+            probingPlaylist = false
         }
     }
 
     val choices = remember(media) { media?.let { YtDlpFormatChoices.from(it.formats) }.orEmpty() }
+    val selectedPlaylistEntries = remember(playlist, selectedEntryIds) {
+        playlist?.entries?.filter { it.id in selectedEntryIds }.orEmpty()
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -83,8 +111,11 @@ fun FormatSelectionScreen(
                 Column {
                     Text("下载设置", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        if (probeUrl != null) "选择源站实际提供的媒体格式"
-                        else "选择本次下载的清晰度上限",
+                        when {
+                            playlistUrl != null -> "展开播放列表并选择要下载的视频"
+                            probeUrl != null -> "选择源站实际提供的媒体格式"
+                            else -> "选择本次下载的清晰度上限"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -103,7 +134,10 @@ fun FormatSelectionScreen(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(if (links.size > 1) "批量下载来源" else "下载来源", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (links.size > 1) "批量下载来源" else "下载来源",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     Text(
                         "${links.size} 条有效链接",
                         style = MaterialTheme.typography.labelLarge,
@@ -128,51 +162,97 @@ fun FormatSelectionScreen(
             }
         }
 
-        if (probeUrl != null) {
+        if (playlistUrl != null) {
             item {
                 when {
-                    probing -> Surface(
+                    probingPlaylist -> ProbeLoadingCard(
+                        title = "正在展开 YouTube 播放列表",
+                        detail = "只读取列表标题和视频条目，不会开始下载。"
+                    )
+                    playlistError != null -> ProbeErrorCard(
+                        title = "播放列表解析失败",
+                        message = playlistError.orEmpty(),
+                        onRetry = {
+                            playlist = null
+                            selectedEntryIds = emptySet()
+                            playlistProbeAttempt += 1
+                        }
+                    )
+                    playlist != null -> PlaylistSummary(playlist!!)
+                }
+            }
+
+            playlist?.let { data ->
+                item {
+                    Row(
                         Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                            Column {
-                                Text("正在读取 YouTube 媒体信息", style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    "正在由 yt-dlp 查询标题、可用清晰度、编码与音轨格式；不会开始下载。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        Column(Modifier.weight(1f)) {
+                            Text("选择视频", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "已选 ${selectedPlaylistEntries.size} / ${data.entries.size} 条",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            onClick = { selectedEntryIds = data.entries.map { it.id }.toSet() }
+                        ) { Text("全选") }
+                        TextButton(onClick = { selectedEntryIds = emptySet() }) {
+                            Text("清空")
                         }
                     }
-                    probeError != null -> Surface(
-                        Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Column(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("解析失败", style = MaterialTheme.typography.titleMedium)
-                            Text(probeError.orEmpty(), style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(
-                                onClick = {
-                                    media = null
-                                    probeError = null
-                                    selectedSelector = null
-                                    probeAttempt += 1
+                }
+                data.entries.forEach { entry ->
+                    item(key = entry.id) {
+                        PlaylistEntryRow(
+                            entry = entry,
+                            checked = entry.id in selectedEntryIds,
+                            onCheckedChange = { checked ->
+                                selectedEntryIds = if (checked) {
+                                    selectedEntryIds + entry.id
+                                } else {
+                                    selectedEntryIds - entry.id
                                 }
-                            ) { Text("重新解析") }
-                        }
+                            }
+                        )
                     }
+                }
+                if (data.totalEntries > data.entries.size) {
+                    item {
+                        Text(
+                            "列表共有 ${data.totalEntries} 条，此次最多展示前 ${data.entries.size} 条。请分批处理剩余条目。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item {
+                QualityCeilingSection(
+                    selected = selectedQuality,
+                    onSelected = { selectedQuality = it },
+                    title = "列表视频质量上限"
+                )
+            }
+        } else if (probeUrl != null) {
+            item {
+                when {
+                    probingVideo -> ProbeLoadingCard(
+                        title = "正在读取 YouTube 媒体信息",
+                        detail = "正在由 yt-dlp 查询标题、清晰度、编码与音轨格式；不会开始下载。"
+                    )
+                    probeError != null -> ProbeErrorCard(
+                        title = "视频解析失败",
+                        message = probeError.orEmpty(),
+                        onRetry = {
+                            media = null
+                            selectedSelector = null
+                            videoProbeAttempt += 1
+                        }
+                    )
                     media != null -> YoutubeMediaSummary(media!!)
                 }
             }
@@ -182,7 +262,7 @@ fun FormatSelectionScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("源站可用格式", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "每一项都来自本次 yt-dlp 解析结果。分离的视频流会与可用的最佳音轨组合；不显示源站未提供的档位。",
+                            "每一项都来自本次 yt-dlp 解析结果。分离的视频流会与可用音轨组合；不显示源站未提供的档位。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -205,52 +285,11 @@ fun FormatSelectionScreen(
             }
         } else {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("视频清晰度上限", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        "此处是通用站点的质量上限，并非源站实时格式列表。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    qualityOptions.forEach { (label, description) ->
-                        Surface(
-                            onClick = { selectedQuality = label },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (selectedQuality == label) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                if (selectedQuality == label) 2.dp else 1.dp,
-                                if (selectedQuality == label) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            )
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selectedQuality == label, { selectedQuality = label })
-                                Spacer(Modifier.width(10.dp))
-                                Column(
-                                    Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(label, style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                QualityCeilingSection(
+                    selected = selectedQuality,
+                    onSelected = { selectedQuality = it }
+                )
             }
-        }
-
-        if (probeUrl == null) {
             item {
                 Surface(
                     Modifier.fillMaxWidth(),
@@ -263,7 +302,7 @@ fun FormatSelectionScreen(
                     ) {
                         Text("格式能力说明", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "单条 YouTube 视频会使用实时格式探测。批量链接和其他站点目前仍使用清晰度上限，避免把一个视频的 format_id 错误套用到其他视频。",
+                            "单条 YouTube 视频会使用实时格式探测。其他站点和多个独立链接仍按每个视频的清晰度上限下载。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -273,23 +312,161 @@ fun FormatSelectionScreen(
         }
 
         item {
-            PrimaryButton(
-                if (probeUrl != null) "加入下载队列" else if (links.size > 1) {
-                    "加入 ${links.size} 条任务 · $selectedQuality"
-                } else {
-                    "开始下载 · $selectedQuality"
-                },
-                onClick = {
-                    onDownload(
-                        selectedQuality,
-                        if (probeUrl != null) selectedSelector else null,
-                        media
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = links.isNotEmpty() && !probing &&
-                    (probeUrl == null || selectedSelector != null)
+            when {
+                playlistUrl != null -> PrimaryButton(
+                    "加入 ${selectedPlaylistEntries.size} 条任务 · $selectedQuality",
+                    onClick = {
+                        onEnqueueYoutubePlaylist(selectedPlaylistEntries, selectedQuality)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !probingPlaylist && selectedPlaylistEntries.isNotEmpty()
+                )
+                else -> PrimaryButton(
+                    if (probeUrl != null) "加入下载队列"
+                    else if (links.size > 1) "加入 ${links.size} 条任务 · $selectedQuality"
+                    else "开始下载 · $selectedQuality",
+                    onClick = {
+                        onDownload(
+                            selectedQuality,
+                            if (probeUrl != null) selectedSelector else null,
+                            media
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = links.isNotEmpty() && !probingVideo &&
+                        (probeUrl == null || selectedSelector != null)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProbeLoadingCard(title: String, detail: String) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Row(
+            Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProbeErrorCard(title: String, message: String, onRetry: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.errorContainer
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(message, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onRetry) { Text("重新解析") }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistSummary(playlist: YtDlpPlaylistInfo) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(playlist.title, style = MaterialTheme.typography.titleMedium)
+            playlist.uploader?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                "${playlist.entries.size} 个可识别视频 · 列表共 ${playlist.totalEntries} 条",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun PlaylistEntryRow(
+    entry: YtDlpPlaylistEntry,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        onClick = { onCheckedChange(!checked) }
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(entry.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val duration = entry.durationSeconds?.let(::durationLabel) ?: "时长未知"
+                val detail = listOfNotNull(entry.uploader, duration).joinToString(" · ")
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityCeilingSection(
+    selected: String,
+    onSelected: (String) -> Unit,
+    title: String = "视频清晰度上限"
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(
+            "每条视频会单独按这个上限选择源站可用画质；不强制套用另一个视频的格式 ID。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        qualityOptions.forEach { (label, description) ->
+            Surface(
+                onClick = { onSelected(label) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = if (selected == label) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    if (selected == label) 2.dp else 1.dp,
+                    if (selected == label) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant
+                )
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected == label, { onSelected(label) })
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(label, style = MaterialTheme.typography.titleMedium)
+                        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
     }
 }
@@ -343,15 +520,26 @@ private fun YoutubeFormatRow(
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(choice.displayName, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    choice.detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(choice.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
+
+private fun isYoutubeUrl(value: String): Boolean {
+    val uri = runCatching { URI(value) }.getOrNull() ?: return false
+    val host = uri.host.orEmpty().lowercase()
+    val scheme = uri.scheme?.lowercase()
+    return (scheme == "http" || scheme == "https") &&
+        (host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com"))
+}
+
+private fun hasPlaylistId(value: String): Boolean =
+    runCatching {
+        URI(value).rawQuery.orEmpty().split("&").any { part ->
+            part.substringBefore("=") == "list" && part.substringAfter("=", "").isNotBlank()
+        }
+    }.getOrDefault(false)
 
 private fun durationLabel(seconds: Long): String {
     val hours = seconds / 3600
@@ -370,6 +558,8 @@ private fun FormatSelectionPreview() {
             defaultQuality = "1080P",
             onBack = {},
             onProbeYoutube = { error("Preview does not probe network") },
+            onProbeYoutubePlaylist = { error("Preview does not probe network") },
+            onEnqueueYoutubePlaylist = { _, _ -> },
             onDownload = { _, _, _ -> }
         )
     }

@@ -24,24 +24,29 @@ This repository is an actively developed alpha, not a finished production downlo
 | Media muxing | FFmpegKit muxes downloaded DASH tracks into MP4; task enters MERGING while muxing |
 | General sites | Embedded yt-dlp runtime with format selector, progress callback and output discovery |
 | YouTube source formats | Single-video live metadata and format listing via embedded yt-dlp `extract_info(download=false)`; selected format IDs are revalidated and passed to the worker |
-| YouTube format probe | Single-video live metadata and source format listing via embedded yt-dlp `extract_info(download=false)`; selected format IDs are passed to the download worker |
 | YouTube preferences | Persisted audio/video mode, container, audio codec/bitrate, download-all manual subtitles, proxy and safe-filename settings |
 | YouTube scheduling | Configurable 1–8 active yt-dlp task limit and unmetered-network WorkManager constraint |
-| YouTube credentials | In-app YouTube WebView Cookie capture, Android Keystore encryption, and Netscape cookies.txt import |\n| Media domain | Shared format/metadata models, DRM-aware format selection and quality-independent media contracts |\n| Bilibili structure | Explicit quality catalog, multi-page selection, collection page models/parser and danmaku cue model/XML parser |\n| yt-dlp utilities | Argument safety policy and progress/format JSON parsers |\n| Storage | Filename template expansion, private-path containment checks and media-size estimation |\n| Post-processing | Subtitle cue model and SRT writer |\n| Diagnostics | Credential redaction helper and Netscape cookie text codec (codec only; vault remains encrypted at rest) |
+| YouTube credentials | In-app YouTube WebView Cookie capture, Android Keystore encryption, and Netscape cookies.txt import |
+| Media domain | Shared format/metadata models, DRM-aware format selection and quality-independent media contracts |
+| Bilibili structure | Explicit quality catalog, multi-page selection, collection page models/parser and danmaku cue model/XML parser |
+| yt-dlp utilities | Argument safety policy and progress/format JSON parsers |
+| Storage | Filename template expansion, private-path containment checks and media-size estimation |
+| Post-processing | Subtitle cue model and SRT writer |
+| Diagnostics | Credential redaction helper and Netscape cookie text codec (codec only; vault remains encrypted at rest) |
 | Background execution | WorkManager foreground execution with a data-sync notification |
+| YouTube playlists | Flat playlist expansion, item selection and per-video queue tasks (up to 500 visible entries per batch) |
 | UI | Home, queue, completed and settings tabs; batch-link count preview and task actions |
 
 ## Not implemented yet
 
 - Bilibili QR login, login polling, account profiles and cookie expiry checks.
-- YouTube playlist/collection expansion and selectable entries.
-- Full playlist/collection selection and expansion. Single YouTube videos now show metadata and the current yt-dlp format list; other sites and multi-link batches still use a quality ceiling rather than per-item format probes.
+- Full platform-wide collection expansion beyond YouTube playlists. Single YouTube videos show live metadata and available formats; playlist entries use a per-video quality ceiling.
 - Netscape cookies.txt export; WebView login capture and Netscape import are implemented.
 - yt-dlp options not mapped by the bundled Android wrapper, including rate limiting, configurable retries, fragment concurrency, automatic subtitles, and arbitrary FFmpeg arguments. These controls are deliberately not exposed as if they worked.
-- Collection, playlist, favorite-folder, uploader and multi-page batch expansion.
+- Bilibili collection/favorite/uploader multi-page batch expansion.
 - Bilibili subtitle/danmaku retrieval, XML-to-ASS conversion and post-processing.
-- Generic yt-dlp playlist/thumbnail/metadata options UI; per-language and automatic subtitle selection are not yet wired. The current subtitle switch downloads all available manual subtitles.
-- SAF output-directory selection, MediaStore integration, speed limiting and Wi-Fi-only scheduling.
+- Generic yt-dlp thumbnail/metadata options UI; per-language and automatic subtitle selection are not yet wired. The current subtitle switch downloads all available manual subtitles.
+- SAF output-directory selection, MediaStore integration and speed limiting.
 - Full design-system component library, theme selector and the seven detailed screens in the product brief.
 - Full instrumentation/Compose UI test matrix and all repository policy documents.
 
@@ -81,4 +86,8 @@ GitHub Actions runs lint, unit tests and a debug APK build. A downloadable APK i
 ## Compliance
 
 Only download content the user is authorized to access and preserve. DRM circumvention, paid-content bypass and platform security-control bypass are out of scope. Respect platform terms and applicable law. Third-party components retain their respective licenses; review yt-dlp and FFmpeg distribution obligations before redistributing release builds.
-\n\n## New domain modules (in active development)\n\nThe codebase now separates reusable media/format models, queue retry policy, Bilibili collection and page models, Bilibili danmaku parsing, yt-dlp format/progress utilities, filename/path policy, subtitle writing, and diagnostic sanitization into dedicated packages. These are concrete parsing and policy utilities with unit tests; they do **not** imply that collection expansion, a format-picker screen, QR login, WebView login, or subtitle/danmaku downloading has already been wired into the end-user flow. The status table above remains the source of truth for integrated features.\n
+
+
+## New domain modules (in active development)
+
+The codebase now separates reusable media/format models, queue retry policy, Bilibili collection and page models, Bilibili danmaku parsing, yt-dlp format/progress utilities, filename/path policy, subtitle writing, and diagnostic sanitization into dedicated packages. These include an end-user YouTube single-video format picker and playlist selection flow. Bilibili collection/favorite expansion, QR login and subtitle/danmaku retrieval remain separate work.

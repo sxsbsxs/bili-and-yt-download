@@ -20,6 +20,7 @@ import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
 import com.sxsbsxs.biliandyt.ui.screens.*
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
@@ -116,6 +117,9 @@ private fun AppContent(
 ) {
     val context = LocalContext.current
     val youtubeProbe = remember(context, cookieVault) { YtDlpMetadataProbe(context, cookieVault) }
+    val youtubePlaylistProbe = remember(context, cookieVault) {
+        YtDlpPlaylistProbe(context, cookieVault)
+    }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var subPage by remember { mutableStateOf(SubPage.NONE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl.orEmpty()) }
@@ -212,6 +216,17 @@ private fun AppContent(
                     defaultQuality = defaultQuality,
                     onBack = { subPage = SubPage.NONE },
                     onProbeYoutube = { url -> youtubeProbe.probe(url) },
+                    onProbeYoutubePlaylist = { url -> youtubePlaylistProbe.probe(url) },
+                    onEnqueueYoutubePlaylist = { entries, quality ->
+                        runAction {
+                            val added = manager.enqueueYoutubePlaylist(entries, quality)
+                            url = ""
+                            pendingInput = ""
+                            subPage = SubPage.NONE
+                            selectedTab = MainTab.QUEUE
+                            message = "已将 ${added.size} 条播放列表视频加入下载队列。"
+                        }
+                    },
                     onDownload = { quality, formatSelector, mediaMetadata ->
                         runAction {
                             val added = manager.enqueueAll(pendingInput, quality, formatSelector, mediaMetadata)

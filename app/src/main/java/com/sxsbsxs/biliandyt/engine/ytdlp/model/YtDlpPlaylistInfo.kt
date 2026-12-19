@@ -1,0 +1,18 @@
+package com.sxsbsxs.biliandyt.engine.ytdlp.model
+
+data class YtDlpPlaylistInfo(
+    val id: String?,
+    val title: String,
+    val uploader: String?,
+    val totalEntries: Int,
+    val entries: List<YtDlpPlaylistEntry>
+)
+
+data class YtDlpPlaylistEntry(
+    val id: String,
+    val webpageUrl: String,
+    val title: String,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long?,
+    val uploader: String?
+)
