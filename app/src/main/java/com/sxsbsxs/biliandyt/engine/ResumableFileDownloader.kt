@@ -42,7 +42,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         baseOffset: Long,
         totalBytes: Long?,
         onProgress: suspend (EngineProgress) -> Unit,
-        maxConnections: Int = 1
+        maxConnections: Int = 1,
+        maxRetries: Int = 3
     ) {
         require(urls.isNotEmpty()) { "媒体流没有可用下载地址" }
         target.parentFile?.let { check(it.isDirectory || it.mkdirs()) { "无法创建临时下载目录" } }
@@ -81,13 +82,20 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
 
         var lastFailure: IOException? = null
         for (url in urls.distinct()) {
-            try {
-                downloadFromUrl(url, target, expectedBytes, referer, baseOffset, totalBytes, onProgress)
-                return
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: IOException) {
-                lastFailure = failure
+            repeat(maxRetries.coerceIn(0, 20) + 1) { attempt ->
+                try {
+                    downloadFromUrl(url, target, expectedBytes, referer, baseOffset, totalBytes, onProgress)
+                    return
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: IOException) {
+                    lastFailure = failure
+                    if (attempt < maxRetries.coerceIn(0, 20)) {
+                        target.parentFile?.let { parent ->
+                            File(parent, target.name + ".retry").delete()
+                        }
+                    }
+                }
             }
         }
         throw lastFailure ?: IOException("所有媒体流地址均下载失败")
