@@ -28,6 +28,10 @@ git -C "$SOURCE_DIR" reset --hard "$UPSTREAM_REV"
 # a local dependency cache for this app, so do not require a maintainer's GPG key.
 sed -i 's/^[[:space:]]*signAllPublications()[[:space:]]*$/    \/\/ signing disabled for local app dependency cache/' \
   "$SOURCE_DIR/library/build.gradle"
+# Upstream pinned 2026.11.23 at its commit date; use the newest stable extractor
+# available for this app build instead of shipping that already superseded pin.
+sed -i 's/yt-dlp==2026.11.23/yt-dlp==2026.12.12/' \
+  "$SOURCE_DIR/library/build.gradle"
 chmod +x "$SOURCE_DIR/gradlew"
 
 (
