@@ -223,8 +223,6 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        }
-
 
                         SettingsGroup("同时运行的下载任务") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
