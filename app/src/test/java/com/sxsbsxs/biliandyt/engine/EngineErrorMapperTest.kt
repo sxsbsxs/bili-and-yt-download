@@ -19,6 +19,25 @@ class EngineErrorMapperTest {
         assertEquals(EngineErrorCode.NETWORK, EngineErrorMapper.map(SocketTimeoutException()).code)
     }
 
+    @Test fun mapsYtDlpSiteAndFormatFailures() {
+        assertEquals(
+            EngineErrorCode.BOT_CHECK,
+            EngineErrorMapper.map(IllegalStateException("Sign in to confirm you’re not a bot")).code
+        )
+        assertEquals(
+            EngineErrorCode.GEO_BLOCKED,
+            EngineErrorMapper.map(IllegalStateException("This video is not available in your country")).code
+        )
+        assertEquals(
+            EngineErrorCode.FORMAT_UNAVAILABLE,
+            EngineErrorMapper.map(IllegalStateException("Requested format is not available")).code
+        )
+        assertEquals(
+            EngineErrorCode.RATE_LIMITED,
+            EngineErrorMapper.map(IllegalStateException("HTTP Error 429: Too Many Requests")).code
+        )
+    }
+
     @Test fun mapsMuxAndStorageFailures() {
         assertEquals(
             EngineErrorCode.FFMPEG,
