@@ -29,11 +29,12 @@ class BiliCollectionProbe(
                 "B站合集请使用UP主空间合集、系列或收藏夹链接。"
             }
             val parts = uri.path.orEmpty().split('/').filter(String::isNotBlank)
-            val mid = parts.firstOrNull()?.toLongOrNull()
+            val mid = parts.firstOrNull()?.toLongOrNull() ?: query["mid"]?.toLongOrNull()
             val query = uri.rawQuery.orEmpty().split("&").filter(String::isNotBlank)
                 .associate { it.substringBefore("=") to it.substringAfter("=", "") }
+            val pathListId = Regex("/lists/(\\d+)").find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
             val sid = query["sid"]?.toLongOrNull() ?: query["season_id"]?.toLongOrNull()
-                ?: query["series_id"]?.toLongOrNull()
+                ?: query["series_id"]?.toLongOrNull() ?: pathListId
             val mlid = query["media_id"]?.toLongOrNull() ?: query["fid"]?.toLongOrNull()
                 ?: Regex("/mlid/(\\d+)").find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
 
@@ -49,29 +50,72 @@ class BiliCollectionProbe(
         }
 
     private fun probeSeason(mid: Long, seasonId: Long): BiliCollectionInfo {
-        val root = api.requestJson(endpoint("x/polymer/web-space/seasons_archives_list")
-            .addQueryParameter("mid", mid.toString()).addQueryParameter("season_id", seasonId.toString())
-            .addQueryParameter("sort_reverse", "false").addQueryParameter("page_num", "1")
-            .addQueryParameter("page_size", "100").build())
-        val page = BiliCollectionParser.parseArchives(root, 1, 100)
-        val meta = root.optJSONObject("data")?.optJSONObject("meta")
-        return BiliCollectionInfo(meta?.optString("name")?.takeIf(String::isNotBlank)
-            ?: "B站视频合集 $seasonId",
-            meta?.optLong("mid")?.takeIf { it > 0 }?.let { "UP主 $it" },
-            BiliCollectionKind.SEASON, page.total ?: page.entries.size, page.entries)
+        val entries = mutableListOf<BiliCollectionEntry>()
+        var total: Int? = null
+        var title = "B站视频合集 $seasonId"
+        var pageNumber = 1
+        while (pageNumber <= MAX_COLLECTION_PAGES && entries.size < MAX_COLLECTION_ENTRIES) {
+            val root = api.requestJson(
+                endpoint("x/polymer/web-space/seasons_archives_list")
+                    .addQueryParameter("mid", mid.toString())
+                    .addQueryParameter("season_id", seasonId.toString())
+                    .addQueryParameter("sort_reverse", "false")
+                    .addQueryParameter("page_num", pageNumber.toString())
+                    .addQueryParameter("page_size", "100")
+                    .build()
+            )
+            val data = root.optJSONObject("data")
+            val meta = data?.optJSONObject("meta")
+            title = meta?.optString("name")?.takeIf(String::isNotBlank) ?: title
+            val parsed = BiliCollectionParser.parseArchives(root, pageNumber, 100)
+            total = parsed.total ?: total
+            entries += parsed.entries
+            if (parsed.entries.isEmpty() || !parsed.hasMore) break
+            pageNumber++
+        }
+        require(entries.isNotEmpty()) { "B站合集为空，或当前账号没有权限访问。" }
+        return BiliCollectionInfo(
+            title = title,
+            uploader = "UP主 $mid",
+            kind = BiliCollectionKind.SEASON,
+            totalEntries = total ?: entries.size,
+            entries = entries.distinctBy { it.aid }.take(MAX_COLLECTION_ENTRIES)
+        )
     }
 
     private fun probeSeries(mid: Long, seriesId: Long): BiliCollectionInfo {
-        val root = api.requestJson(endpoint("x/series/archives")
-            .addQueryParameter("mid", mid.toString()).addQueryParameter("series_id", seriesId.toString())
-            .addQueryParameter("only_normal", "true").addQueryParameter("sort", "desc")
-            .addQueryParameter("pn", "1").addQueryParameter("ps", "100").build())
-        val page = BiliCollectionParser.parseArchives(root, 1, 100)
-        val meta = root.optJSONObject("data")?.optJSONObject("meta")
-        return BiliCollectionInfo(meta?.optString("name")?.takeIf(String::isNotBlank)
-            ?: "B站视频系列 $seriesId",
-            meta?.optLong("mid")?.takeIf { it > 0 }?.let { "UP主 $it" },
-            BiliCollectionKind.SERIES, page.total ?: page.entries.size, page.entries)
+        val entries = mutableListOf<BiliCollectionEntry>()
+        var total: Int? = null
+        var title = "B站视频系列 $seriesId"
+        var pageNumber = 1
+        while (pageNumber <= MAX_COLLECTION_PAGES && entries.size < MAX_COLLECTION_ENTRIES) {
+            val root = api.requestJson(
+                endpoint("x/series/archives")
+                    .addQueryParameter("mid", mid.toString())
+                    .addQueryParameter("series_id", seriesId.toString())
+                    .addQueryParameter("only_normal", "true")
+                    .addQueryParameter("sort", "desc")
+                    .addQueryParameter("pn", pageNumber.toString())
+                    .addQueryParameter("ps", "100")
+                    .build()
+            )
+            val data = root.optJSONObject("data")
+            val meta = data?.optJSONObject("meta")
+            title = meta?.optString("name")?.takeIf(String::isNotBlank) ?: title
+            val parsed = BiliCollectionParser.parseArchives(root, pageNumber, 100)
+            total = parsed.total ?: total
+            entries += parsed.entries
+            if (parsed.entries.isEmpty() || !parsed.hasMore) break
+            pageNumber++
+        }
+        require(entries.isNotEmpty()) { "B站视频系列为空，或当前账号没有权限访问。" }
+        return BiliCollectionInfo(
+            title = title,
+            uploader = "UP主 $mid",
+            kind = BiliCollectionKind.SERIES,
+            totalEntries = total ?: entries.size,
+            entries = entries.distinctBy { it.aid }.take(MAX_COLLECTION_ENTRIES)
+        )
     }
 
     private fun probeFavorite(mediaId: Long): BiliCollectionInfo {
@@ -104,5 +148,9 @@ class BiliCollectionProbe(
     private fun endpoint(path: String) = HttpUrl.Builder().scheme("https")
         .host("api.bilibili.com").addPathSegments(path)
 
-    private companion object { const val MAX_FAVORITE_ENTRIES = 500 }
+    private companion object {
+        const val MAX_FAVORITE_ENTRIES = 500
+        const val MAX_COLLECTION_ENTRIES = 500
+        const val MAX_COLLECTION_PAGES = 5
+    }
 }
