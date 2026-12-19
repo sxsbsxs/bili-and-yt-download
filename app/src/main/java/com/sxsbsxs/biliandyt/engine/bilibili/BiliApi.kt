@@ -89,8 +89,8 @@ class BiliApi(
         // Do not exceed two playurl requests. For the ordinary 1080P request the one fallback
         // simultaneously removes try_look and lowers qn to 64 (720P).
         val fallbackQn = if (requestedQn > 64) 64 else requestedQn
-        val refreshWbiKey = firstFailure is BiliApiException &&
-            (firstFailure.apiCode == -403 || firstFailure.apiCode == -352)
+        // The one fallback is also the one permitted WBI-key refresh opportunity.
+        val refreshWbiKey = firstFailure != null
 
         try {
             val fallback = requestPlayUrl(
@@ -114,6 +114,8 @@ class BiliApi(
             throw IllegalStateException(
                 "B站第二次 playurl 响应没有可用的 qn<=$fallbackQn DASH 轨道或 DURL 流"
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (fallbackFailure: Exception) {
             firstFailure?.let { fallbackFailure.addSuppressed(it) }
             val message = buildString {
