@@ -8,12 +8,10 @@ import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
-import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -24,12 +22,9 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
+import android.util.Log
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.ReturnCode
-import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
-import dev.ffmpegkit_maintained.ytdlp.YtDlp
-import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
-import java.util.concurrent.ExecutionException
 
 /** Native Bilibili resolver/downloader for DURL and DASH streams, with explicit audio muxing. */
 class BiliDownloadEngine(
@@ -54,21 +49,9 @@ class BiliDownloadEngine(
     ): EngineResult = withContext(Dispatchers.IO) {
         val sourceUrl = extractVideoUrl(task.sourceUrl)
         val video = resolveVideo(sourceUrl)
-        val playUrl = try {
-            resolvePlayUrl(video.aid, video.cid, task.quality)
-        } catch (failure: Exception) {
-            // Bilibili increasingly returns DASH-only streams. Let yt-dlp select both
-            // tracks and perform the merge instead of creating a video-only file.
-            return@withContext try {
-                downloadWithYtDlp(task, sourceUrl, video.title, onProgress)
-            } catch (fallbackFailure: Exception) {
-                fallbackFailure.addSuppressed(failure)
-                throw IllegalStateException(
-                    "B站原生流解析和DASH合并均失败：${fallbackFailure.message ?: "未知错误"}",
-                    fallbackFailure
-                )
-            }
-        }
+        // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
+        // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
+        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality)
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
@@ -169,31 +152,18 @@ class BiliDownloadEngine(
     }
 
     private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
-        val requested = requestedQuality?.uppercase().orEmpty()
-        val parsedQn = requested.filter { it.isDigit() }.toIntOrNull()
-        val catalogQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
-        val qn = catalogQn ?: when {
-            "8K" in requested -> 127
-            "4K" in requested || "2160" in requested -> 120
-            "DOLBY" in requested || "杜比" in requested -> 126
-            "HDR" in requested -> 125
-            "1080P+" in requested || "1080+" in requested -> 112
-            "1080P60" in requested || "1080P 60" in requested -> 116
-            "720P60" in requested || "720P 60" in requested -> 74
-            parsedQn != null && parsedQn in setOf(16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127) -> parsedQn
-            parsedQn == 1080 -> 80
-            parsedQn == 720 -> 64
-            parsedQn == 480 -> 32
-            parsedQn == 360 -> 16
-            else -> 80
-        }
-        val json = biliApi.getPlayUrl(aid, cid, qn)
-        val data = json.optJSONObject("data") ?: throw IllegalStateException("B站接口响应缺少data字段：" + json.optString("message", "未知错误"))
+        val requestedQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
+            ?: requestedQuality?.filter(Char::isDigit)?.toIntOrNull()
+            ?: 80
+        val json = biliApi.getPlayUrl(aid, cid, requestedQn)
+        val data = json.optJSONObject("data")
+            ?: throw IllegalStateException(
+                "B站接口响应缺少data字段：" + json.optString("message", "未知错误")
+            )
+
         val durl = data.optJSONArray("durl")
         val segments = (0 until (durl?.length() ?: 0)).mapNotNull { index ->
-            durl?.optJSONObject(index)?.let { item ->
-                item.toSegment()
-            }
+            durl?.optJSONObject(index)?.toSegment()
         }
         if (segments.isNotEmpty()) {
             val container = data.optString("format").lowercase()
@@ -201,25 +171,44 @@ class BiliDownloadEngine(
                 ?: "mp4"
             return PlayUrl(segments = segments, container = container)
         }
+
         val dash = data.optJSONObject("dash")
-            ?: throw IllegalStateException("B站没有返回可用的DURL或DASH媒体流")
+            ?: throw IllegalStateException("B站没有返回可用的DASH或DURL媒体流")
         val videos = dash.optJSONArray("video")
         val audios = dash.optJSONArray("audio")
         val videoTracks = (0 until (videos?.length() ?: 0))
             .mapNotNull { videos?.optJSONObject(it) }
-        val actualQuality = data.optInt("quality", qn)
-        val selectedVideo = videoTracks.firstOrNull { it.optInt("id") == actualQuality }
-            ?: videoTracks.filter { it.optInt("id") <= actualQuality }.maxByOrNull { it.optInt("id") }
-            ?: videoTracks.maxByOrNull { it.optInt("id") }
-            ?: throw IllegalStateException("B站DASH没有返回视频轨道")
-        val selectedAudio = (0 until (audios?.length() ?: 0))
+        val audioTracks = (0 until (audios?.length() ?: 0))
             .mapNotNull { audios?.optJSONObject(it) }
-            .maxByOrNull { it.optLong("bandwidth") }
+
+        // Prefer qn=80 + H.264/codecid=7 for 1080P compatibility, then exact qn,
+        // then the highest available track not exceeding the requested quality.
+        val exactH264 = videoTracks.firstOrNull {
+            it.optInt("id") == requestedQn && it.optInt("codecid") == H264_CODEC_ID
+        }
+        val exactQuality = videoTracks.firstOrNull { it.optInt("id") == requestedQn }
+        val selectedVideo = exactH264
+            ?: exactQuality
+            ?: videoTracks
+                .filter { it.optInt("id") in 1..requestedQn }
+                .maxByOrNull { it.optInt("id") }
+            ?: throw IllegalStateException(
+                "B站DASH没有可用视频轨道（请求 qn=$requestedQn，且没有不高于该档位的轨道）"
+            )
+
+        if (selectedVideo.optInt("id") != requestedQn) {
+            Log.w(
+                TAG,
+                "Bilibili requested qn=$requestedQn; selected lower available qn=${selectedVideo.optInt("id")}"
+            )
+        }
+
+        val selectedAudio = audioTracks.maxByOrNull { it.optLong("bandwidth") }
             ?: throw IllegalStateException("B站DASH没有返回音频轨道")
         val videoTrack = selectedVideo.toSegment()
-            ?: throw IllegalStateException("B站视频轨道地址为空")
+            ?: throw IllegalStateException("B站视频轨道的 base_url 和 backup_url 均为空")
         val audioTrack = selectedAudio.toSegment()
-            ?: throw IllegalStateException("B站音频轨道地址为空")
+            ?: throw IllegalStateException("B站音频轨道的 base_url 和 backup_url 均为空")
         return PlayUrl(emptyList(), videoTrack, audioTrack)
     }
 
@@ -297,90 +286,6 @@ class BiliDownloadEngine(
             }
         }
 
-    private suspend fun downloadWithYtDlp(
-        task: DownloadTask,
-        sourceUrl: String,
-        title: String,
-        onProgress: suspend (EngineProgress) -> Unit
-    ): EngineResult {
-        if (!runCatching { YtDlp.init(appContext) }.isSuccess) {
-            throw IllegalStateException("DASH视频需要音视频合并，但yt-dlp运行环境初始化失败")
-        }
-        val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
-            .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
-        val outputTemplate = File(directory, "${task.id}-%(title).150B.%(ext)s").absolutePath
-        val request = YtDlpRequest(sourceUrl)
-            .setOutputTemplate(outputTemplate)
-            .addOption("--no-playlist")
-            .addOption("--newline")
-            .addOption("--no-warnings")
-            .addOption("--merge-output-format", "mp4")
-            .addOption("-f", formatSelector(task.quality))
-        cookieVault.read(CookieAccount.BILIBILI)?.takeIf { it.isNotBlank() }?.let {
-            request.addOption("--add-header", "Cookie: $it")
-        }
-        val callback = DownloadProgressCallback { progress, _, line ->
-            val parsed = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpProgressParser.parse(line.orEmpty())
-            val percent = parsed.percent
-                ?: progress.takeIf { it.isFinite() }?.coerceIn(0f, 100f)
-                ?: 0f
-            val total = parsed.totalBytes
-            val downloaded = parsed.downloadedBytes
-                ?: total?.let { (it * percent / 100f).toLong() }
-                ?: 0L
-            val phase = if (parsed.merging) EnginePhase.MERGING else EnginePhase.TRANSFERRING
-            kotlinx.coroutines.runBlocking {
-                onProgress(
-                    EngineProgress(
-                        downloadedBytes = downloaded,
-                        totalBytes = total,
-                        bytesPerSecond = parsed.bytesPerSecond ?: 0L,
-                        progressPercent = percent,
-                        phase = phase
-                    )
-                )
-            }
-        }
-        val future = YtDlp.executeAsync(request, callback)
-        val response = try {
-            runInterruptible { future.get() }
-        } catch (cancelled: CancellationException) {
-            future.cancel(true)
-            throw cancelled
-        } catch (failure: ExecutionException) {
-            throw (failure.cause ?: failure)
-        }
-        if (!response.isSuccess) {
-            throw IllegalStateException("B站DASH下载或音视频合并失败，yt-dlp退出码：${response.exitCode}。请检查网络和视频权限")
-        }
-        val output = directory.listFiles()
-            ?.filter { it.isFile && it.name.startsWith("${task.id}-") && !it.name.endsWith(".part") }
-            ?.maxByOrNull { it.lastModified() }
-            ?: throw IllegalStateException("yt-dlp已结束，但没有找到合并后的文件")
-        if (output.length() <= 0L) throw IllegalStateException("合并后的文件为空")
-        onProgress(EngineProgress(output.length(), output.length(), 0L, 100f, EnginePhase.POST_PROCESSING))
-        return EngineResult(output.absolutePath)
-    }
-
-    internal fun formatSelector(quality: String?): String {
-        val fromCatalog = BiliQualityCatalog.fromSelection(quality)
-        val raw = quality?.filter(Char::isDigit)?.toIntOrNull()
-        val height = fromCatalog?.minHeight ?: when (raw) {
-            16 -> 360
-            32 -> 480
-            64, 74 -> 720
-            80, 112, 116 -> 1080
-            120, 125, 126 -> 2160
-            127 -> 4320
-            else -> raw
-        }
-        return if (height != null && height in 144..4320) {
-            "bestvideo[height<=$height]+bestaudio/best[height<=$height]"
-        } else {
-            "bestvideo+bestaudio/best"
-        }
-    }
-
     private fun JSONObject.toSegment(): Segment? {
         val urls = buildList {
             val primary = optString("baseUrl").ifBlank { optString("url") }
@@ -432,5 +337,7 @@ class BiliDownloadEngine(
 
     private companion object {
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
+        const val H264_CODEC_ID = 7
+        const val TAG = "BiliDownloadEngine"
     }
 }
