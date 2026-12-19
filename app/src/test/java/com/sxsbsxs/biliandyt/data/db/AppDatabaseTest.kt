@@ -118,7 +118,7 @@ class AppDatabaseTest {
         }
     }
 
-    private fun task(id: String, status: DownloadStatus) = DownloadTask(
+    private fun task(id: String, status: DownloadStatus = DownloadStatus.QUEUED) = DownloadTask(
         id = id,
         sourceUrl = "https://example.org/$id",
         normalizedUrl = "https://example.org/$id",
