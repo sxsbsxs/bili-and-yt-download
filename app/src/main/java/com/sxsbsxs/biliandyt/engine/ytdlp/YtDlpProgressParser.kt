@@ -1,7 +1,66 @@
 package com.sxsbsxs.biliandyt.engine.ytdlp
-data class ParsedYtDlpProgress(val downloadedBytes:Long?,val totalBytes:Long?,val bytesPerSecond:Long?,val etaSeconds:Long?,val percent:Float?)
+
+data class ParsedYtDlpProgress(
+    val downloadedBytes: Long?,
+    val totalBytes: Long?,
+    val bytesPerSecond: Long?,
+    val etaSeconds: Long?,
+    val percent: Float?,
+    val merging: Boolean = false
+)
+
+/** Parses yt-dlp progress lines without confusing the total-size token for transferred bytes. */
 object YtDlpProgressParser {
- private val percent=Regex("""(?i)(\d+(?:\.\d+)?)%""");private val speed=Regex("""(?i)([\d.]+)\s*(KiB|MiB|GiB|KB|MB|GB)/s""");private val eta=Regex("""(?i)ETA\s+(\d{1,2}:\d{2}(?::\d{2})?)""");private val size=Regex("""(?i)([\d.]+)\s*(KiB|MiB|GiB|KB|MB|GB)""")
- fun parse(line:String):ParsedYtDlpProgress{val pct=percent.find(line)?.groupValues?.get(1)?.toFloatOrNull()?.coerceIn(0f,100f);val sizes=size.findAll(line).mapNotNull{m->m.groupValues[1].toDoubleOrNull()?.let{bytes(it,m.groupValues[2])}}.toList();val sm=speed.find(line);val bps=sm?.let{bytes(it.groupValues[1].toDoubleOrNull()?:0.0,it.groupValues[2])};val etaSec=eta.find(line)?.groupValues?.get(1)?.split(':')?.mapNotNull(String::toLongOrNull)?.let{v->when(v.size){2->v[0]*60+v[1];3->v[0]*3600+v[1]*60+v[2];else->0L}};return ParsedYtDlpProgress(null,sizes.lastOrNull(),bps,etaSec,pct)}
- private fun bytes(v:Double,u:String):Long{val factor=when{u.startsWith("K",true)->1024.0;u.startsWith("M",true)->1024.0*1024;else->1024.0*1024*1024};return(v*factor).toLong().coerceAtLeast(0)}
+    private val percentPattern = Regex("""(?i)(\\d+(?:\\.\\d+)?)%""")
+    private val speedPattern = Regex("""(?i)([~]?\\d+(?:\\.\\d+)?)\\s*(B|KiB|MiB|GiB|KB|MB|GB)/s""")
+    private val etaPattern = Regex("""(?i)ETA\\s+(\\d{1,2}:\\d{2}(?::\\d{2})?)""")
+    private val sizePairPattern = Regex(
+        """(?i)[~]?([\\d.]+)\\s*(B|KiB|MiB|GiB|KB|MB|GB)\\s+of\\s+[~]?([\\d.]+)\\s*(B|KiB|MiB|GiB|KB|MB|GB)"""
+    )
+
+    fun parse(line: String): ParsedYtDlpProgress {
+        val percent = percentPattern.find(line)?.groupValues?.get(1)
+            ?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 100f)
+        val sizePair = sizePairPattern.find(line)
+        val downloaded = sizePair?.let { match ->
+            byteCount(match.groupValues[1].toDoubleOrNull() ?: return@let null, match.groupValues[2])
+        }
+        val total = sizePair?.let { match ->
+            byteCount(match.groupValues[3].toDoubleOrNull() ?: return@let null, match.groupValues[4])
+        }
+        val speed = speedPattern.find(line)?.let { match ->
+            byteCount(match.groupValues[1].removePrefix("~").toDoubleOrNull() ?: return@let null, match.groupValues[2])
+        }
+        val etaSeconds = etaPattern.find(line)?.groupValues?.get(1)
+            ?.split(':')?.mapNotNull(String::toLongOrNull)?.let { parts ->
+                when (parts.size) {
+                    2 -> parts[0] * 60 + parts[1]
+                    3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+                    else -> null
+                }
+            }
+        val normalized = line.lowercase()
+        val merging = "merger" in normalized ||
+            "merging formats" in normalized ||
+            "post-process" in normalized ||
+            "ffmpeg" in normalized
+        return ParsedYtDlpProgress(downloaded, total, speed, etaSeconds, percent, merging)
+    }
+
+    private fun byteCount(value: Double, unit: String): Long {
+        if (!value.isFinite() || value < 0.0) return 0L
+        val normalized = unit.lowercase()
+        val base = if (normalized.endsWith("ib")) 1024.0 else 1000.0
+        val exponent = when (normalized.firstOrNull()) {
+            'k' -> 1
+            'm' -> 2
+            'g' -> 3
+            else -> 0
+        }
+        return (value * Math.pow(base, exponent.toDouble()))
+            .takeIf(Double::isFinite)
+            ?.toLong()
+            ?.coerceAtLeast(0L)
+            ?: 0L
+    }
 }
