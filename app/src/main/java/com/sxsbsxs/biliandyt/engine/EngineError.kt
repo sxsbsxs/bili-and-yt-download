@@ -43,6 +43,16 @@ object EngineErrorMapper {
     private fun classifyMessage(message: String): EngineErrorCode {
         val value = message.lowercase()
         return when {
+            "sign in to confirm" in value || "captcha" in value || "bot check" in value ->
+                EngineErrorCode.BOT_CHECK
+            "not available in your country" in value || "geo restriction" in value ||
+                "地区限制" in value -> EngineErrorCode.GEO_BLOCKED
+            "private video" in value || "members-only" in value || "member-only" in value ->
+                EngineErrorCode.AUTH_REQUIRED
+            "requested format is not available" in value || "format is not available" in value ->
+                EngineErrorCode.FORMAT_UNAVAILABLE
+            "too many requests" in value || "http error 429" in value ||
+                "rate limit" in value || "频繁" in value -> EngineErrorCode.RATE_LIMITED
             "ffmpeg" in value || "mux" in value || "封装" in value || "合并" in value -> EngineErrorCode.FFMPEG
             "drm" in value -> EngineErrorCode.DRM_UNSUPPORTED
             "geo" in value || "地区限制" in value -> EngineErrorCode.GEO_BLOCKED
@@ -50,7 +60,9 @@ object EngineErrorMapper {
             "login" in value || "未登录" in value || "登录态" in value -> EngineErrorCode.AUTH_REQUIRED
             "412" in value || "rate limit" in value || "频繁" in value -> EngineErrorCode.RATE_LIMITED
             "format" in value || "画质" in value || "轨道" in value -> EngineErrorCode.FORMAT_UNAVAILABLE
-            "解析" in value || "cid" in value || "bvid" in value || "av号" in value -> EngineErrorCode.PARSE_FAILED
+            "unsupported url" in value || "no suitable extractor" in value ||
+                "解析" in value || "cid" in value || "bvid" in value || "av号" in value ->
+                EngineErrorCode.PARSE_FAILED
             "engine_unavailable" in value -> EngineErrorCode.ENGINE_UNAVAILABLE
             else -> EngineErrorCode.UNKNOWN
         }
