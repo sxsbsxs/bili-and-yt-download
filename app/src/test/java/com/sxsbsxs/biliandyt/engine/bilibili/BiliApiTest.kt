@@ -9,6 +9,7 @@ class BiliApiTest {
     fun mapsAuthenticationAndPermissionErrors() {
         assertEquals(BiliApiErrorKind.AUTH_REQUIRED, BiliApi.classifyError(-101))
         assertEquals(BiliApiErrorKind.AUTH_REQUIRED, BiliApi.classifyError(-102))
+        assertEquals(BiliApiErrorKind.API_ERROR, BiliApi.classifyError(-400))
         assertEquals(BiliApiErrorKind.ACCESS_DENIED, BiliApi.classifyError(-403))
         assertEquals(BiliApiErrorKind.NOT_FOUND, BiliApi.classifyError(-404))
         assertEquals(BiliApiErrorKind.RATE_LIMITED, BiliApi.classifyError(-412))

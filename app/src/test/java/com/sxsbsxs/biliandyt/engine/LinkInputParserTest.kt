@@ -38,6 +38,12 @@ class LinkInputParserTest {
         val input = "https://www.bilibili.com/video/BV1xx411c7mD https://m.bilibili.com/video/BV1xx411c7mD BV1xx411c7mD"
         assertEquals(1, LinkInputParser.extractUrls(input).size)
     }
+    @Test fun acceptsKnownBareDomainsWithoutProtocol() {
+        assertEquals(
+            listOf("https://www.bilibili.com/video/BV1xx411c7mD", "https://bili2233.cn/C3HfHU1"),
+            LinkInputParser.extractUrls("www.bilibili.com/video/BV1xx411c7mD 另一个链接 bili2233.cn/C3HfHU1")
+        )
+    }
     @Test fun rejectsNonHttpSchemesAndMalformedTokens() {
         assertTrue(LinkInputParser.extractUrls("file:///sdcard/a.mp4 javascript:alert(1)").isEmpty())
     }

@@ -95,7 +95,7 @@ class BiliApi(
 
         internal fun decodeApiResponse(body: String): JSONObject {
             val json = JSONObject(body)
-            val code = json.optInt("code", 0)
+            val code = json.optInt("code", -1)
             if (code != 0) {
                 val message = json.optString("message", "未知错误")
                 throw BiliApiException(code, classifyError(code), errorMessage(code, message))
@@ -104,7 +104,7 @@ class BiliApi(
         }
 
         internal fun classifyError(code: Int): BiliApiErrorKind = when (code) {
-            -101, -102, -400 -> BiliApiErrorKind.AUTH_REQUIRED
+            -101, -102 -> BiliApiErrorKind.AUTH_REQUIRED
             -403 -> BiliApiErrorKind.ACCESS_DENIED
             -404 -> BiliApiErrorKind.NOT_FOUND
             -412, -509 -> BiliApiErrorKind.RATE_LIMITED
