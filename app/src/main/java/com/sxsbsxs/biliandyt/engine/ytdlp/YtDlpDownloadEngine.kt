@@ -112,7 +112,13 @@ class YtDlpDownloadEngine(
         if (settings.formatSort.isNotBlank()) request.addOption("--format-sort", settings.formatSort)
         val youtubeExtractorArgs = buildList {
             if (settings.fetchPotPolicy != "auto") add("fetch_pot=${settings.fetchPotPolicy}")
-            if (settings.playerClient != "default") add("player_client=${settings.playerClient}")
+            add(
+                if (settings.playerClient == "default") {
+                    "player_client=default,web_safari"
+                } else {
+                    "player_client=${settings.playerClient}"
+                }
+            )
         }.joinToString(",")
         val extractorArgs = buildList {
             if (youtubeExtractorArgs.isNotBlank()) add("youtube:$youtubeExtractorArgs")
