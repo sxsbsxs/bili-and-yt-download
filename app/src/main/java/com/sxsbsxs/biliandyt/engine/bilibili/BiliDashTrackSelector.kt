@@ -11,17 +11,35 @@ internal object BiliDashTrackSelector {
         requestedQuality: Int
     ): JSONObject? {
         require(requestedQuality > 0)
-        val exactH264 = tracks.firstOrNull {
+        val usableTracks = tracks.filter(::hasUsableMediaUrl)
+        val exactH264 = usableTracks.firstOrNull {
             it.optInt("id") == requestedQuality && it.optInt("codecid") == H264_CODEC_ID
         }
-        val exactQuality = tracks.firstOrNull { it.optInt("id") == requestedQuality }
+        val exactQuality = usableTracks.firstOrNull { it.optInt("id") == requestedQuality }
         return exactH264
             ?: exactQuality
-            ?: tracks
+            ?: usableTracks
                 .filter { it.optInt("id") in 1..requestedQuality }
                 .maxByOrNull { it.optInt("id") }
     }
 
     fun selectAudioTrack(tracks: List<JSONObject>): JSONObject? =
-        tracks.maxByOrNull { it.optLong("bandwidth") }
+        tracks.asSequence()
+            .filter(::hasUsableMediaUrl)
+            .maxByOrNull { it.optLong("bandwidth") }
+
+    private fun hasUsableMediaUrl(track: JSONObject): Boolean {
+        val primary = track.optString("base_url")
+            .ifBlank { track.optString("baseUrl") }
+            .ifBlank { track.optString("url") }
+        if (isHttpUrl(primary)) return true
+        val backups = track.optJSONArray("backup_url") ?: track.optJSONArray("backupUrl")
+        return (0 until (backups?.length() ?: 0)).any { index ->
+            isHttpUrl(backups?.optString(index).orEmpty())
+        }
+    }
+
+    private fun isHttpUrl(value: String): Boolean =
+        value.startsWith("https://", ignoreCase = true) ||
+            value.startsWith("http://", ignoreCase = true)
 }
