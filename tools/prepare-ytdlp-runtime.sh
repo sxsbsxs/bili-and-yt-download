@@ -24,6 +24,19 @@ git -C "$SOURCE_DIR" fetch --depth 1 origin "$UPSTREAM_REV"
 git -C "$SOURCE_DIR" checkout --detach "$UPSTREAM_REV"
 git -C "$SOURCE_DIR" reset --hard "$UPSTREAM_REV"
 
+# The matching EJS package contains Unlicense code plus bundled MIT/ISC
+# dependencies. Keep that information in the notice asset shipped by the AAR.
+cat >> "$SOURCE_DIR/THIRD-PARTY-NOTICES.txt" <<'NOTICE'
+
+--------------------------------------------------------------------------------
+YT-DLP-EJS 0.9.0
+--------------------------------------------------------------------------------
+External JavaScript challenge scripts for yt-dlp.
+Licensed under Unlicense, with bundled MIT (astring) and ISC (meriyah) components.
+Source: https://github.com/yt-dlp/ejs
+The installed Python package is yt-dlp-ejs==0.9.0, matching yt-dlp 2026.12.12.
+NOTICE
+
 # The upstream module signs Maven Central publications. This build only creates
 # a local dependency cache for this app, so do not require a maintainer's GPG key.
 sed -i 's/^[[:space:]]*signAllPublications()[[:space:]]*$/    \/\/ signing disabled for local app dependency cache/' \
