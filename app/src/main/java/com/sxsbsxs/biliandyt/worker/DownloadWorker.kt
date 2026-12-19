@@ -1,5 +1,7 @@
 package com.sxsbsxs.biliandyt.worker
 
+import android.annotation.SuppressLint
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -161,6 +163,7 @@ class DownloadWorker(
         }
     }
 
+    @SuppressLint("NotificationPermission")
     private fun notifyDownloadCompleted(taskId: String, title: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
