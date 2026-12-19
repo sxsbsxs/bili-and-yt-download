@@ -61,6 +61,47 @@ class BiliDashTrackSelectorTest {
     }
 
     @Test
+    fun skipsInvalidH264TrackAndUsesUsableExactQualityAlternative() {
+        val invalidH264 = video(id = 80, codec = 7, bandwidth = 1_500_000)
+            .put("baseUrl", "")
+        val usableAv1 = video(id = 80, codec = 12, bandwidth = 1_300_000)
+
+        val selected = BiliDashTrackSelector.selectVideoTrack(
+            listOf(invalidH264, usableAv1),
+            80
+        )
+
+        assertNotNull(selected)
+        assertEquals(80, selected!!.optInt("id"))
+        assertEquals(12, selected.optInt("codecid"))
+    }
+
+    @Test
+    fun skipsInvalidHighestBandwidthAudioAndUsesNextUsableTrack() {
+        val invalidFastest = audio(256_000).put("baseUrl", "")
+        val usableNext = audio(192_000)
+
+        val selected = BiliDashTrackSelector.selectAudioTrack(
+            listOf(invalidFastest, usableNext)
+        )
+
+        assertNotNull(selected)
+        assertEquals(192_000L, selected!!.optLong("bandwidth"))
+    }
+
+    @Test
+    fun acceptsFirstBackupUrlWhenPrimaryUrlIsMissing() {
+        val video = JSONObject()
+            .put("id", 80)
+            .put("codecid", 7)
+            .put("backup_url", org.json.JSONArray().put("https://cdn.example/backup.m4s"))
+
+        val selected = BiliDashTrackSelector.selectVideoTrack(listOf(video), 80)
+
+        assertNotNull(selected)
+    }
+
+    @Test
     fun selectsHighestBandwidthAudio() {
         val selected = BiliDashTrackSelector.selectAudioTrack(
             listOf(audio(64_000), audio(192_000), audio(128_000))
@@ -74,8 +115,10 @@ class BiliDashTrackSelectorTest {
         .put("id", id)
         .put("codecid", codec)
         .put("bandwidth", bandwidth)
+        .put("baseUrl", "https://cdn.example/video-$id-$codec.m4s")
 
     private fun audio(bandwidth: Long) = JSONObject()
         .put("id", 30280)
         .put("bandwidth", bandwidth)
+        .put("baseUrl", "https://cdn.example/audio-$bandwidth.m4s")
 }
