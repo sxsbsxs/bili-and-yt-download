@@ -44,6 +44,13 @@ class LinkInputParserTest {
             LinkInputParser.extractUrls("www.bilibili.com/video/BV1xx411c7mD 另一个链接 bili2233.cn/C3HfHU1")
         )
     }
+    @Test fun acceptsBareBilibiliSpaceCollectionUrl() {
+        assertEquals(
+            listOf("https://space.bilibili.com/123456/lists/789?type=season"),
+            LinkInputParser.extractUrls("space.bilibili.com/123456/lists/789?type=season")
+        )
+    }
+
     @Test fun rejectsNonHttpSchemesAndMalformedTokens() {
         assertTrue(LinkInputParser.extractUrls("file:///sdcard/a.mp4 javascript:alert(1)").isEmpty())
     }
