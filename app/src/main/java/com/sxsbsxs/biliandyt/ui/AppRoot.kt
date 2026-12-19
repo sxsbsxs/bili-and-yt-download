@@ -1,6 +1,11 @@
 package com.sxsbsxs.biliandyt.ui
 
 import android.webkit.CookieManager
+import android.content.Intent
+import androidx.core.content.FileProvider
+import android.webkit.MimeTypeMap
+import java.io.File
+import com.sxsbsxs.biliandyt.security.BiliQrLoginService
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,6 +125,7 @@ private fun AppContent(
     val youtubePlaylistProbe = remember(context, cookieVault) {
         YtDlpPlaylistProbe(context, cookieVault)
     }
+    val biliQrLoginService = remember { BiliQrLoginService() }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var subPage by remember { mutableStateOf(SubPage.NONE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl.orEmpty()) }
@@ -241,9 +247,15 @@ private fun AppContent(
 
                 SubPage.BILI_LOGIN -> BiliQrLoginScreen(
                     onBack = { subPage = SubPage.NONE },
-                    onManualImport = {
-                        subPage = SubPage.NONE
-                        message = "Bilibili Cookie 导入尚未接入；没有保存任何凭证。"
+                    service = biliQrLoginService,
+                    onLogin = { cookie ->
+                        runAction {
+                            withContext(Dispatchers.IO) {
+                                cookieVault.save(CookieAccount.BILIBILI, cookie)
+                            }
+                            subPage = SubPage.NONE
+                            message = "Bilibili 登录成功，凭证已加密保存在本机。"
+                        }
                     }
                 )
 
@@ -298,7 +310,10 @@ private fun AppContent(
 
                     MainTab.COMPLETED -> CompletedScreen(
                         tasks.filter { it.status == DownloadStatus.COMPLETED },
-                        onDelete = { id -> runAction { manager.delete(id, false) } }
+                        onOpen = { task -> runAction { openDownloadedFile(context, task.outputPath) } },
+                        onShare = { task -> runAction { shareDownloadedFile(context, task.outputPath) } },
+                        onDeleteFile = { id -> runAction { manager.delete(id, true) } },
+                        onRemoveRecord = { id -> runAction { manager.delete(id, false) } }
                     )
 
                     MainTab.SETTINGS -> SettingsScreen(
@@ -348,4 +363,33 @@ private fun AppThemeMode.toThemePreference() = when (this) {
     AppThemeMode.LIGHT -> ThemePreference.LIGHT
     AppThemeMode.DARK -> ThemePreference.DARK
     AppThemeMode.OLED -> ThemePreference.OLED
+}
+
+private fun openDownloadedFile(context: android.content.Context, path: String?) {
+    val file = path?.let(::File)?.canonicalFile ?: throw IllegalStateException("下载文件路径不存在。")
+    check(file.isFile && file.canRead()) { "找不到可打开的下载文件。" }
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+        ?: if (file.extension.lowercase() in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mime)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+    }
+    context.startActivity(Intent.createChooser(intent, "打开媒体文件"))
+}
+
+private fun shareDownloadedFile(context: android.content.Context, path: String?) {
+    val file = path?.let(::File)?.canonicalFile ?: throw IllegalStateException("下载文件路径不存在。")
+    check(file.isFile && file.canRead()) { "找不到可分享的下载文件。" }
+    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+        ?: if (file.extension.lowercase() in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+    }
+    context.startActivity(Intent.createChooser(intent, "分享媒体文件"))
 }
