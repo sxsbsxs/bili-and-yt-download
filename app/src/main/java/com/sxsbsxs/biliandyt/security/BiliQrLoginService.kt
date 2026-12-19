@@ -63,7 +63,9 @@ class BiliQrLoginService(
                     }
                     val cookieHeader = cookies.values.sortedBy { it.name }
                         .joinToString("; ") { it.name + "=" + it.value }
-                    verifySession(cookieHeader)
+                    check(verifySession(cookieHeader)) {
+                        "二维码已确认，但 Bilibili 未确认当前账号登录状态，请重新扫码。"
+                    }
                     BiliQrPollResult(BiliQrState.SUCCESS, cookieHeader, "登录成功")
                 }
                 else -> BiliQrPollResult(BiliQrState.WAITING,
@@ -72,7 +74,7 @@ class BiliQrLoginService(
         }
     }
 
-    private fun verifySession(cookieHeader: String) {
+    fun verifySession(cookieHeader: String): Boolean {
         val request = Request.Builder()
             .url("https://api.bilibili.com/x/web-interface/nav")
             .header("User-Agent", USER_AGENT)
@@ -84,9 +86,7 @@ class BiliQrLoginService(
             check(response.isSuccessful) { "二维码已确认，但账号状态验证失败：HTTP " + response.code }
             val root = JSONObject(response.body?.string().orEmpty())
             val data = root.optJSONObject("data")
-            check(root.optInt("code", -1) == 0 && data?.optBoolean("isLogin", false) == true) {
-                "二维码已确认，但 Bilibili 未确认当前账号登录状态，请重新扫码。"
-            }
+            return root.optInt("code", -1) == 0 && data?.optBoolean("isLogin", false) == true
         }
     }
 
