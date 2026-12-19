@@ -153,6 +153,31 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        SettingsGroup("并发连接") {
+                            Text(
+                                "B站媒体流使用 HTTP Range 分段下载；YouTube 使用 HLS / DASH 并发分片。普通 HTTP 直链能否拆分取决于源站支持情况。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(8, 16, 32, 64, 128, 256).forEach { count ->
+                                    FilterChip(
+                                        selected = youtubeSettings.maxConcurrentConnections == count,
+                                        onClick = {
+                                            onYoutubeSettingsChange(
+                                                youtubeSettings.copy(maxConcurrentConnections = count)
+                                            )
+                                        },
+                                        label = { Text(count.toString()) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "上限 256。实际并发数会受视频大小、CDN 的 Range 支持和服务器限流影响。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     SettingsPage.YOUTUBE -> {
@@ -181,25 +206,6 @@ fun SettingsScreen(
                                 valueRange = 1f..8f,
                                 steps = 6
                             )
-                            Text("单视频分片并发上限", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "用于 yt-dlp 的 HLS / DASH 分片下载。普通 HTTP 直链是否能拆分，仍由源站支持情况决定。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(8, 16, 32, 64, 128, 256).forEach { count ->
-                                    FilterChip(
-                                        selected = youtubeSettings.maxConcurrentConnections == count,
-                                        onClick = {
-                                            onYoutubeSettingsChange(
-                                                youtubeSettings.copy(maxConcurrentConnections = count)
-                                            )
-                                        },
-                                        label = { Text(count.toString()) }
-                                    )
-                                }
-                            }
                             SettingsSwitchRow(
                                 title = "仅在非计费网络下载",
                                 detail = "YouTube 新建和重新排队的任务将要求不计费网络（通常为 Wi-Fi）。",
