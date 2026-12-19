@@ -288,9 +288,11 @@ class BiliDownloadEngine(
 
     private fun JSONObject.toSegment(): Segment? {
         val urls = buildList {
-            val primary = optString("baseUrl").ifBlank { optString("url") }
+            val primary = optString("base_url")
+                .ifBlank { optString("baseUrl") }
+                .ifBlank { optString("url") }
             if (primary.startsWith("http://") || primary.startsWith("https://")) add(primary)
-            val backups = optJSONArray("backupUrl") ?: optJSONArray("backup_url")
+            val backups = optJSONArray("backup_url") ?: optJSONArray("backupUrl")
             for (index in 0 until (backups?.length() ?: 0)) {
                 backups?.optString(index)?.takeIf {
                     it.startsWith("http://") || it.startsWith("https://")
