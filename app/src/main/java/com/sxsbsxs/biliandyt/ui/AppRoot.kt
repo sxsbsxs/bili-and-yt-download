@@ -19,6 +19,7 @@ import com.sxsbsxs.biliandyt.engine.DownloadManager
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.ui.screens.*
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
@@ -114,6 +115,7 @@ private fun AppContent(
     cookieVault: CookieVault
 ) {
     val context = LocalContext.current
+    val youtubeProbe = remember(context, cookieVault) { YtDlpMetadataProbe(context, cookieVault) }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var subPage by remember { mutableStateOf(SubPage.NONE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl.orEmpty()) }
@@ -209,9 +211,10 @@ private fun AppContent(
                     sourceText = pendingInput,
                     defaultQuality = defaultQuality,
                     onBack = { subPage = SubPage.NONE },
-                    onDownload = { quality ->
+                    onProbeYoutube = { url -> youtubeProbe.probe(url) },
+                    onDownload = { quality, formatSelector ->
                         runAction {
-                            val added = manager.enqueueAll(pendingInput, quality)
+                            val added = manager.enqueueAll(pendingInput, quality, formatSelector)
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE

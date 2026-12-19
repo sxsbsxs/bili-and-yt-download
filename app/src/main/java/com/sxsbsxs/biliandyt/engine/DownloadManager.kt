@@ -46,18 +46,29 @@ class DownloadManager(
     }
 
     /** Every extracted link is persisted and scheduled as an independent task. */
-    suspend fun enqueueAll(input: String, quality: String? = null): List<DownloadTask> {
+    suspend fun enqueueAll(input: String, quality: String? = null, formatSelector: String? = null): List<DownloadTask> {
         val links = LinkInputParser.extractUrls(input)
         require(links.isNotEmpty()) {
             "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
         }
-        val tasks = links.map { newTask(it, quality) }
+        if (formatSelector != null) {
+            require(formatSelector.length <= 256 &&
+                formatSelector.matches(Regex("[A-Za-z0-9._,+/\\[\\]=<>-]+"))) {
+                "媒体格式选择器无效"
+            }
+            require(links.size == 1) { "单个视频的格式选择不能用于批量链接。" }
+            val host = URI(links.single()).host.orEmpty().lowercase()
+            require(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
+                "实时格式选择仅支持 YouTube 单视频。"
+            }
+        }
+        val tasks = links.map { newTask(it, quality, formatSelector) }
         repository.createAll(tasks)
         for (task in tasks) schedule(task.id)
         return tasks
     }
 
-    private fun newTask(normalized: String, quality: String?): DownloadTask {
+    private fun newTask(normalized: String, quality: String?, formatSelector: String?): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
             BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
@@ -74,6 +85,7 @@ class DownloadManager(
             engineType = if (source == SourceType.BILIBILI) EngineType.BILIBILI_NATIVE else EngineType.YT_DLP,
             status = DownloadStatus.QUEUED,
             quality = quality,
+            format = formatSelector,
             createdAt = now,
             updatedAt = now
         )
