@@ -61,6 +61,12 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 .getOrDefault(false)
         )
     }
+    var biliCookieSaved by remember(context) {
+        mutableStateOf(
+            runCatching { !cookieVault.read(CookieAccount.BILIBILI).isNullOrBlank() }
+                .getOrDefault(false)
+        )
+    }
 
     val scope = rememberCoroutineScope()
     var themeMode by remember { mutableStateOf(storedTheme.toAppThemeMode()) }
@@ -98,6 +104,8 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
             },
             youtubeCookieSaved = youtubeCookieSaved,
             onYoutubeCookieSavedChange = { youtubeCookieSaved = it },
+            biliCookieSaved = biliCookieSaved,
+            onBiliCookieSavedChange = { biliCookieSaved = it },
             cookieVault = cookieVault
         )
     }
@@ -120,6 +128,8 @@ private fun AppContent(
     onYoutubeSettingsChange: (com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings) -> Unit,
     youtubeCookieSaved: Boolean,
     onYoutubeCookieSavedChange: (Boolean) -> Unit,
+    biliCookieSaved: Boolean,
+    onBiliCookieSavedChange: (Boolean) -> Unit,
     cookieVault: CookieVault
 ) {
     val context = LocalContext.current
@@ -279,6 +289,7 @@ private fun AppContent(
                             withContext(Dispatchers.IO) {
                                 cookieVault.save(CookieAccount.BILIBILI, cookie)
                             }
+                            onBiliCookieSavedChange(true)
                             subPage = SubPage.NONE
                             message = "Bilibili 登录成功，凭证已加密保存在本机。"
                         }
@@ -311,7 +322,9 @@ private fun AppContent(
                         },
                         onQueue = { selectedTab = MainTab.QUEUE },
                         onBiliLogin = { subPage = SubPage.BILI_LOGIN },
-                        onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN }
+                        onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                        biliLoginSaved = biliCookieSaved,
+                        youtubeLoginSaved = youtubeCookieSaved
                     )
 
                     MainTab.QUEUE -> QueueScreen(
@@ -356,6 +369,17 @@ private fun AppContent(
                         onYoutubeSettingsChange = onYoutubeSettingsChange,
                         youtubeCookieSaved = youtubeCookieSaved,
                         onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                        biliCookieSaved = biliCookieSaved,
+                        onBiliLogin = { subPage = SubPage.BILI_LOGIN },
+                        onClearBiliCookie = {
+                            runAction {
+                                withContext(Dispatchers.IO) {
+                                    cookieVault.clear(CookieAccount.BILIBILI)
+                                }
+                                onBiliCookieSavedChange(false)
+                                message = "Bilibili 登录凭证已清除。"
+                            }
+                        },
                         onClearYoutubeCookie = {
                             runAction {
                                 withContext(Dispatchers.IO) {
