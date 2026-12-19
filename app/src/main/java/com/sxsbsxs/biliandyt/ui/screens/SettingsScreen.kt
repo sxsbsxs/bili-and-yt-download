@@ -627,7 +627,7 @@ fun SettingsScreen(
                                         label = { Text(label) })
                                 }
                             }
-                            Text("使用 yt-dlp 原生 fetch_pot 策略。自动获取需要可用的 PO Token Provider；当前安装包尚未内置 Provider，因此这里不代表已经具备完整自动生成能力。",
+                            Text("已内置 WebView BotGuard Provider：yt-dlp 会在 YouTube 要求时按视频 content binding 请求新 Token，并根据有效期重新生成。需要可用的 Android System WebView 和网络连接。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
