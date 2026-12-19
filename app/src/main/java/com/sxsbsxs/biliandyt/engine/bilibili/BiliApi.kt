@@ -91,7 +91,7 @@ class BiliApi(
         val fallbackQn = if (requestedQn > 64) 64 else requestedQn
         // Refresh the key once only for WBI/signature-related API rejection codes.
         val refreshWbiKey = firstFailure is BiliApiException &&
-            firstFailure.apiCode == -403
+            firstFailure.apiCode in setOf(-403, -352)
 
         try {
             val fallback = requestPlayUrl(
