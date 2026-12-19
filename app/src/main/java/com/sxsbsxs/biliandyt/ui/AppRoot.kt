@@ -394,7 +394,11 @@ private fun AppContent(
                             pendingInput = ""
                             subPage = SubPage.NONE
                             selectedTab = MainTab.DOWNLOADS
-                            message = "已将 ${added.size} 条任务按 $quality 清晰度加入队列。"
+                            message = if (!formatSelector.isNullOrBlank()) {
+                                "已将 ${added.size} 条任务按手动选择的格式加入队列。"
+                            } else {
+                                "已将 ${added.size} 条任务按自动最高可用画质加入队列。"
+                            }
                         }
                     }
                 )
