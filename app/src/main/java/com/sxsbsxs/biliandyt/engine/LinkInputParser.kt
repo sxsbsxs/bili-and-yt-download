@@ -95,8 +95,13 @@ object LinkInputParser {
 
     private fun bilibiliIdentity(url: String): String? {
         if (!BiliLinkParser.isBilibiliUrl(url)) return null
-        bvidPattern.find(url)?.value?.let { return "bvid:BV" + it.substring(2) }
-        aidPattern.find(url)?.groupValues?.getOrNull(1)?.let { return "aid:$it" }
+        val page = runCatching {
+            URI(url).rawQuery.orEmpty().split("&")
+                .firstOrNull { it.substringBefore("=") == "p" }
+                ?.substringAfter("=", "")?.toIntOrNull()
+        }.getOrNull()
+        bvidPattern.find(url)?.value?.let { return "bvid:BV" + it.substring(2) + (page?.let { p -> ":p$p" } ?: "") }
+        aidPattern.find(url)?.groupValues?.getOrNull(1)?.let { return "aid:$it" + (page?.let { p -> ":p$p" } ?: "") }
         return null
     }
 }
