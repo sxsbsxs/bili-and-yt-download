@@ -1,0 +1,2 @@
+package com.sxsbsxs.biliandyt.domain.queue
+data class RetryPolicy(val maxAttempts:Int=4,val initialDelayMillis:Long=2000,val maxDelayMillis:Long=60000) { init { require(maxAttempts>=0&&initialDelayMillis>0&&maxDelayMillis>=initialDelayMillis) };fun delayForAttempt(attempt:Int):Long { require(attempt>=1);var d=initialDelayMillis;repeat((attempt-1).coerceAtMost(30)){d=(d*2).coerceAtMost(maxDelayMillis)};return d };fun shouldRetry(attempt:Int,retryable:Boolean)=retryable&&attempt<maxAttempts }
