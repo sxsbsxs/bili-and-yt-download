@@ -7,6 +7,7 @@ import com.sxsbsxs.biliandyt.engine.DownloadEngine
 import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
+import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ class BiliDownloadEngine(
 ) : DownloadEngine {
     private val appContext = context.applicationContext
     private val biliApi by lazy { BiliApi(client, cookieVault) }
+    private val resumableDownloader by lazy { ResumableFileDownloader(client) }
     override val engineType = EngineType.BILIBILI_NATIVE
 
     override suspend fun download(
@@ -68,44 +70,35 @@ class BiliDownloadEngine(
             return@withContext downloadDashAndMux(task, video, playUrl, directory, onProgress)
         }
         val output = File(directory, buildFileName(video.title, video.aid))
-        if (output.exists() && !output.delete()) throw IllegalStateException("无法覆盖已有文件")
-        val total = playUrl.segments.sumOf { it.size }
-        var downloaded = 0L
-        val startedAt = System.nanoTime()
-
-        FileOutputStream(output, false).buffered().use { sink ->
-            playUrl.segments.forEach { segment ->
-                val request = request(segment.url, video.referer)
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IllegalStateException("B站视频流请求失败：HTTP ${response.code}")
-                    }
-                    val body = response.body ?: throw IllegalStateException("B站返回了空视频流")
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 4)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            sink.write(buffer, 0, count)
-                            downloaded += count
-                            val elapsedSeconds = ((System.nanoTime() - startedAt) / 1_000_000_000.0)
-                                .coerceAtLeast(0.001)
-                            onProgress(
-                                EngineProgress(
-                                    downloadedBytes = downloaded,
-                                    totalBytes = total.takeIf { it > 0L },
-                                    bytesPerSecond = (downloaded / elapsedSeconds).toLong()
-                                )
-                            )
-                        }
-                    }
-                }
+        val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
+        val parts = playUrl.segments.mapIndexed { index, _ ->
+            File(directory, task.id + ".durl-" + index + ".part")
+        }
+        var completedBytes = parts.sumOf { it.length() }
+        playUrl.segments.forEachIndexed { index, segment ->
+            resumableDownloader.download(
+                urls = segment.urls,
+                target = parts[index],
+                expectedBytes = segment.size,
+                referer = video.referer,
+                baseOffset = parts.take(index).sumOf { it.length() },
+                totalBytes = total,
+                onProgress = onProgress
+            )
+            completedBytes = parts.take(index + 1).sumOf { it.length() }
+        }
+        val assembled = File(directory, task.id + ".output.part")
+        if (assembled.exists()) assembled.delete()
+        FileOutputStream(assembled, false).use { sink ->
+            parts.forEach { part ->
+                part.inputStream().use { input -> input.copyTo(sink) }
             }
+            sink.fd.sync()
         }
-        if (!output.isFile || output.length() == 0L) {
-            output.delete()
-            throw IllegalStateException("B站视频流为空，下载未生成有效文件")
+        if (output.exists() && !output.delete()) {
+            throw IllegalStateException("无法覆盖已有文件")
         }
+        check(assembled.renameTo(output)) { "无法生成最终视频文件" }
         EngineResult(output.absolutePath)
     }
 
@@ -189,7 +182,7 @@ class BiliDownloadEngine(
         val durl = data.optJSONArray("durl")
         val segments = (0 until (durl?.length() ?: 0)).mapNotNull { index ->
             durl?.optJSONObject(index)?.let { item ->
-                item.streamUrl()?.let { Segment(it, item.optLong("size").coerceAtLeast(0L)) }
+                item.toSegment()
             }
         }
         if (segments.isNotEmpty()) return PlayUrl(segments = segments)
@@ -208,9 +201,9 @@ class BiliDownloadEngine(
             .mapNotNull { audios?.optJSONObject(it) }
             .maxByOrNull { it.optLong("bandwidth") }
             ?: throw IllegalStateException("B站DASH没有返回音频轨道")
-        val videoTrack = selectedVideo.streamUrl()?.let { Segment(it, selectedVideo.optLong("size").coerceAtLeast(0L)) }
+        val videoTrack = selectedVideo.toSegment()
             ?: throw IllegalStateException("B站视频轨道地址为空")
-        val audioTrack = selectedAudio.streamUrl()?.let { Segment(it, selectedAudio.optLong("size").coerceAtLeast(0L)) }
+        val audioTrack = selectedAudio.toSegment()
             ?: throw IllegalStateException("B站音频轨道地址为空")
         return PlayUrl(emptyList(), videoTrack, audioTrack)
     }
@@ -225,47 +218,36 @@ class BiliDownloadEngine(
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
         val output = File(directory, buildFileName(video.title, video.aid))
-        val videoFile = File(directory, task.id + ".video.m4s")
-        val audioFile = File(directory, task.id + ".audio.m4s")
-        output.delete()
-        videoFile.delete()
-        audioFile.delete()
-        var downloaded = 0L
+        val videoFile = File(directory, task.id + ".video.m4s.part")
+        val audioFile = File(directory, task.id + ".audio.m4s.part")
         val total = (videoTrack.size + audioTrack.size).takeIf { it > 0L }
-        val startedAt = System.nanoTime()
-        suspend fun fetchTrack(track: Segment, target: File) {
-            client.newCall(request(track.url, video.referer)).execute().use { response ->
-                if (!response.isSuccessful) throw IllegalStateException("B站DASH轨道下载失败：HTTP " + response.code)
-                val body = response.body ?: throw IllegalStateException("B站DASH轨道响应为空")
-                body.byteStream().use { input ->
-                    target.outputStream().buffered().use { sink ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            sink.write(buffer, 0, count)
-                            downloaded += count
-                            val elapsed = ((System.nanoTime() - startedAt) / 1_000_000_000.0).coerceAtLeast(0.001)
-                            onProgress(EngineProgress(downloaded, total, (downloaded / elapsed).toLong()))
-                        }
-                    }
-                }
-            }
-            check(target.isFile && target.length() > 0L) { "B站DASH轨道下载结果为空" }
-        }
-        try {
-            fetchTrack(videoTrack, videoFile)
-            fetchTrack(audioTrack, audioFile)
-            val elapsedBeforeMux = ((System.nanoTime() - startedAt) / 1_000_000_000.0)
-                .coerceAtLeast(0.001)
-            onProgress(
-                EngineProgress(
-                    downloadedBytes = downloaded,
-                    totalBytes = total,
-                    bytesPerSecond = (downloaded / elapsedBeforeMux).toLong(),
-                    phase = EnginePhase.MERGING
-                )
+        resumableDownloader.download(
+            urls = videoTrack.urls,
+            target = videoFile,
+            expectedBytes = videoTrack.size,
+            referer = video.referer,
+            baseOffset = 0L,
+            totalBytes = total,
+            onProgress = onProgress
+        )
+        resumableDownloader.download(
+            urls = audioTrack.urls,
+            target = audioFile,
+            expectedBytes = audioTrack.size,
+            referer = video.referer,
+            baseOffset = videoFile.length(),
+            totalBytes = total,
+            onProgress = onProgress
+        )
+        val downloaded = videoFile.length() + audioFile.length()
+        onProgress(
+            EngineProgress(
+                downloadedBytes = downloaded,
+                totalBytes = total,
+                bytesPerSecond = 0L,
+                phase = EnginePhase.MERGING
             )
+        )
             val session = FFmpegKit.executeWithArguments(
                 arrayOf(
                     "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,
@@ -279,10 +261,6 @@ class BiliDownloadEngine(
             check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效MP4文件" }
             onProgress(EngineProgress(downloaded, total ?: downloaded, 0L, 100f))
             return EngineResult(output.absolutePath)
-        } finally {
-            videoFile.delete()
-            audioFile.delete()
-        }
     }
 
     private suspend fun downloadWithYtDlp(
@@ -349,11 +327,20 @@ class BiliDownloadEngine(
         }
     }
 
-    private fun JSONObject.streamUrl(): String? =
-        optString("baseUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            ?: optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            ?: optJSONArray("backupUrl")?.optString(0)?.takeIf { it.startsWith("http") }
-            ?: optJSONArray("backup_url")?.optString(0)?.takeIf { it.startsWith("http") }
+    private fun JSONObject.toSegment(): Segment? {
+        val urls = buildList {
+            val primary = optString("baseUrl").ifBlank { optString("url") }
+            if (primary.startsWith("http://") || primary.startsWith("https://")) add(primary)
+            val backups = optJSONArray("backupUrl") ?: optJSONArray("backup_url")
+            for (index in 0 until (backups?.length() ?: 0)) {
+                backups?.optString(index)?.takeIf {
+                    it.startsWith("http://") || it.startsWith("https://")
+                }?.let(::add)
+            }
+        }.distinct()
+        if (urls.isEmpty()) return null
+        return Segment(urls, optLong("size").coerceAtLeast(0L))
+    }
 
     private fun request(url: String, referer: String) = Request.Builder()
         .url(url)
@@ -370,7 +357,7 @@ class BiliDownloadEngine(
     }
 
     private data class Video(val aid: Long, val cid: Long, val title: String, val referer: String)
-    private data class Segment(val url: String, val size: Long)
+    private data class Segment(val urls: List<String>, val size: Long)
     private data class PlayUrl(
         val segments: List<Segment>,
         val dashVideo: Segment? = null,

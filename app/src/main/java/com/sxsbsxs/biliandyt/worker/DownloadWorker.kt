@@ -16,6 +16,8 @@ import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
 import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineErrorMapper
+import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
+import java.io.File
 import com.sxsbsxs.biliandyt.security.SafeLog
 import kotlinx.coroutines.CancellationException
 
@@ -85,10 +87,23 @@ class DownloadWorker(
                 }
                 repository.updateOutputPath(task.id, result.outputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
+                val downloadDirectory = File(
+                    applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
+                    "downloads"
+                )
+                ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
             }
             Result.success()
         } catch (cancelled: CancellationException) {
-            // Pause/cancel state is written by DownloadManager before WorkManager cancellation.
+            // Pausing preserves partial files; cancelling/deleting discards them.
+            val current = repository.getTask(task.id)
+            if (current == null || current.status == DownloadStatus.CANCELLED) {
+                val downloadDirectory = File(
+                    applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
+                    "downloads"
+                )
+                ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
+            }
             throw cancelled
         } catch (failure: Exception) {
             val current = repository.getTask(task.id)
