@@ -275,28 +275,17 @@ fun SettingsScreen(
 
                         SettingsGroup("字幕") {
                             SettingsSwitchRow(
-                                title = "下载可用的手动字幕",
-                                detail = "会随媒体下载生成独立字幕文件；不会自动嵌入视频。",
+                                title = "下载全部可用的手动字幕",
+                                detail = "按 yt-dlp 的 all 选项下载视频提供的手动字幕文件；自动字幕和指定单一语言筛选尚未接入。",
                                 checked = youtubeSettings.writeSubtitles,
                                 onCheckedChange = {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(writeSubtitles = it))
+                                    onYoutubeSettingsChange(
+                                        youtubeSettings.copy(
+                                            writeSubtitles = it,
+                                            subtitleLanguages = "all"
+                                        )
+                                    )
                                 }
-                            )
-                            OutlinedTextField(
-                                value = youtubeSettings.subtitleLanguages,
-                                onValueChange = {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(subtitleLanguages = it))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = youtubeSettings.writeSubtitles,
-                                label = { Text("字幕语言代码") },
-                                supportingText = { Text("逗号分隔，例如 zh-Hans,zh,en") },
-                                singleLine = true
-                            )
-                            Text(
-                                "当前封装支持手动字幕参数；自动生成字幕、字幕烧录和字幕格式转换尚未接入。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 

@@ -67,14 +67,10 @@ class YtDlpMetadataProbe(
 
             val python = Python.getInstance()
             val ytDlpModule = python.getModule("yt_dlp")
-            val ydlFactory = ytDlpModule.get("YoutubeDL")
-                ?: throw IllegalStateException("yt-dlp 没有提供 YoutubeDL 接口")
-            val ydl = ydlFactory.call(PyObject.fromJava(options))
-                ?: throw IllegalStateException("无法创建 yt-dlp 解析器")
+            val ydl = ytDlpModule.get("YoutubeDL").call(PyObject.fromJava(options))
             val rawInfo = ydl.callAttr("extract_info", url, false)
                 ?: throw IllegalStateException("yt-dlp 没有返回媒体信息")
             val safeInfo = ydl.callAttr("sanitize_info", rawInfo)
-                ?: throw IllegalStateException("yt-dlp 媒体信息无法序列化")
             val json = python.getModule("json").callAttr("dumps", safeInfo).toString()
             parseInfo(JSONObject(json), url)
         } catch (error: Exception) {

@@ -14,7 +14,9 @@ data class YtDlpFormatChoice(
 /** Builds yt-dlp selectors from real format IDs returned by extract_info. */
 object YtDlpFormatChoices {
     fun from(formats: List<FormatInfo>): List<YtDlpFormatChoice> {
-        val selectable = formats.filter { it.isSelectable && it.id.isNotBlank() }
+        val selectable = formats.filter {
+            it.isSelectable && it.id.matches(Regex("[A-Za-z0-9._-]{1,64}"))
+        }
         val bestAudioId = selectable
             .filter { it.kind == MediaKind.AUDIO_ONLY }
             .maxWithOrNull(compareBy<FormatInfo> { it.bitrate ?: 0L }.thenBy { it.fileSize ?: 0L })
@@ -24,8 +26,8 @@ object YtDlpFormatChoices {
             selectable.forEach { format ->
                 val selector = when (format.kind) {
                     MediaKind.VIDEO_AUDIO -> format.id
-                    MediaKind.VIDEO_ONLY -> bestAudioId?.let { "${format.id}+$it" }
-                    MediaKind.AUDIO_ONLY -> format.id
+                    MediaKind.VIDEO_ONLY -> bestAudioId?.let { "${format.id}+$it" } ?: format.id
+                    MediaKind.AUDIO_ONLY -> "audio:${format.id}"
                     MediaKind.UNKNOWN -> null
                 } ?: return@forEach
 
@@ -40,7 +42,10 @@ object YtDlpFormatChoices {
                     format.fps?.let { add("${it.toInt()} fps") }
                     format.bitrate?.takeIf { it > 0 }?.let { add("${it / 1000} kbps") }
                     format.fileSize?.takeIf { it > 0 }?.let { add(sizeLabel(it)) }
-                    if (format.kind == MediaKind.VIDEO_ONLY) add("合并最佳音轨")
+                    if (format.kind == MediaKind.VIDEO_ONLY) {
+                        if (bestAudioId != null) add("合并最佳音轨")
+                        else add("仅视频流，无可用音轨")
+                    }
                 }.joinToString(" · ")
 
                 add(

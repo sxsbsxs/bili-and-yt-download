@@ -127,7 +127,14 @@ class YtDlpDownloadEngine(
     ) {
         val explicitFormat = task.format?.takeIf { it.isNotBlank() }
         if (explicitFormat != null) {
-            // A source-probed format selected for this task takes priority over global defaults.
+            if (explicitFormat.startsWith("audio:")) {
+                request.addOption("-f", explicitFormat.removePrefix("audio:"))
+                request.addOption("-x")
+                request.addOption("--audio-format", settings.audioFormat)
+                request.addOption("--audio-quality", settings.audioQuality)
+                return
+            }
+            // A source-probed format chosen for this task takes priority over global defaults.
             request.addOption("-f", explicitFormat)
             request.addOption("--merge-output-format", settings.container)
             addSubtitleOptions(request, settings)
@@ -136,7 +143,6 @@ class YtDlpDownloadEngine(
 
         if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
             request.addOption("-f", "bestaudio/best")
-            // The bundled runner only applies audio codec/quality flags after -x is enabled.
             request.addOption("-x")
             request.addOption("--audio-format", settings.audioFormat)
             request.addOption("--audio-quality", settings.audioQuality)

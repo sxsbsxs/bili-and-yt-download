@@ -23,7 +23,7 @@ data class YoutubeDownloadSettings(
     val audioFormat: String = "mp3",
     val audioQuality: String = "192",
     val writeSubtitles: Boolean = false,
-    val subtitleLanguages: String = "zh-Hans,zh,zh-Hant,en",
+    val subtitleLanguages: String = "all",
     val proxy: String = "",
     val restrictFilenames: Boolean = false
 ) {
@@ -55,15 +55,10 @@ object YoutubeSettingsValidation {
     }
 
     fun normalizeSubtitleLanguages(value: String): String {
-        val languages = value.split(',')
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .distinct()
-        if (languages.isEmpty()) return ""
-        require(languages.size <= 20 && languages.all { it.matches(Regex("[A-Za-z0-9-]{1,20}")) }) {
-            "字幕语言代码格式无效，请使用逗号分隔的语言代码"
+        require(value.trim().equals("all", ignoreCase = true)) {
+            "当前 Android yt-dlp 封装只可靠支持“全部手动字幕”，单独语言筛选尚未接通。"
         }
-        return languages.joinToString(",")
+        return "all"
     }
 }
 
@@ -96,7 +91,8 @@ class AppSettingsStore(private val context: Context) {
                 audioQuality = preferences[Keys.YT_AUDIO_QUALITY]
                     ?.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
                 writeSubtitles = preferences[Keys.YT_WRITE_SUBTITLES] ?: false,
-                subtitleLanguages = preferences[Keys.YT_SUBTITLE_LANGUAGES] ?: "zh-Hans,zh,zh-Hant,en",
+                subtitleLanguages = preferences[Keys.YT_SUBTITLE_LANGUAGES]
+                    ?.takeIf { it.equals("all", ignoreCase = true) } ?: "all",
                 proxy = preferences[Keys.YT_PROXY] ?: "",
                 restrictFilenames = preferences[Keys.YT_RESTRICT_FILENAMES] ?: false
             )

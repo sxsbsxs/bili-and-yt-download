@@ -34,7 +34,7 @@ class YtDlpFormatChoicesTest {
 
         assertTrue(choices.any { it.selector == "137+140" })
         assertTrue(choices.any { it.selector == "22" })
-        assertTrue(choices.any { it.selector == "140" })
+        assertTrue(choices.any { it.selector == "audio:140" })
     }
 
     @Test

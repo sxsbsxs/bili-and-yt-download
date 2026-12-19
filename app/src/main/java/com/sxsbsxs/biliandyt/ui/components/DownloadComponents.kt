@@ -128,7 +128,13 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
                 }
             }
             if(task.errorMessage!=null) Surface(color=semantic.errorContainer, shape=MaterialTheme.shapes.small) { Text(task.errorMessage, Modifier.fillMaxWidth().padding(8.dp), color=semantic.error, style=MaterialTheme.typography.bodySmall) }
-            if(task.quality!=null || task.format!=null) Text(listOfNotNull(task.quality,task.format,task.codec).joinToString(" · "), style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(task.quality!=null || task.format!=null || task.codec!=null) {
+                val formatLabel = task.format?.let { value ->
+                    if (value.startsWith("audio:")) "仅音频 · ${value.removePrefix("audio:")}"
+                    else "格式 ${value}"
+                }
+                Text(listOfNotNull(task.quality, formatLabel, task.codec).joinToString(" · "), style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if(onCancel!=null || onDelete!=null) Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) { onCancel?.let { AppTextButton("取消",it) }; onDelete?.let { AppTextButton("删除任务",it) } }
         }
     }

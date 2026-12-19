@@ -23,8 +23,9 @@ This repository is an actively developed alpha, not a finished production downlo
 | Bilibili media | Video metadata/CID resolution, requested quality mapping, DURL download and DASH video+audio download |
 | Media muxing | FFmpegKit muxes downloaded DASH tracks into MP4; task enters MERGING while muxing |
 | General sites | Embedded yt-dlp runtime with format selector, progress callback and output discovery |
+| YouTube source formats | Single-video live metadata and format listing via embedded yt-dlp `extract_info(download=false)`; selected format IDs are revalidated and passed to the worker |
 | YouTube format probe | Single-video live metadata and source format listing via embedded yt-dlp `extract_info(download=false)`; selected format IDs are passed to the download worker |
-| YouTube preferences | Persisted audio/video mode, container, audio codec/bitrate, manual subtitle languages, proxy and safe-filename settings |
+| YouTube preferences | Persisted audio/video mode, container, audio codec/bitrate, download-all manual subtitles, proxy and safe-filename settings |
 | YouTube scheduling | Configurable 1–8 active yt-dlp task limit and unmetered-network WorkManager constraint |
 | YouTube credentials | In-app YouTube WebView Cookie capture, Android Keystore encryption, and Netscape cookies.txt import |\n| Media domain | Shared format/metadata models, DRM-aware format selection and quality-independent media contracts |\n| Bilibili structure | Explicit quality catalog, multi-page selection, collection page models/parser and danmaku cue model/XML parser |\n| yt-dlp utilities | Argument safety policy and progress/format JSON parsers |\n| Storage | Filename template expansion, private-path containment checks and media-size estimation |\n| Post-processing | Subtitle cue model and SRT writer |\n| Diagnostics | Credential redaction helper and Netscape cookie text codec (codec only; vault remains encrypted at rest) |
 | Background execution | WorkManager foreground execution with a data-sync notification |
@@ -34,12 +35,12 @@ This repository is an actively developed alpha, not a finished production downlo
 
 - Bilibili QR login, login polling, account profiles and cookie expiry checks.
 - YouTube playlist/collection expansion and selectable entries.
-- A full metadata preview screen and a dynamically probed format/codec/audio-track catalog; current video quality is still a height ceiling, not a source-probed format list.
+- Full playlist/collection selection and expansion. Single YouTube videos now show metadata and the current yt-dlp format list; other sites and multi-link batches still use a quality ceiling rather than per-item format probes.
 - Netscape cookies.txt export; WebView login capture and Netscape import are implemented.
 - yt-dlp options not mapped by the bundled Android wrapper, including rate limiting, configurable retries, fragment concurrency, automatic subtitles, and arbitrary FFmpeg arguments. These controls are deliberately not exposed as if they worked.
 - Collection, playlist, favorite-folder, uploader and multi-page batch expansion.
 - Bilibili subtitle/danmaku retrieval, XML-to-ASS conversion and post-processing.
-- Generic yt-dlp playlist/format/subtitle/thumbnail/metadata options UI.
+- Generic yt-dlp playlist/thumbnail/metadata options UI; per-language and automatic subtitle selection are not yet wired. The current subtitle switch downloads all available manual subtitles.
 - SAF output-directory selection, MediaStore integration, speed limiting and Wi-Fi-only scheduling.
 - Full design-system component library, theme selector and the seven detailed screens in the product brief.
 - Full instrumentation/Compose UI test matrix and all repository policy documents.

@@ -10,6 +10,7 @@ import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
@@ -47,30 +48,41 @@ class DownloadManager(
     }
 
     /** Every extracted link is persisted and scheduled as an independent task. */
-    suspend fun enqueueAll(input: String, quality: String? = null, formatSelector: String? = null, metadata: MediaMetadata? = null): List<DownloadTask> {
+    suspend fun enqueueAll(input: String, quality: String? = null, formatSelector: String? = null, mediaMetadata: MediaMetadata? = null): List<DownloadTask> {
         val links = LinkInputParser.extractUrls(input)
         require(links.isNotEmpty()) {
             "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
         }
         if (formatSelector != null) {
             require(formatSelector.length <= 256 &&
-                formatSelector.matches(Regex("[A-Za-z0-9._,+/\\[\\]=<>-]+"))) {
+                formatSelector.matches(Regex("(audio:)?[A-Za-z0-9._-]{1,64}(\\+[A-Za-z0-9._-]{1,64})?"))) {
                 "媒体格式选择器无效"
             }
             require(links.size == 1) { "单个视频的格式选择不能用于批量链接。" }
-            val host = URI(links.single()).host.orEmpty().lowercase()
+            val host = runCatching { URI(links.single()).host.orEmpty().lowercase() }.getOrDefault("")
             require(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
                 "实时格式选择仅支持 YouTube 单视频。"
             }
         }
-        require(metadata == null || links.size == 1) { "媒体信息不能套用到多条链接。" }
-        val tasks = links.map { newTask(it, quality, formatSelector, metadata) }
+        if (mediaMetadata != null) {
+            require(links.size == 1) { "实时媒体信息不能应用到批量链接。" }
+            require(formatSelector != null) { "请选择一个源站实际提供的媒体格式。" }
+            val host = URI(links.single()).host.orEmpty().lowercase()
+            require(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
+                "实时媒体信息仅允许用于 YouTube 单视频。"
+            }
+            require(mediaMetadata.webpageUrl.startsWith("https://") || mediaMetadata.webpageUrl.startsWith("http://"))
+            require(YtDlpFormatChoices.from(mediaMetadata.formats).any { it.selector == formatSelector }) {
+                "所选格式不属于本次解析结果，请重新解析视频。"
+            }
+        }
+        val tasks = links.map { newTask(it, quality, formatSelector, mediaMetadata) }
         repository.createAll(tasks)
         for (task in tasks) schedule(task.id)
         return tasks
     }
 
-    private fun newTask(normalized: String, quality: String?, formatSelector: String?, metadata: MediaMetadata?): DownloadTask {
+    private fun newTask(normalized: String, quality: String?, formatSelector: String?, mediaMetadata: MediaMetadata?): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
             BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
@@ -78,19 +90,27 @@ class DownloadManager(
                 SourceType.YOUTUBE
             else -> SourceType.OTHER
         }
+        val selectedFormat = mediaMetadata?.let { metadata ->
+            YtDlpFormatChoices.from(metadata.formats).firstOrNull { it.selector == formatSelector }
+        }
+        val selectedCodec = selectedFormat?.primaryFormat?.let { selected ->
+            listOfNotNull(selected.videoCodec, selected.audioCodec).joinToString(" + ")
+                .takeIf(String::isNotBlank)
+        }
         val now = System.currentTimeMillis()
         return DownloadTask(
             id = UUID.randomUUID().toString(),
             sourceUrl = normalized,
             normalizedUrl = normalized,
-            title = metadata?.title,
-            coverUrl = metadata?.thumbnailUrl,
-            uploader = metadata?.uploader,
+            title = mediaMetadata?.title,
+            coverUrl = mediaMetadata?.thumbnailUrl,
+            uploader = mediaMetadata?.uploader,
             sourceType = source,
             engineType = if (source == SourceType.BILIBILI) EngineType.BILIBILI_NATIVE else EngineType.YT_DLP,
             status = DownloadStatus.QUEUED,
-            quality = quality,
+            quality = selectedFormat?.primaryFormat?.height?.let { "${it}P" } ?: quality,
             format = formatSelector,
+            codec = selectedCodec,
             createdAt = now,
             updatedAt = now
         )

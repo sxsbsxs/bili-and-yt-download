@@ -30,7 +30,7 @@ class AppSettingsStoreTest {
                 audioFormat = "opus",
                 audioQuality = "256",
                 writeSubtitles = true,
-                subtitleLanguages = "zh-Hans,en",
+                subtitleLanguages = "all",
                 proxy = "socks5://127.0.0.1:1080",
                 restrictFilenames = true
             )
@@ -43,7 +43,7 @@ class AppSettingsStoreTest {
         assertEquals(YoutubeDownloadSettings.AUDIO_ONLY, reopened.youtubeSettings.first().downloadMode)
         assertEquals("mkv", reopened.youtubeSettings.first().container)
         assertEquals("opus", reopened.youtubeSettings.first().audioFormat)
-        assertEquals("zh-Hans,en", reopened.youtubeSettings.first().subtitleLanguages)
+        assertEquals("all", reopened.youtubeSettings.first().subtitleLanguages)
         assertTrue(reopened.youtubeSettings.first().writeSubtitles)
         assertTrue(reopened.youtubeSettings.first().restrictFilenames)
 
