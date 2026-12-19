@@ -263,8 +263,15 @@ class DownloadManager(
             repository.transition(id, DownloadStatus.CANCELLED)
         }
         if (deleteOutputFile && !task.outputPath.isNullOrBlank()) {
+            val downloadDirectory = File(
+                appContext.getExternalFilesDir(null) ?: appContext.filesDir,
+                "downloads"
+            ).canonicalFile
             val file = File(task.outputPath).canonicalFile
-            if (file.isFile && !file.delete()) {
+            require(file.parentFile == downloadDirectory) {
+                "下载文件路径不在应用管理的下载目录内，已拒绝删除。"
+            }
+            if (file.exists() && (!file.isFile || !file.delete())) {
                 throw IllegalStateException("无法删除下载文件")
             }
         }
