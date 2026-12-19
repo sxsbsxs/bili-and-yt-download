@@ -22,7 +22,7 @@ This repository is an actively developed alpha, not a finished production downlo
 | Bilibili URL routing | bilibili.com, b23.tv, bili2233.cn and bili2233.ch |
 | Bilibili media | Video metadata/CID resolution, requested quality mapping, DURL download and DASH video+audio download |
 | Media muxing | FFmpegKit muxes downloaded DASH tracks into MP4; task enters MERGING while muxing |
-| General sites | Embedded yt-dlp runtime with format selector, progress callback and output discovery |
+| General sites | Embedded yt-dlp runtime with format selector, progress callback and output discovery |\n| Media domain | Shared format/metadata models, DRM-aware format selection and quality-independent media contracts |\n| Bilibili structure | Explicit quality catalog, multi-page selection, collection page models/parser and danmaku cue model/XML parser |\n| yt-dlp utilities | Argument safety policy and progress/format JSON parsers |\n| Storage | Filename template expansion, private-path containment checks and media-size estimation |\n| Post-processing | Subtitle cue model and SRT writer |\n| Diagnostics | Credential redaction helper and Netscape cookie text codec (codec only; vault remains encrypted at rest) |
 | Background execution | WorkManager foreground execution with a data-sync notification |
 | UI | Home, queue, completed and settings tabs; batch-link count preview and task actions |
 
@@ -74,3 +74,4 @@ GitHub Actions runs lint, unit tests and a debug APK build. A downloadable APK i
 ## Compliance
 
 Only download content the user is authorized to access and preserve. DRM circumvention, paid-content bypass and platform security-control bypass are out of scope. Respect platform terms and applicable law. Third-party components retain their respective licenses; review yt-dlp and FFmpeg distribution obligations before redistributing release builds.
+\n\n## New domain modules (in active development)\n\nThe codebase now separates reusable media/format models, queue retry policy, Bilibili collection and page models, Bilibili danmaku parsing, yt-dlp format/progress utilities, filename/path policy, subtitle writing, and diagnostic sanitization into dedicated packages. These are concrete parsing and policy utilities with unit tests; they do **not** imply that collection expansion, a format-picker screen, QR login, WebView login, or subtitle/danmaku downloading has already been wired into the end-user flow. The status table above remains the source of truth for integrated features.\n
