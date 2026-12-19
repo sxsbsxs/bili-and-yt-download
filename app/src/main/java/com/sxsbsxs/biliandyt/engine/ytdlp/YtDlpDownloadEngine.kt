@@ -17,6 +17,8 @@ import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ExecutionException
@@ -101,8 +103,12 @@ class YtDlpDownloadEngine(
                 }
             }
 
+            val future = YtDlp.executeAsync(request, callback)
             val response = try {
-                YtDlp.executeAsync(request, callback).get()
+                runInterruptible { future.get() }
+            } catch (cancelled: CancellationException) {
+                future.cancel(true)
+                throw cancelled
             } catch (failure: ExecutionException) {
                 throw (failure.cause ?: failure)
             }
@@ -124,7 +130,7 @@ class YtDlpDownloadEngine(
                 ?.maxByOrNull { it.lastModified() }
                 ?: throw IllegalStateException("yt-dlp 已结束，但没有找到媒体输出文件")
             if (output.length() <= 0L) throw IllegalStateException("yt-dlp 输出文件为空")
-            onProgress(EngineProgress(0L, null, 0L, 100f))
+            onProgress(EngineProgress(output.length(), output.length(), 0L, 100f, com.sxsbsxs.biliandyt.engine.EnginePhase.POST_PROCESSING))
             EngineResult(output.absolutePath)
         } finally {
             temporaryCookieFile?.delete()
