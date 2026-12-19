@@ -109,8 +109,9 @@ class BiliDownloadEngine(
 
         val viewUrl = resolved.newBuilder()
             .scheme("https").host("api.bilibili.com").encodedPath("/x/web-interface/view")
-            .query(null).addQueryParameter("bvid", bvid).apply {
-                if (bvid == null && aid != null) addQueryParameter("aid", aid)
+            .query(null).apply {
+                if (bvid != null) addQueryParameter("bvid", bvid)
+                else if (aid != null) addQueryParameter("aid", aid)
             }.build()
         val json = apiJson(viewUrl)
         val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
@@ -134,8 +135,16 @@ class BiliDownloadEngine(
     }
 
     private fun resolveProgressiveUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
-        val qn = requestedQuality?.filter { it.isDigit() }?.toIntOrNull()
-            ?.takeIf { it in setOf(16, 32, 64, 80,  qn1080, 116, 120, 125, 126, 127) } ?: 80
+        val requested = requestedQuality?.uppercase().orEmpty()
+        val parsedQn = requested.filter { it.isDigit() }.toIntOrNull()
+        val qn = when (parsedQn) {
+            16, 32, 64, 80, 112, 116, 120, 125, 126, 127 -> parsedQn
+            1080 -> 112
+            720 -> 80
+            480 -> 64
+            360 -> 32
+            else -> 80
+        }
         val url = HttpUrl.Builder()
             .scheme("https").host("api.bilibili.com").addPathSegments("x/player/playurl")
             .addQueryParameter("avid", aid.toString())
@@ -194,7 +203,7 @@ class BiliDownloadEngine(
         .build()
 
     private fun buildFileName(title: String, aid: Long): String {
-        val safe = title.replace(Regex("[\\\\/:*?\\"<>|\\p{Cntrl}]"), "_")
+        val safe = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
             .trim().trim('.').take(100).ifBlank { "bilibili_video" }
         return "av${aid}-${safe}.mp4"
     }
