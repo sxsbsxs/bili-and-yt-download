@@ -42,8 +42,8 @@ fun FormatSelectionScreen(
     onEnqueueYoutubePlaylist: (List<YtDlpPlaylistEntry>, String) -> Unit,
     onProbeBilibili: suspend (String) -> BiliMediaInfo,
     onProbeBilibiliCollection: suspend (String) -> BiliCollectionInfo,
-    onDownloadBilibili: (List<String>, String) -> Unit,
-    onEnqueueBilibiliCollection: (List<String>, String) -> Unit,
+    onDownloadBilibili: (List<String>, String, BiliMediaInfo) -> Unit,
+    onEnqueueBilibiliCollection: (List<com.sxsbsxs.biliandyt.engine.bilibili.model.BiliCollectionEntry>, String, String?) -> Unit,
     onDownload: (String, String?, MediaMetadata?) -> Unit
 ) {
     var selectedQuality by remember(defaultQuality) { mutableStateOf(defaultQuality) }
@@ -431,7 +431,7 @@ fun FormatSelectionScreen(
                         val urls = biliMedia?.let { info ->
                             selectedBiliPages.sorted().map { buildBiliPageUrl(info.webpageUrl, it) }
                         }.orEmpty()
-                        onDownloadBilibili(urls, selectedBiliQn.toString())
+                        onDownloadBilibili(urls, selectedBiliQn.toString(), requireNotNull(biliMedia))
                     },
                     Modifier.fillMaxWidth(),
                     enabled = !probingBiliMedia && selectedBiliPages.isNotEmpty() && selectedBiliQn > 0
@@ -765,8 +765,8 @@ private fun FormatSelectionPreview() {
             onEnqueueYoutubePlaylist = { _, _ -> },
             onProbeBilibili = { error("Preview does not probe network") },
             onProbeBilibiliCollection = { error("Preview does not probe network") },
-            onDownloadBilibili = { _, _ -> },
-            onEnqueueBilibiliCollection = { _, _ -> },
+            onDownloadBilibili = { _, _, _ -> },
+            onEnqueueBilibiliCollection = { _, _, _ -> },
             onDownload = { _, _, _ -> }
         )
     }
