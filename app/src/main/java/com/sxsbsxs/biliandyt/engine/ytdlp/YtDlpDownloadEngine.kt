@@ -144,24 +144,26 @@ class YtDlpDownloadEngine(
 
         var temporaryCookieFile: File? = null
         try {
-            cookieVault.read(CookieAccount.YOUTUBE)
-                ?.takeIf { it.isNotBlank() }
-                ?.let { storedCookies ->
-                    if (NetscapeCookieCodec.parse(storedCookies).isNotEmpty()) {
-                        temporaryCookieFile = File(
-                            appContext.cacheDir,
-                            "youtube-cookies-${task.id}.txt"
-                        ).apply {
-                            writeText(storedCookies.trimEnd() + "\n", Charsets.UTF_8)
-                            setReadable(false, false)
-                            setReadable(true, true)
+            if (task.sourceType == SourceType.YOUTUBE) {
+                cookieVault.read(CookieAccount.YOUTUBE)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { storedCookies ->
+                        if (NetscapeCookieCodec.parse(storedCookies).isNotEmpty()) {
+                            temporaryCookieFile = File(
+                                appContext.cacheDir,
+                                "youtube-cookies-${task.id}.txt"
+                            ).apply {
+                                writeText(storedCookies.trimEnd() + "\n", Charsets.UTF_8)
+                                setReadable(false, false)
+                                setReadable(true, true)
+                            }
+                            request.addOption("--cookies", temporaryCookieFile!!.absolutePath)
+                        } else {
+                            // WebView exposes a Cookie request-header value, not Netscape metadata.
+                            request.addOption("--add-header", "Cookie: $storedCookies")
                         }
-                        request.addOption("--cookies", temporaryCookieFile!!.absolutePath)
-                    } else {
-                        // WebView exposes a Cookie request-header value, not Netscape metadata.
-                        request.addOption("--add-header", "Cookie: $storedCookies")
                     }
-                }
+            }
 
             val recentOutput = ConcurrentLinkedDeque<String>()
             val callback = DownloadProgressCallback { progress, eta, line ->

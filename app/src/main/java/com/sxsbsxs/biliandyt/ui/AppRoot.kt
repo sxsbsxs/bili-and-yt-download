@@ -348,7 +348,7 @@ private fun AppContent(
                             pendingInput = ""
                             subPage = SubPage.NONE
                             selectedTab = MainTab.DOWNLOADS
-                            message = "已将 ${added.size} 条播放列表视频加入下载队列。"
+                            message = "已将 ${added.size} 条播放列表项目加入下载队列。"
                         }
                     },
                     onProbeBilibili = { source -> biliMediaProbe.probe(source) },

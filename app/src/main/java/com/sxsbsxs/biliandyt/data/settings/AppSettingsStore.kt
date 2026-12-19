@@ -376,6 +376,8 @@ class AppSettingsStore(private val context: Context) {
             lyricsProviderOrder = YoutubeSettingsValidation.normalizeLyricsOrder(p[Keys.LYRICS_PROVIDER_ORDER] ?: "lrclib|lrcred|youtube_music|kugou|netease"),
             burnSubtitles = p[Keys.BURN_SUBTITLES] ?: false,
             burnSubtitlePreset = YoutubeSettingsValidation.normalizeBurnSubtitlePreset(p[Keys.BURN_SUBTITLE_PRESET] ?: "fast"),
+            commandTemplates = YoutubeSettingsValidation.parseStoredCommandTemplates(p[Keys.COMMAND_TEMPLATES]),
+            selectedCommandTemplateId = p[Keys.SELECTED_COMMAND_TEMPLATE].orEmpty(),
             preferredVideoCodec = p[Keys.PREFERRED_CODEC]?.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             autoRefreshExpiredUrls = p[Keys.AUTO_REFRESH_URLS] ?: true,
             biliRetryCount = (p[Keys.BILI_RETRIES] ?: 3).coerceIn(0, 20),
@@ -440,6 +442,10 @@ class AppSettingsStore(private val context: Context) {
             lyricsLevel = YoutubeSettingsValidation.normalizeLyricsLevel(value.lyricsLevel),
             lyricsProviderOrder = YoutubeSettingsValidation.normalizeLyricsOrder(value.lyricsProviderOrder),
             burnSubtitlePreset = YoutubeSettingsValidation.normalizeBurnSubtitlePreset(value.burnSubtitlePreset),
+            commandTemplates = YoutubeSettingsValidation.normalizeCommandTemplates(value.commandTemplates),
+            selectedCommandTemplateId = value.selectedCommandTemplateId.takeIf { selected ->
+                value.commandTemplates.any { it.id == selected }
+            }.orEmpty(),
             preferredVideoCodec = value.preferredVideoCodec.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             biliRetryCount = value.biliRetryCount.coerceIn(0, 20),
             biliVideoNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliVideoNameTemplate, "视频-{视频标题}-{分P标题}"),
@@ -486,6 +492,8 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.LYRICS_PROVIDER_ORDER] = n.lyricsProviderOrder
             p[Keys.BURN_SUBTITLES] = n.burnSubtitles
             p[Keys.BURN_SUBTITLE_PRESET] = n.burnSubtitlePreset
+            p[Keys.COMMAND_TEMPLATES] = YoutubeSettingsValidation.serializeCommandTemplates(n.commandTemplates)
+            p[Keys.SELECTED_COMMAND_TEMPLATE] = n.selectedCommandTemplateId
             p[Keys.PREFERRED_CODEC] = n.preferredVideoCodec
             p[Keys.AUTO_REFRESH_URLS] = n.autoRefreshExpiredUrls; p[Keys.BILI_RETRIES] = n.biliRetryCount
             p[Keys.BILI_VIDEO_TEMPLATE] = n.biliVideoNameTemplate; p[Keys.BILI_AUDIO_TEMPLATE] = n.biliAudioNameTemplate

@@ -11,6 +11,7 @@ import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpProbeOptions
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
@@ -63,20 +64,28 @@ class DownloadManager(
                 "媒体格式选择器无效"
             }
             require(links.size == 1) { "单个视频的格式选择不能用于批量链接。" }
-            val host = runCatching { URI(links.single()).host.orEmpty().lowercase() }.getOrDefault("")
-            require(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
-                "实时格式选择仅支持 YouTube 单视频。"
+            require(YtDlpProbeOptions.isSafeHttpUrl(links.single())) {
+                "格式选择只允许有效的 HTTP 或 HTTPS 媒体地址。"
+            }
+            require(!BiliLinkParser.isBilibiliUrl(links.single())) {
+                "Bilibili 格式仍应使用 B站原生解析器。"
             }
         }
         if (mediaMetadata != null) {
             require(links.size == 1) { "实时媒体信息不能应用到批量链接。" }
-            val host = URI(links.single()).host.orEmpty().lowercase()
-            require(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
-                "实时媒体信息仅允许用于 YouTube 单视频。"
+            require(YtDlpProbeOptions.isSafeHttpUrl(links.single())) {
+                "媒体解析结果只允许应用于有效的 HTTP 或 HTTPS 地址。"
             }
-            require(mediaMetadata.webpageUrl.startsWith("https://") || mediaMetadata.webpageUrl.startsWith("http://"))
-            require(YtDlpFormatChoices.from(mediaMetadata.formats).any { it.selector == formatSelector }) {
-                "所选格式不属于本次解析结果，请重新解析视频。"
+            require(!BiliLinkParser.isBilibiliUrl(links.single())) {
+                "Bilibili 媒体必须使用 B站原生解析器。"
+            }
+            require(YtDlpProbeOptions.isSafeHttpUrl(mediaMetadata.webpageUrl)) {
+                "媒体解析结果中的源地址无效。"
+            }
+            if (formatSelector != null) {
+                require(YtDlpFormatChoices.from(mediaMetadata.formats).any { it.selector == formatSelector }) {
+                    "所选格式不属于本次解析结果，请重新解析视频。"
+                }
             }
         }
         val tasks = links.map { newTask(it, quality, formatSelector, mediaMetadata) }
@@ -94,14 +103,11 @@ class DownloadManager(
         require(uniqueEntries.size <= 500) { "一次最多加入 500 条播放列表任务，请分批选择。" }
         val now = System.currentTimeMillis()
         val tasks = uniqueEntries.map { entry ->
-            val uri = URI(entry.webpageUrl)
-            val host = uri.host.orEmpty().lowercase()
-            val scheme = uri.scheme?.lowercase()
-            require((scheme == "http" || scheme == "https") &&
-                (host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be")
-            ) { "播放列表包含非 YouTube 视频地址。" }
-            require(entry.id.matches(Regex("[A-Za-z0-9_-]{6,64}"))) {
-                "播放列表包含无效的视频 ID。"
+            require(YtDlpProbeOptions.isSafeHttpUrl(entry.webpageUrl)) {
+                "播放列表包含无效或不安全的视频地址。"
+            }
+            require(entry.id.length <= 220 && entry.id.matches(Regex("[A-Za-z0-9._:-]{1,220}"))) {
+                "播放列表包含无效的视频标识。"
             }
             DownloadTask(
                 id = UUID.randomUUID().toString(),
@@ -110,7 +116,11 @@ class DownloadManager(
                 title = entry.title,
                 coverUrl = entry.thumbnailUrl,
                 uploader = entry.uploader,
-                sourceType = SourceType.YOUTUBE,
+                sourceType = if (YtDlpProbeOptions.isYoutubeUrl(entry.webpageUrl)) {
+                    SourceType.YOUTUBE
+                } else {
+                    SourceType.OTHER
+                },
                 engineType = EngineType.YT_DLP,
                 status = DownloadStatus.QUEUED,
                 quality = quality,

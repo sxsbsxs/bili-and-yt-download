@@ -28,8 +28,8 @@ class YtDlpMetadataProbe(
     private val settingsStore = AppSettingsStore(appContext)
 
     suspend fun probe(url: String): MediaMetadata = withContext(Dispatchers.IO) {
-        require(url.startsWith("https://") || url.startsWith("http://")) {
-            "YouTube 链接格式无效"
+        require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
+            "链接必须是有效的 HTTP 或 HTTPS 地址。"
         }
         if (!Python.isStarted()) {
             val detail = com.sxsbsxs.biliandyt.BiliAndYtApplication.ytDlpInitializationError
@@ -41,71 +41,34 @@ class YtDlpMetadataProbe(
 
         val settings = settingsStore.youtubeSettings.first()
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
-        val options = linkedMapOf<String, Any>(
-            "quiet" to true,
-            "no_warnings" to true,
-            "skip_download" to true,
-            "noplaylist" to true,
-            "extract_flat" to false,
-            "ignoreerrors" to false
+        val options = YtDlpProbeOptions.build(
+            settings = settings,
+            pluginDirectories = pluginDirectories.map { it.absolutePath },
+            url = url,
+            playlist = false
         )
-        options["plugin_dirs"] = pluginDirectories.map { it.absolutePath }
-        options["retries"] = settings.retries
-        options["fragment_retries"] = settings.fragmentRetries
-        options["socket_timeout"] = settings.socketTimeoutSeconds
-        if (settings.forceIpv4) options["force_ipv4"] = true
-        if (settings.noCheckCertificates) options["nocheckcertificate"] = true
-        if (settings.proxy.isNotBlank()) options["proxy"] = settings.proxy
-        val extractorOptions = linkedMapOf<String, Any>()
-        val youtubeExtractorOptions = linkedMapOf<String, Any>()
-        if (settings.playerClient != "default") {
-            youtubeExtractorOptions["player_client"] = listOf(settings.playerClient)
-        }
-        if (settings.fetchPotPolicy != "auto") {
-            youtubeExtractorOptions["fetch_pot"] = listOf(settings.fetchPotPolicy)
-        }
-        if (settings.extractorArgs.isNotBlank()) {
-            settings.extractorArgs.split(';').forEach { entry ->
-                val extractor = entry.substringBefore(':').trim()
-                val assignments = entry.substringAfter(':', "").split(',')
-                if (extractor.isNotBlank()) {
-                    val values = linkedMapOf<String, Any>()
-                    assignments.forEach { assignment ->
-                        val key = assignment.substringBefore('=').trim()
-                        val value = assignment.substringAfter('=', "").trim()
-                        if (key.matches(Regex("[A-Za-z0-9_-]+")) && value.isNotBlank()) {
-                            values[key] = value.split(',').filter(String::isNotBlank)
-                        }
-                    }
-                    if (values.isNotEmpty()) {
-                        if (extractor == "youtube") youtubeExtractorOptions.putAll(values)
-                        else extractorOptions[extractor] = values
-                    }
-                }
-            }
-        }
-        if (youtubeExtractorOptions.isNotEmpty()) extractorOptions["youtube"] = youtubeExtractorOptions
-        if (extractorOptions.isNotEmpty()) options["extractor_args"] = extractorOptions
 
         var cookieFile: File? = null
         try {
-            cookieVault.read(CookieAccount.YOUTUBE)
-                ?.takeIf(String::isNotBlank)
-                ?.let { cookie ->
-                    if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
-                        cookieFile = File(
-                            appContext.cacheDir,
-                            "youtube-probe-${UUID.randomUUID()}.cookies.txt"
-                        ).apply {
-                            writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
-                            setReadable(false, false)
-                            setReadable(true, true)
+            if (YtDlpProbeOptions.isYoutubeUrl(url)) {
+                cookieVault.read(CookieAccount.YOUTUBE)
+                    ?.takeIf(String::isNotBlank)
+                    ?.let { cookie ->
+                        if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
+                            cookieFile = File(
+                                appContext.cacheDir,
+                                "youtube-probe-${UUID.randomUUID()}.cookies.txt"
+                            ).apply {
+                                writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
+                                setReadable(false, false)
+                                setReadable(true, true)
+                            }
+                            options["cookiefile"] = cookieFile!!.absolutePath
+                        } else {
+                            options["http_headers"] = mapOf("Cookie" to cookie)
                         }
-                        options["cookiefile"] = cookieFile!!.absolutePath
-                    } else {
-                        options["http_headers"] = mapOf("Cookie" to cookie)
                     }
-                }
+            }
 
             val python = Python.getInstance()
             val ytDlpModule = python.getModule("yt_dlp")
@@ -129,16 +92,92 @@ class YtDlpMetadataProbe(
     }
 
     private fun parseInfo(info: JSONObject, fallbackUrl: String): MediaMetadata {
-        val title = info.optString("title").takeIf(String::isNotBlank)
-            ?: throw IllegalStateException("解析结果缺少视频标题")
-        val formats = YtDlpFormatParser.parse(info)
-        if (formats.isEmpty()) {
-            throw IllegalStateException("已取得视频信息，但源站没有返回可用格式")
-        }
+        val title = firstNonBlank(
+            info.optString("alt_title"),
+            info.optString("title"),
+            info.optString("webpage_url_basename")
+        ) ?: throw IllegalStateException("解析结果缺少媒体标题")
 
-        val subtitles = linkedMapOf<String, List<SubtitleTrack>>()
-        val subtitleObject = info.optJSONObject("subtitles")
-        if (subtitleObject != null) {
+        val formats = YtDlpFormatParser.parse(info)
+        val subtitles = parseSubtitleTracks(info.optJSONObject("subtitles"), automatic = false)
+        val automaticCaptions = parseSubtitleTracks(info.optJSONObject("automatic_captions"), automatic = true)
+        val chapters = info.optJSONArray("chapters")?.let { values ->
+            buildList {
+                for (index in 0 until values.length()) {
+                    val item = values.optJSONObject(index) ?: continue
+                    val start = item.optDouble("start_time", Double.NaN)
+                    val end = item.optDouble("end_time", Double.NaN)
+                    if (!start.isFinite() || !end.isFinite() || start < 0 || end < start) continue
+                    add(
+                        MediaChapter(
+                            title = item.optString("title").ifBlank { "章节 \${index + 1}" },
+                            startSeconds = start,
+                            endSeconds = end
+                        )
+                    )
+                }
+            }
+        }.orEmpty()
+
+        val artists = info.optJSONArray("artists").toStringList()
+            .ifEmpty { listOfNotNull(info.optString("artist").takeIf(String::isNotBlank)) }
+        val thumbnail = firstNonBlank(
+            info.optString("thumbnail"),
+            info.optJSONArray("thumbnails")?.let { thumbs ->
+                thumbs.optJSONObject(thumbs.length() - 1)?.optString("url").orEmpty()
+            }.orEmpty()
+        )
+        val uploader = firstNonBlank(
+            artists.firstOrNull().orEmpty(),
+            info.optString("creators"),
+            info.optString("uploader"),
+            info.optString("channel"),
+            info.optString("playlist_uploader"),
+            info.optString("uploader_id")
+        )?.removeSuffix(" - Topic")
+
+        return MediaMetadata(
+            id = info.optString("id").takeIf(String::isNotBlank),
+            webpageUrl = firstNonBlank(info.optString("webpage_url"), fallbackUrl) ?: fallbackUrl,
+            title = title,
+            description = info.optString("description").takeIf(String::isNotBlank),
+            uploader = uploader,
+            uploaderUrl = firstNonBlank(
+                info.optString("uploader_url"),
+                info.optString("channel_url"),
+                info.optString("creator_url")
+            ),
+            thumbnailUrl = thumbnail,
+            durationSeconds = info.optDouble("duration", Double.NaN)
+                .takeIf { it.isFinite() && it >= 0 }?.toLong(),
+            liveStatus = info.optString("live_status").takeIf(String::isNotBlank),
+            extractor = firstNonBlank(info.optString("extractor"), info.optString("extractor_key")) ?: "yt-dlp",
+            formats = formats,
+            subtitles = (subtitles.keys + automaticCaptions.keys).associateWith { language ->
+                (subtitles[language].orEmpty() + automaticCaptions[language].orEmpty())
+                    .distinctBy { it.url }
+            },
+            chapters = chapters,
+            extractorKey = info.optString("extractor_key").takeIf(String::isNotBlank),
+            webpageUrlDomain = info.optString("webpage_url_domain").takeIf(String::isNotBlank),
+            artists = artists,
+            categories = info.optJSONArray("categories").toStringList(),
+            tags = info.optJSONArray("tags").toStringList(),
+            uploadDate = info.optString("upload_date").takeIf(String::isNotBlank),
+            viewCount = info.optLong("view_count", -1L).takeIf { it >= 0 },
+            likeCount = info.optLong("like_count", -1L).takeIf { it >= 0 },
+            ageLimit = info.optInt("age_limit", -1).takeIf { it >= 0 },
+            availability = info.optString("availability").takeIf(String::isNotBlank),
+            isLive = info.optBoolean("is_live") || info.optString("live_status") in setOf("is_live", "was_live")
+        )
+    }
+
+    private fun parseSubtitleTracks(
+        subtitleObject: JSONObject?,
+        automatic: Boolean
+    ): Map<String, List<SubtitleTrack>> {
+        if (subtitleObject == null) return emptyMap()
+        return buildMap {
             for (language in subtitleObject.keys()) {
                 val entries = subtitleObject.optJSONArray(language) ?: continue
                 val tracks = buildList {
@@ -150,50 +189,27 @@ class YtDlpMetadataProbe(
                                 language = language,
                                 name = item.optString("name").takeIf(String::isNotBlank),
                                 url = trackUrl,
-                                extension = item.optString("ext").takeIf(String::isNotBlank)
+                                extension = item.optString("ext").takeIf(String::isNotBlank),
+                                isAutomatic = automatic
                             )
                         )
                     }
                 }
-                if (tracks.isNotEmpty()) subtitles[language] = tracks
+                if (tracks.isNotEmpty()) put(language, tracks)
             }
         }
-
-        val chapters = info.optJSONArray("chapters")?.let { values ->
-            buildList {
-                for (index in 0 until values.length()) {
-                    val item = values.optJSONObject(index) ?: continue
-                    val start = item.optDouble("start_time", Double.NaN)
-                    val end = item.optDouble("end_time", Double.NaN)
-                    if (start.isNaN() || end.isNaN() || start < 0 || end < start) continue
-                    add(
-                        MediaChapter(
-                            title = item.optString("title").ifBlank { "章节 ${index + 1}" },
-                            startSeconds = start,
-                            endSeconds = end
-                        )
-                    )
-                }
-            }
-        }.orEmpty()
-
-        return MediaMetadata(
-            id = info.optString("id").takeIf(String::isNotBlank),
-            webpageUrl = info.optString("webpage_url").takeIf(String::isNotBlank) ?: fallbackUrl,
-            title = title,
-            description = info.optString("description").takeIf(String::isNotBlank),
-            uploader = info.optString("uploader").takeIf(String::isNotBlank)
-                ?: info.optString("channel").takeIf(String::isNotBlank),
-            uploaderUrl = info.optString("uploader_url").takeIf(String::isNotBlank)
-                ?: info.optString("channel_url").takeIf(String::isNotBlank),
-            thumbnailUrl = info.optString("thumbnail").takeIf(String::isNotBlank),
-            durationSeconds = info.optDouble("duration", Double.NaN)
-                .takeIf { it.isFinite() && it >= 0 }?.toLong(),
-            liveStatus = info.optString("live_status").takeIf(String::isNotBlank),
-            extractor = info.optString("extractor").takeIf(String::isNotBlank) ?: "yt-dlp",
-            formats = formats,
-            subtitles = subtitles,
-            chapters = chapters
-        )
     }
+
+    private fun firstNonBlank(vararg values: String): String? =
+        values.firstOrNull { it.isNotBlank() && it != "null" }
+
+    private fun org.json.JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return buildList {
+            for (index in 0 until length()) {
+                optString(index).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+            }
+        }
+    }
+
 }

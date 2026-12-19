@@ -48,7 +48,11 @@ fun FormatSelectionScreen(
     val links = remember(sourceText) {
         runCatching { LinkInputParser.extractUrls(sourceText) }.getOrDefault(emptyList())
     }
-    val youtubeUrl = remember(links) { links.singleOrNull()?.takeIf(::isYoutubeUrl) }
+    val ytDlpUrl = remember(links) {
+        links.singleOrNull()?.takeUnless { isBilibiliUrl(it) || isBiliCollectionUrl(it) }
+    }
+    val youtubeUrl = remember(ytDlpUrl) { ytDlpUrl?.takeIf(::isYoutubeUrl) }
+    val genericYtDlpUrl = remember(ytDlpUrl) { ytDlpUrl?.takeIf { !isYoutubeUrl(it) } }
     val biliCollectionUrl = remember(links) { links.singleOrNull()?.takeIf(::isBiliCollectionUrl) }
     val biliVideoUrl = remember(links) {
         links.singleOrNull()?.takeIf { isBilibiliUrl(it) && !isBiliCollectionUrl(it) }
@@ -59,16 +63,18 @@ fun FormatSelectionScreen(
             if (youtubeUrl != null && hasPlaylistId(youtubeUrl) && !hasVideoId(youtubeUrl)) "PLAYLIST" else "VIDEO"
         )
     }
-    val playlistUrl = remember(youtubeUrl, youtubeScope) {
+    val playlistUrl = remember(youtubeUrl, genericYtDlpUrl, youtubeScope) {
         youtubeUrl?.takeIf { hasPlaylistId(it) && youtubeScope == "PLAYLIST" }
+            ?: genericYtDlpUrl
     }
     val probeUrl = remember(youtubeUrl, youtubeScope) {
         youtubeUrl?.takeIf { youtubeScope == "VIDEO" }
     }
+    var genericVideoUrl by remember(genericYtDlpUrl) { mutableStateOf<String?>(null) }
 
-    var media by remember(probeUrl) { mutableStateOf<MediaMetadata?>(null) }
-    var probeError by remember(probeUrl) { mutableStateOf<String?>(null) }
-    var probingVideo by remember(probeUrl) { mutableStateOf(probeUrl != null) }
+    var media by remember(probeUrl, genericYtDlpUrl) { mutableStateOf<MediaMetadata?>(null) }
+    var probeError by remember(probeUrl, genericYtDlpUrl) { mutableStateOf<String?>(null) }
+    var probingVideo by remember(probeUrl, genericYtDlpUrl) { mutableStateOf(probeUrl != null) }
     var videoProbeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
     var selectedSelector by remember(probeUrl) { mutableStateOf<String?>(null) }
 
@@ -114,7 +120,22 @@ fun FormatSelectionScreen(
                     playlist = result
                     selectedEntryIds = result.entries.map { it.id }.toSet()
                 }
-                .onFailure { playlistError = it.message ?: "YouTube 播放列表解析失败" }
+                .onFailure { failure ->
+                    if (failure is com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpNotPlaylistException) {
+                        genericVideoUrl = playlistUrl
+                        probingVideo = true
+                        probeError = null
+                        runCatching { onProbeYoutube(playlistUrl) }
+                            .onSuccess { result ->
+                                media = result
+                                selectedSelector = null
+                            }
+                            .onFailure { probeError = it.message ?: "媒体解析失败" }
+                        probingVideo = false
+                    } else {
+                        playlistError = failure.message ?: "播放列表解析失败"
+                    }
+                }
             probingPlaylist = false
         }
     }
@@ -180,7 +201,8 @@ fun FormatSelectionScreen(
                     Text("下载设置", style = MaterialTheme.typography.headlineMedium)
                     Text(
                         when {
-                            playlistUrl != null -> "展开 YouTube 播放列表并选择视频"
+                            playlist != null || (playlistUrl != null && probingPlaylist) ->
+                                if (genericYtDlpUrl != null) "识别站点并展开播放列表" else "展开播放列表并选择视频"
                             biliCollectionUrl != null -> "展开 B站合集、系列或收藏夹"
                             biliVideoUrl != null -> "读取 B站可用画质并选择分P"
                             probeUrl != null -> "选择 YouTube 源站实际提供的格式"
@@ -225,10 +247,10 @@ fun FormatSelectionScreen(
             }
         }
 
-        if (playlistUrl != null) {
+        if (playlistUrl != null && (playlist != null || probingPlaylist || playlistError != null)) {
             item {
                 when {
-                    probingPlaylist -> ProbeLoadingCard("正在展开 YouTube 播放列表", "只读取列表标题和视频条目，不会开始下载。")
+                    probingPlaylist -> ProbeLoadingCard("正在展开播放列表", "只读取列表标题和视频条目，不会开始下载。")
                     playlistError != null -> ProbeErrorCard("播放列表解析失败", playlistError.orEmpty()) {
                         playlist = null
                         selectedEntryIds = emptySet()
@@ -371,14 +393,19 @@ fun FormatSelectionScreen(
                     }
                 }
             }
-        } else if (probeUrl != null) {
+        } else if (probeUrl != null || genericVideoUrl != null) {
             item {
                 when {
-                    probingVideo -> ProbeLoadingCard("正在读取 YouTube 媒体信息", "正在由 yt-dlp 查询标题、清晰度、编码与音轨格式；不会开始下载。")
-                    probeError != null -> ProbeErrorCard("视频解析失败", probeError.orEmpty()) {
+                    probingVideo -> ProbeLoadingCard("正在读取媒体信息", "由 yt-dlp 识别站点、标题、格式、音轨和字幕，不会开始下载。")
+                    probeError != null -> ProbeErrorCard("媒体解析失败", probeError.orEmpty()) {
                         media = null
                         selectedSelector = null
-                        videoProbeAttempt += 1
+                        if (genericVideoUrl != null) {
+                            genericVideoUrl = null
+                            playlistProbeAttempt += 1
+                        } else {
+                            videoProbeAttempt += 1
+                        }
                     }
                     media != null -> YoutubeMediaSummary(media!!)
                 }
@@ -392,7 +419,7 @@ fun FormatSelectionScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("本次 YouTube 下载选项", style = MaterialTheme.typography.titleMedium)
+                            Text("本次下载选项", style = MaterialTheme.typography.titleMedium)
                             SettingsOptionRow("仅下载音频", "使用当前默认音频格式和码率。", downloadSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
                                 onDownloadSettingsChange(downloadSettings.copy(downloadMode = if (it) YoutubeDownloadSettings.AUDIO_ONLY else YoutubeDownloadSettings.VIDEO))
                             }
@@ -430,7 +457,7 @@ fun FormatSelectionScreen(
 
         item {
             when {
-                playlistUrl != null -> PrimaryButton(
+                playlist != null -> PrimaryButton(
                     "加入 ${selectedPlaylistEntries.size} 条任务",
                     { onEnqueueYoutubePlaylist(selectedPlaylistEntries, selectedQuality) },
                     Modifier.fillMaxWidth(),
@@ -459,15 +486,22 @@ fun FormatSelectionScreen(
                     Modifier.fillMaxWidth(),
                     enabled = !probingBiliMedia && selectedBiliPages.isNotEmpty() && selectedBiliQn > 0
                 )
+                playlistUrl != null && (probingPlaylist || playlistError != null) -> PrimaryButton(
+                    if (probingPlaylist) "正在解析播放列表…" else "播放列表解析失败",
+                    {},
+                    Modifier.fillMaxWidth(),
+                    enabled = false
+                )
                 else -> PrimaryButton(
-                    if (probeUrl != null) "加入下载队列"
+                    if (probeUrl != null || genericVideoUrl != null) "加入下载队列"
                     else if (links.size > 1) "加入 ${links.size} 条任务"
                     else "开始下载 · 自动最高画质",
                     {
                         onDownload("BEST", null, media)
                     },
                     Modifier.fillMaxWidth(),
-                    enabled = links.isNotEmpty() && !probingVideo
+                    enabled = links.isNotEmpty() && !probingVideo &&
+                        (media != null || (links.size > 1 && probeUrl == null))
                 )
             }
         }
@@ -669,11 +703,24 @@ private fun YoutubeMediaSummary(media: MediaMetadata) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val duration = media.durationSeconds?.let(::durationLabel) ?: "时长未知"
+            val extractor = media.extractorKey ?: media.extractor
             Text(
-                "$duration · ${media.formats.size} 个源站格式 · ${media.subtitles.size} 种字幕语言",
+                "$extractor · $duration · ${media.formats.size} 个格式 · ${media.subtitles.size} 种字幕语言",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            media.artists.takeIf { it.isNotEmpty() }?.let {
+                Text("艺术家：${it.joinToString("、")}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            media.viewCount?.let {
+                Text("播放量：${it}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            media.availability?.let {
+                Text("可用性：$it", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

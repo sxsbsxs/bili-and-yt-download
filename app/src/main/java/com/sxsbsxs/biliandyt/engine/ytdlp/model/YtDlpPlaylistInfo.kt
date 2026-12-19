@@ -5,7 +5,9 @@ data class YtDlpPlaylistInfo(
     val title: String,
     val uploader: String?,
     val totalEntries: Int,
-    val entries: List<YtDlpPlaylistEntry>
+    val entries: List<YtDlpPlaylistEntry>,
+    val extractor: String = "yt-dlp",
+    val sourceUrl: String? = null
 )
 
 data class YtDlpPlaylistEntry(
