@@ -18,6 +18,14 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // Build a pinned upstream yt-dlp-android revision instead of using
+        // the July 2026 Maven AAR, which bundles an older yt-dlp extractor.
+        maven {
+            url = uri("https://jitpack.io")
+            content {
+                includeGroup("com.github.ffmpegkit-maintained.yt-dlp-android")
+            }
+        }
     }
 }
 
