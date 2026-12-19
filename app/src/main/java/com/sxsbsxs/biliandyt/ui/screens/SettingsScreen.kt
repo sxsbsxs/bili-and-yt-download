@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +27,6 @@ import com.sxsbsxs.biliandyt.ui.theme.*
 private enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
     ACCOUNTS("账号与登录", "管理 Bilibili 和 YouTube 登录状态", Icons.Outlined.AccountCircle),
     DOWNLOAD("下载偏好", "清晰度、并发连接与默认行为", Icons.Outlined.Download),
-    YOUTUBE("YouTube 下载器", "格式、字幕与网络设置", Icons.Outlined.VideoLibrary),
     APPEARANCE("外观", "主题与强调色", Icons.Outlined.Palette),
     ADVANCED("高级", "本地数据与诊断", Icons.Outlined.Tune),
     ABOUT("关于", "版本与开源信息", Icons.Outlined.Info)
@@ -88,9 +86,7 @@ fun SettingsScreen(
                 ) { page = SettingsPage.ACCOUNTS }
 
                 SettingsSectionTitle("下载与媒体")
-                listOf(SettingsPage.DOWNLOAD, SettingsPage.YOUTUBE).forEach { entry ->
-                    SettingsEntry(entry, entry.subtitle) { page = entry }
-                }
+                SettingsEntry(SettingsPage.DOWNLOAD, "画质、并发、媒体格式、字幕与网络参数") { page = SettingsPage.DOWNLOAD }
 
                 SettingsSectionTitle("应用")
                 listOf(SettingsPage.APPEARANCE, SettingsPage.ADVANCED, SettingsPage.ABOUT).forEach { entry ->
@@ -133,6 +129,9 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.DOWNLOAD -> {
+                        var concurrentDraft by remember(youtubeSettings.maxConcurrentDownloads) {
+                            mutableFloatStateOf(youtubeSettings.maxConcurrentDownloads.toFloat())
+                        }
                         SettingsGroup("下载画质") {
                             SettingsSwitchRow(
                                 "默认最高画质",
@@ -211,16 +210,11 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }
-                    SettingsPage.YOUTUBE -> {
-                        var concurrentDraft by remember(youtubeSettings.maxConcurrentDownloads) {
-                            mutableFloatStateOf(youtubeSettings.maxConcurrentDownloads.toFloat())
-                        }
-                        SettingsGroup("任务调度") {
+                        SettingsGroup("同时运行的下载任务") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text("同时运行的任务", style = MaterialTheme.typography.bodyMedium)
-                                    Text("仅影响 YouTube 下载任务。",
+                                    Text("控制同时运行的下载任务数量。",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -238,10 +232,6 @@ fun SettingsScreen(
                                 valueRange = 1f..8f,
                                 steps = 6
                             )
-                            SettingsSwitchRow("仅在 Wi-Fi 下载", "新建或重新排队的 YouTube 任务需要非计费网络。",
-                                youtubeSettings.wifiOnly) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(wifiOnly = it))
-                            }
                         }
                         SettingsGroup("媒体格式") {
                             Text("下载类型", style = MaterialTheme.typography.titleSmall)
