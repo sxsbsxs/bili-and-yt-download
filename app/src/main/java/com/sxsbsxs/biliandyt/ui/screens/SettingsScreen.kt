@@ -4,11 +4,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import com.sxsbsxs.biliandyt.ui.theme.BrandCyan
+import com.sxsbsxs.biliandyt.ui.theme.AccentTeal
+import com.sxsbsxs.biliandyt.ui.theme.AccentIndigo
 import com.sxsbsxs.biliandyt.ui.components.*
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
 
 @Composable
-fun SettingsScreen(taskCount:Int,themeMode:AppThemeMode,onThemeChange:(AppThemeMode)->Unit,dynamicColor:Boolean,onDynamicColorChange:(Boolean)->Unit) {
+fun SettingsScreen(taskCount:Int,themeMode:AppThemeMode,onThemeChange:(AppThemeMode)->Unit,dynamicColor:Boolean,onDynamicColorChange:(Boolean)->Unit,accent:Color?,onAccentChange:(Color?)->Unit) {
  var concurrency by remember{mutableFloatStateOf(3f)}
  var wifiOnly by remember{mutableStateOf(false)}
  var limit by remember{mutableStateOf("不限速")}
@@ -28,7 +32,7 @@ fun SettingsScreen(taskCount:Int,themeMode:AppThemeMode,onThemeChange:(AppThemeM
     Text("主题模式",style=MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf(AppThemeMode.SYSTEM,AppThemeMode.LIGHT,AppThemeMode.DARK,AppThemeMode.OLED).forEach{m->QualityChip(when(m){AppThemeMode.SYSTEM->"跟随";AppThemeMode.LIGHT->"浅色";AppThemeMode.DARK->"深色";AppThemeMode.OLED->"纯黑"},themeMode==m,{onThemeChange(m)})}}
     SettingRow("动态取色",if(dynamicColor)"开启" else "关闭",action={onDynamicColorChange(!dynamicColor)})
-    Text("强调色：科技青蓝（品牌默认）",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("强调色",style=MaterialTheme.typography.labelLarge)\n    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){\n     listOf(null,BrandCyan,AccentTeal,AccentIndigo).forEachIndexed{index,color->\n      FilterChip(selected=accent==color,onClick={onAccentChange(color)},label={Text(listOf("默认","青蓝","青绿","靛蓝")[index])})\n     }\n    }
    }
    SettingsSection("高级与隐私") { SettingRow("yt-dlp 参数","安全白名单策略");SettingRow("诊断日志","本地脱敏");SettingRow("清理缓存","") }
    SettingsSection("关于") { SettingRow("本地任务记录","$taskCount 项");SettingRow("许可与合规","GPL-3.0 · 不支持 DRM / 付费绕过");SettingRow("隐私政策","不上传账号凭证") }
