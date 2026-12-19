@@ -115,7 +115,7 @@ class BiliMediaProbe(
                 val support = playInfo?.optJSONArray("support_formats") ?: return@buildMap
                 for (index in 0 until support.length()) {
                     val item = support.optJSONObject(index) ?: continue
-                    put(item.optInt("quality"), item.optBoolean("need_login", false))
+                    put(item.optInt("quality"), item.optBoolean("need_login", false) || item.optBoolean("need_vip", false))
                 }
             }
             val qualityIds = qualityNames.keys.sortedByDescending {
