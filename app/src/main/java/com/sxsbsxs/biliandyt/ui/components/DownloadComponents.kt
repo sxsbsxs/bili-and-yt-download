@@ -14,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -38,7 +42,7 @@ enum class ActionButtonState { DEFAULT, PRESSED, DISABLED, LOADING, FOCUSED }
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, loading: Boolean = false, icon: (@Composable () -> Unit)? = null) {
-    Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier.height(48.dp), shape = PillShape, contentPadding = PaddingValues(horizontal = 24.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.12f), disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))) {
+    val interaction = remember { MutableInteractionSource() }\n    val pressed by interaction.collectIsPressedAsState()\n    Button(onClick = onClick, enabled = enabled && !loading, interactionSource = interaction, modifier = modifier.height(48.dp).graphicsLayer { val scale=if(pressed) .98f else 1f; scaleX=scale; scaleY=scale }, shape = PillShape, contentPadding = PaddingValues(horizontal = 24.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.12f), disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))) {
         if (loading) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth=2.dp); Spacer(Modifier.width(8.dp)) }
         else if (icon != null) { icon(); Spacer(Modifier.width(8.dp)) }
         Text(if (loading) "处理中…" else text, style=MaterialTheme.typography.labelLarge)
