@@ -5,7 +5,7 @@ supported app options into the Python YoutubeDL API before each execution.
 """
 import shlex
 
-APP_YTDLP_RUNNER_PATCH_VERSION = 1
+APP_YTDLP_RUNNER_PATCH_VERSION = 2
 _original_cli_to_opts = _cli_to_opts
 
 
