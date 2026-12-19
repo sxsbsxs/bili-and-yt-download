@@ -293,14 +293,14 @@ fun SettingsScreen(
                         }
                         var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
                         var proxyError by remember { mutableStateOf<String?>(null) }
-                        SettingsGroup("网络代理") {
+                        SettingsGroup("YouTube 网络连接（应用内代理）") {
                             OutlinedTextField(
                                 value = proxyDraft,
                                 onValueChange = { proxyDraft = it; proxyError = null },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("代理地址") },
-                                placeholder = { Text("http://127.0.0.1:7890") },
-                                supportingText = { Text("支持 HTTP、HTTPS、SOCKS5；留空表示直连。") },
+                                placeholder = { Text("http://主机:端口 或 socks5://主机:端口") },
+                                supportingText = { Text("支持 HTTP、HTTPS、SOCKS5。填写可访问 YouTube 的代理服务器地址；代理会同时用于视频解析、播放列表读取和下载。留空为直连。应用不内置代理服务器。") },
                                 singleLine = true
                             )
                             if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
@@ -317,7 +317,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("保存代理") }
-                            Text(if (youtubeSettings.proxy.isBlank()) "代理未启用" else "当前代理：${youtubeSettings.proxy}",
+                            Text(if (youtubeSettings.proxy.isBlank()) "当前为直连模式" else "应用内代理已配置：${youtubeSettings.proxy}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
