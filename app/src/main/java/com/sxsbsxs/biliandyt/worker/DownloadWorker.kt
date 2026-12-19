@@ -1,0 +1,153 @@
+package com.sxsbsxs.biliandyt.worker
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.sxsbsxs.biliandyt.data.db.AppDatabase
+import com.sxsbsxs.biliandyt.data.model.DownloadStatus
+import com.sxsbsxs.biliandyt.domain.DownloadRepository
+import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
+import com.sxsbsxs.biliandyt.security.SafeLog
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Durable task executor. WorkManager owns scheduling and rescheduling across process death;
+ * Room remains the source of truth for task state and byte progress.
+ */
+class DownloadWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        val taskId = inputData.getString(KEY_TASK_ID)
+            ?: return Result.failure(workDataOf(KEY_ERROR_CODE to "MISSING_TASK_ID"))
+
+        setForeground(createForegroundInfo())
+        val repository = DownloadRepository(
+            AppDatabase.getInstance(applicationContext).downloadTaskDao()
+        )
+        val task = repository.claimQueuedForDownload(taskId)
+            ?: repository.claimInterruptedForWorker(taskId)
+            ?: return Result.success()
+
+        val engine = DownloadEngineRegistry.get(task.engineType)
+        if (engine == null) {
+            repository.transition(
+                task.id,
+                DownloadStatus.FAILED,
+                ENGINE_UNAVAILABLE,
+                "当前版本尚未注册对应下载引擎，请更新应用后重试。"
+            )
+            return Result.failure(workDataOf(KEY_ERROR_CODE to ENGINE_UNAVAILABLE))
+        }
+
+        return try {
+            val result = engine.download(task) { progress ->
+                repository.updateProgress(
+                    task.id,
+                    progress.downloadedBytes,
+                    progress.totalBytes,
+                    progress.bytesPerSecond
+                )
+                setProgress(
+                    workDataOf(
+                        KEY_PROGRESS to (repository.getTask(task.id)?.progress ?: 0f),
+                        KEY_DOWNLOADED_BYTES to progress.downloadedBytes,
+                        KEY_TOTAL_BYTES to (progress.totalBytes ?: -1L)
+                    )
+                )
+            }
+            val current = repository.getTask(task.id)
+            if (current != null && current.status == DownloadStatus.DOWNLOADING) {
+                if (result.requiresMerge) {
+                    repository.transition(task.id, DownloadStatus.MERGING)
+                }
+                repository.updateOutputPath(task.id, result.outputPath)
+                repository.transition(task.id, DownloadStatus.COMPLETED)
+            }
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            // Pause/cancel state is written by DownloadManager before WorkManager cancellation.
+            throw cancelled
+        } catch (failure: Exception) {
+            val current = repository.getTask(task.id)
+            if (current != null && current.status in setOf(
+                    DownloadStatus.DOWNLOADING,
+                    DownloadStatus.MERGING
+                )
+            ) {
+                SafeLog.e("DownloadWorker", "Task execution failed: ${task.id}", failure)
+                repository.transition(
+                    task.id,
+                    DownloadStatus.FAILED,
+                    failure.javaClass.simpleName.take(80),
+                    SafeLog.redact(failure.message ?: "下载任务执行失败")
+                )
+            }
+            Result.failure(
+                workDataOf(KEY_ERROR_CODE to failure.javaClass.simpleName.take(80))
+            )
+        }
+    }
+
+    private fun createForegroundInfo(): ForegroundInfo {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE)
+            as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "下载任务",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "显示正在执行的下载任务"
+                    setShowBadge(false)
+                }
+            )
+        }
+
+        val notificationBuilder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(applicationContext, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(applicationContext)
+        }
+        val notification = notificationBuilder
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("正在处理下载任务")
+            .setContentText("下载在后台运行")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
+    companion object {
+        const val KEY_TASK_ID = "download_task_id"
+        const val KEY_ERROR_CODE = "error_code"
+        const val KEY_PROGRESS = "progress"
+        const val KEY_DOWNLOADED_BYTES = "downloaded_bytes"
+        const val KEY_TOTAL_BYTES = "total_bytes"
+        const val ENGINE_UNAVAILABLE = "ENGINE_UNAVAILABLE"
+        const val UNIQUE_WORK_PREFIX = "download-task-"
+        private const val CHANNEL_ID = "download_tasks"
+        private const val NOTIFICATION_ID = 4107
+    }
+}

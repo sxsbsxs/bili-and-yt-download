@@ -99,6 +99,25 @@ class DownloadRepositoryTest {
     }
 
     @Test
+    fun interruptedWorkerCanReclaimItsPersistedRunningTask() = runBlocking {
+        val dao = InMemoryDownloadTaskDao()
+        val repository = DownloadRepository(dao)
+        repository.create(task(status = DownloadStatus.DOWNLOADING).copy(
+            downloadedBytes = 768L,
+            progress = 75f,
+            speed = 128L
+        ))
+
+        val reclaimed = repository.claimInterruptedForWorker("task-1")
+
+        assertNotNull(reclaimed)
+        assertEquals(DownloadStatus.DOWNLOADING, reclaimed!!.status)
+        assertEquals(768L, reclaimed.downloadedBytes)
+        assertEquals(75f, reclaimed.progress)
+        assertEquals(0L, reclaimed.speed)
+    }
+
+    @Test
     fun progressCannotBeWrittenWhenTaskIsPaused() = runBlocking {
         val dao = InMemoryDownloadTaskDao()
         val repository = DownloadRepository(dao)
@@ -148,6 +167,15 @@ class DownloadRepositoryTest {
         override suspend fun claimQueued(id: String, updatedAt: Long): Int {
             val current = getById(id) ?: return 0
             if (current.status != DownloadStatus.QUEUED) return 0
+            update(current.copy(status = DownloadStatus.DOWNLOADING, speed = 0L, updatedAt = updatedAt))
+            return 1
+        }
+
+        override suspend fun reclaimInterrupted(id: String, updatedAt: Long): Int {
+            val current = getById(id) ?: return 0
+            if (current.status !in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)) {
+                return 0
+            }
             update(current.copy(status = DownloadStatus.DOWNLOADING, speed = 0L, updatedAt = updatedAt))
             return 1
         }

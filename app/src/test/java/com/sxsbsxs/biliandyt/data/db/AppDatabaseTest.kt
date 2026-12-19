@@ -68,6 +68,20 @@ class AppDatabaseTest {
     }
 
     @Test
+    fun workerCanReclaimInterruptedDownloadAfterRestart() = runBlocking {
+        dao.insert(task("interrupted", DownloadStatus.DOWNLOADING)
+            .copy(downloadedBytes = 1024L, progress = 60f, speed = 90L))
+
+        assertEquals(1, dao.reclaimInterrupted("interrupted", 300L))
+        assertEquals(0, dao.reclaimInterrupted("interrupted", 400L))
+        val restored = dao.getById("interrupted")!!
+        assertEquals(DownloadStatus.DOWNLOADING, restored.status)
+        assertEquals(1024L, restored.downloadedBytes)
+        assertEquals(60f, restored.progress)
+        assertEquals(0L, restored.speed)
+    }
+
+    @Test
     fun updatesAndDeletesAreReflectedInRoomFlow() = runBlocking {
         val item = task("mutable")
         dao.insert(item)

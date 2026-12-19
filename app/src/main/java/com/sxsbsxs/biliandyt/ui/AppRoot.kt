@@ -107,7 +107,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                         runAction {
                             manager.enqueue(submitted)
                             url = ""
-                            message = "已保存到队列。当前版本尚未接入可执行下载引擎，因此不会伪报下载进度。"
+                            message = "任务已交给 Android 后台调度器；如果对应引擎尚未接入，任务会明确显示失败原因，不会伪造下载进度。"
                         }
                     },
                     onOpenQueue = { selectedTab = 1 }
@@ -375,7 +375,7 @@ private fun EngineAvailabilityNotice() {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("引擎接入状态", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "任务数据库、状态管理和界面已连接；Bilibili 原生解析与 yt-dlp 执行器仍在接入中。未接入的任务会保持排队，不会生成虚假进度。",
+                "任务已由 WorkManager 持久化调度，进度与状态写入 Room。Bilibili 原生解析和 yt-dlp 执行器尚未注册；未接入时会明确报错，不会无限排队或伪造进度。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
