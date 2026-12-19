@@ -57,6 +57,8 @@ dependencies {
     implementation(libs.ytdlp.android)
     implementation(libs.zxing.core)
     implementation(libs.coil.compose)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
     implementation(libs.ffmpegkit.full)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
