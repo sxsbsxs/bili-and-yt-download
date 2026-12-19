@@ -34,7 +34,7 @@ fun FormatSelectionScreen(
     defaultQuality: String,
     onBack: () -> Unit,
     onProbeYoutube: suspend (String) -> MediaMetadata,
-    onDownload: (String, String?) -> Unit
+    onDownload: (String, String?, MediaMetadata?) -> Unit
 ) {
     var selectedQuality by remember(defaultQuality) { mutableStateOf(defaultQuality) }
     val links = remember(sourceText) {
@@ -282,7 +282,8 @@ fun FormatSelectionScreen(
                 onClick = {
                     onDownload(
                         selectedQuality,
-                        if (probeUrl != null) selectedSelector else null
+                        if (probeUrl != null) selectedSelector else null,
+                        media
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -369,7 +370,7 @@ private fun FormatSelectionPreview() {
             defaultQuality = "1080P",
             onBack = {},
             onProbeYoutube = { error("Preview does not probe network") },
-            onDownload = { _, _ -> }
+            onDownload = { _, _, _ -> }
         )
     }
 }

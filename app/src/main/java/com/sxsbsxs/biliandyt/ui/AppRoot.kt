@@ -212,9 +212,9 @@ private fun AppContent(
                     defaultQuality = defaultQuality,
                     onBack = { subPage = SubPage.NONE },
                     onProbeYoutube = { url -> youtubeProbe.probe(url) },
-                    onDownload = { quality, formatSelector ->
+                    onDownload = { quality, formatSelector, metadata ->
                         runAction {
-                            val added = manager.enqueueAll(pendingInput, quality, formatSelector)
+                            val added = manager.enqueueAll(pendingInput, quality, formatSelector, metadata)
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE

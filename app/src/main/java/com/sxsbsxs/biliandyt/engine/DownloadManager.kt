@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
+import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
@@ -46,7 +47,7 @@ class DownloadManager(
     }
 
     /** Every extracted link is persisted and scheduled as an independent task. */
-    suspend fun enqueueAll(input: String, quality: String? = null, formatSelector: String? = null): List<DownloadTask> {
+    suspend fun enqueueAll(input: String, quality: String? = null, formatSelector: String? = null, metadata: MediaMetadata? = null): List<DownloadTask> {
         val links = LinkInputParser.extractUrls(input)
         require(links.isNotEmpty()) {
             "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
@@ -62,13 +63,14 @@ class DownloadManager(
                 "实时格式选择仅支持 YouTube 单视频。"
             }
         }
-        val tasks = links.map { newTask(it, quality, formatSelector) }
+        require(metadata == null || links.size == 1) { "媒体信息不能套用到多条链接。" }
+        val tasks = links.map { newTask(it, quality, formatSelector, metadata) }
         repository.createAll(tasks)
         for (task in tasks) schedule(task.id)
         return tasks
     }
 
-    private fun newTask(normalized: String, quality: String?, formatSelector: String?): DownloadTask {
+    private fun newTask(normalized: String, quality: String?, formatSelector: String?, metadata: MediaMetadata?): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
             BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
@@ -81,6 +83,9 @@ class DownloadManager(
             id = UUID.randomUUID().toString(),
             sourceUrl = normalized,
             normalizedUrl = normalized,
+            title = metadata?.title,
+            coverUrl = metadata?.thumbnailUrl,
+            uploader = metadata?.uploader,
             sourceType = source,
             engineType = if (source == SourceType.BILIBILI) EngineType.BILIBILI_NATIVE else EngineType.YT_DLP,
             status = DownloadStatus.QUEUED,
