@@ -65,11 +65,17 @@ class YtDlpPlaylistProbe(
 
         val settings = settingsStore.youtubeSettings.first()
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
+        val quickJsPath = if (YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
+            YtDlpJavaScriptRuntime.quickJsPath(appContext)
+        } else {
+            null
+        }
         val options = YtDlpProbeOptions.build(
             settings = settings,
             pluginDirectories = pluginDirectories.map { it.absolutePath },
             url = policyUrl,
-            playlist = true
+            playlist = true,
+            quickJsPath = quickJsPath
         )
 
         var cookieFile: File? = null
