@@ -84,6 +84,11 @@ class YtDlpDownloadEngine(
             if (settings.extractorArgs.isNotBlank()) add(settings.extractorArgs)
         }.joinToString(";")
         if (extractorArgs.isNotBlank()) request.addOption("--extractor-args", extractorArgs)
+        if (settings.downloadArchive) {
+            val archive = File(appContext.filesDir, "yt-dlp-download-archive.txt")
+            request.addOption("--download-archive", archive.absolutePath)
+        }
+        if (settings.duplicatePolicy == "skip") request.addOption("--no-overwrites")
 
         configureMediaRequest(request, task, settings)
 
