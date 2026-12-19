@@ -14,6 +14,9 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
+import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliCollectionEntry
+import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -121,6 +124,83 @@ class DownloadManager(
         return tasks
     }
 
+    suspend fun enqueueBilibiliPages(
+        urls: List<String>,
+        quality: String,
+        mediaInfo: BiliMediaInfo
+    ): List<DownloadTask> {
+        require(urls.isNotEmpty()) { "请至少选择一个B站分P。" }
+        val links = urls.flatMap(LinkInputParser::extractUrls).distinctBy { identityForBatch(it) }
+        require(links.isNotEmpty() && links.size <= 100) { "B站分P列表无效或超过单次任务上限。" }
+        require(links.all(BiliLinkParser::isBilibiliUrl)) { "分P列表包含非B站链接。" }
+        val tasks = links.map { link ->
+            val pageNumber = runCatching {
+                URI(link).rawQuery.orEmpty().split("&")
+                    .firstOrNull { it.substringBefore("=") == "p" }
+                    ?.substringAfter("=", "")?.toIntOrNull()
+            }.getOrNull() ?: 1
+            val page = mediaInfo.pages.firstOrNull { it.page == pageNumber }
+                ?: throw IllegalArgumentException("所选分P P$pageNumber 已不在当前解析结果中，请重新解析。")
+            val displayTitle = if (mediaInfo.pages.size > 1) {
+                "${mediaInfo.title} - P${page.page} ${page.part}".trim()
+            } else mediaInfo.title
+            newTask(link, quality, null, null).copy(
+                title = displayTitle,
+                coverUrl = mediaInfo.coverUrl,
+                uploader = mediaInfo.uploader,
+                quality = normalizeBilibiliQuality(quality)
+            )
+        }
+        return persistAndSchedule(tasks)
+    }
+
+    suspend fun enqueueBilibiliCollection(
+        entries: List<BiliCollectionEntry>,
+        quality: String,
+        uploader: String?
+    ): List<DownloadTask> {
+        require(entries.isNotEmpty()) { "请至少选择一条B站合集视频。" }
+        val unique = entries.distinctBy { it.aid }
+        require(unique.size <= 500) { "一次最多加入500条B站合集任务，请分批选择。" }
+        val normalizedQuality = normalizeBilibiliQuality(quality)
+        val now = System.currentTimeMillis()
+        val tasks = unique.map { entry ->
+            val id = entry.bvid?.takeIf(String::isNotBlank) ?: "av${entry.aid}"
+            val url = "https://www.bilibili.com/video/$id"
+            DownloadTask(
+                id = UUID.randomUUID().toString(),
+                sourceUrl = url,
+                normalizedUrl = url,
+                title = entry.title,
+                coverUrl = entry.cover,
+                uploader = uploader,
+                sourceType = SourceType.BILIBILI,
+                engineType = EngineType.BILIBILI_NATIVE,
+                status = DownloadStatus.QUEUED,
+                quality = normalizedQuality,
+                createdAt = now,
+                updatedAt = now
+            )
+        }
+        return persistAndSchedule(tasks)
+    }
+
+    private suspend fun persistAndSchedule(tasks: List<DownloadTask>): List<DownloadTask> {
+        require(tasks.isNotEmpty()) { "没有可加入队列的任务。" }
+        repository.createAll(tasks)
+        for (task in tasks) schedule(task.id)
+        return tasks
+    }
+
+    private fun normalizeBilibiliQuality(value: String?): String? {
+        if (value.isNullOrBlank()) return value
+        val qn = value.toIntOrNull() ?: return value
+        return BiliQualityCatalog.fromQn(qn)?.label ?: value
+    }
+
+    private fun identityForBatch(url: String): String =
+        LinkInputParser.extractUrls(url).firstOrNull() ?: url
+
     private fun newTask(normalized: String, quality: String?, formatSelector: String?, mediaMetadata: MediaMetadata?): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
@@ -147,7 +227,8 @@ class DownloadManager(
             sourceType = source,
             engineType = if (source == SourceType.BILIBILI) EngineType.BILIBILI_NATIVE else EngineType.YT_DLP,
             status = DownloadStatus.QUEUED,
-            quality = selectedFormat?.primaryFormat?.height?.let { "${it}P" } ?: quality,
+            quality = selectedFormat?.primaryFormat?.height?.let { "${it}P" }
+                ?: if (source == SourceType.BILIBILI) normalizeBilibiliQuality(quality) else quality,
             format = formatSelector,
             codec = selectedCodec,
             createdAt = now,
