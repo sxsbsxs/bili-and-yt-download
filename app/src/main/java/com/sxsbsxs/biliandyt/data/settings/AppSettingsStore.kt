@@ -9,6 +9,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.URI
 
 private val Context.appSettingsDataStore by preferencesDataStore(name = "app_settings")
@@ -21,6 +23,12 @@ enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
  * Values are normalized at the storage boundary so malformed preferences cannot
  * become arbitrary yt-dlp arguments.
  */
+data class YoutubeCommandTemplate(
+    val id: String,
+    val name: String,
+    val arguments: String
+)
+
 data class YoutubeDownloadSettings(
     val maxConcurrentDownloads: Int = 7,
     val maxConcurrentConnections: Int = 64,
@@ -68,6 +76,8 @@ data class YoutubeDownloadSettings(
     val lyricsProviderOrder: String = "lrclib|lrcred|youtube_music|kugou|netease",
     val burnSubtitles: Boolean = false,
     val burnSubtitlePreset: String = "fast",
+    val commandTemplates: List<YoutubeCommandTemplate> = emptyList(),
+    val selectedCommandTemplateId: String = "",
     val preferredVideoCodec: String = "avc",
     val autoRefreshExpiredUrls: Boolean = true,
     val biliRetryCount: Int = 3,
@@ -100,6 +110,130 @@ data class YoutubeDownloadSettings(
 }
 
 object YoutubeSettingsValidation {
+
+    private val commandFlags = setOf(
+        "--force-ipv4", "--no-check-certificates", "--write-subs",
+        "--write-auto-subs", "--embed-metadata", "--embed-thumbnail",
+        "--write-thumbnail", "--embed-subs", "--embed-chapters",
+        "--no-embed-chapters", "--mtime", "--restrict-filenames",
+        "--no-write-info-json"
+    )
+    private val commandValueOptions = setOf(
+        "--retries", "--fragment-retries", "--socket-timeout",
+        "--concurrent-fragments", "--limit-rate", "--buffer-size",
+        "--format-sort", "--sub-langs", "--audio-format",
+        "--audio-quality", "--sponsorblock-mark"
+    )
+
+    /** Parses a restricted yt-dlp option list. No shell or executable is invoked. */
+    fun parseCommandTemplateArguments(value: String): List<String> {
+        val normalized = value.trim()
+        require(normalized.length <= 600 && normalized.none { it.isISOControl() }) {
+            "命令模板过长或包含控制字符。"
+        }
+        if (normalized.isEmpty()) return emptyList()
+        val tokens = normalized.split(Regex("\\s+"))
+        require(tokens.size <= 40) { "命令模板参数数量过多。" }
+        val result = mutableListOf<String>()
+        var index = 0
+        while (index < tokens.size) {
+            val option = tokens[index]
+            require(option in commandFlags || option in commandValueOptions) {
+                "模板含有不支持的 yt-dlp 参数：" + option
+            }
+            result += option
+            index++
+            if (option in commandValueOptions) {
+                val argument = tokens.getOrNull(index)
+                    ?: throw IllegalArgumentException(option + " 缺少参数值。")
+                require(argument.isNotBlank() && !argument.startsWith("-") &&
+                    argument.matches(Regex("[A-Za-z0-9+.,_:%-]+"))) {
+                    option + " 的参数值无效。"
+                }
+                when (option) {
+                    "--retries", "--fragment-retries" ->
+                        require(argument.toIntOrNull() in 0..100) { option + " 范围为 0 到 100。" }
+                    "--socket-timeout" ->
+                        require(argument.toIntOrNull() in 5..300) { option + " 范围为 5 到 300。" }
+                    "--concurrent-fragments" ->
+                        require(argument.toIntOrNull() in 1..256) { option + " 范围为 1 到 256。" }
+                    "--limit-rate" -> normalizeRate(argument)
+                    "--buffer-size" -> normalizeBuffer(argument)
+                    "--format-sort" ->
+                        require(argument.length <= 160) { "格式排序表达式过长。" }
+                    "--sub-langs" -> normalizeSubtitleLanguages(argument)
+                    "--audio-format" ->
+                        require(argument.lowercase() in YoutubeDownloadSettings.audioFormats) { "音频格式不支持。" }
+                    "--audio-quality" ->
+                        require(argument in YoutubeDownloadSettings.audioQualities) { "音频码率不支持。" }
+                    "--sponsorblock-mark" ->
+                        require(argument.split(",").all {
+                            it in setOf("sponsor", "selfpromo", "interaction", "intro", "outro", "music_offtopic", "preview", "filler")
+                        }) { "SponsorBlock 类别无效。" }
+                }
+                result += argument
+                index++
+            }
+        }
+        return result
+    }
+
+    fun commandTemplateOptions(arguments: String): List<Pair<String, String?>> {
+        val tokens = parseCommandTemplateArguments(arguments)
+        val result = mutableListOf<Pair<String, String?>>()
+        var index = 0
+        while (index < tokens.size) {
+            val option = tokens[index++]
+            if (option in commandValueOptions) result += option to tokens[index++]
+            else result += option to null
+        }
+        return result
+    }
+
+    fun normalizeCommandTemplates(value: List<YoutubeCommandTemplate>): List<YoutubeCommandTemplate> {
+        require(value.size <= 12) { "最多保存 12 个命令模板。" }
+        val names = mutableSetOf<String>()
+        return value.map { template ->
+            val id = template.id.trim()
+            val name = template.name.trim()
+            require(id.matches(Regex("[A-Za-z0-9_-]{8,64}"))) { "命令模板 ID 无效。" }
+            require(name.isNotBlank() && name.length <= 32) { "模板名称必须为 1 到 32 个字符。" }
+            require(names.add(name.lowercase())) { "命令模板名称不能重复。" }
+            val arguments = parseCommandTemplateArguments(template.arguments)
+            require(arguments.isNotEmpty()) { "请至少添加一个模板参数。" }
+            template.copy(name = name, arguments = arguments.joinToString(" "))
+        }
+    }
+
+    fun parseStoredCommandTemplates(value: String?): List<YoutubeCommandTemplate> =
+        runCatching {
+            val array = JSONArray(value ?: "[]")
+            buildList {
+                for (index in 0 until array.length().coerceAtMost(12)) {
+                    val item = array.optJSONObject(index) ?: continue
+                    add(
+                        YoutubeCommandTemplate(
+                            id = item.optString("id"),
+                            name = item.optString("name"),
+                            arguments = item.optString("arguments")
+                        )
+                    )
+                }
+            }.let(::normalizeCommandTemplates)
+        }.getOrDefault(emptyList())
+
+    fun serializeCommandTemplates(value: List<YoutubeCommandTemplate>): String =
+        JSONArray().apply {
+            normalizeCommandTemplates(value).forEach { template ->
+                put(
+                    JSONObject()
+                        .put("id", template.id)
+                        .put("name", template.name)
+                        .put("arguments", template.arguments)
+                )
+            }
+        }.toString()
+
     fun normalizeProxy(value: String): String {
         val proxy = value.trim()
         if (proxy.isEmpty()) return ""

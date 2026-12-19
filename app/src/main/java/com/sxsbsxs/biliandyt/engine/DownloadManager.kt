@@ -339,6 +339,80 @@ class DownloadManager(
         }
     }
 
+    /**
+     * Remove partial files from terminal tasks and orphan partials older than seven days.
+     * Queued, active, merging, and paused tasks are protected to preserve resume data.
+     */
+    suspend fun cleanupTemporaryFiles(staleAfterMillis: Long = 7L * 24 * 60 * 60 * 1000): Int {
+        require(staleAfterMillis >= 24L * 60 * 60 * 1000) {
+            "临时文件保留期限不能少于一天。"
+        }
+        val directory = File(
+            appContext.getExternalFilesDir(null) ?: appContext.filesDir,
+            "downloads"
+        )
+        if (!directory.isDirectory) return 0
+
+        val tasks = repository.observeTasks().first()
+        val tasksById = tasks.associateBy { it.id }
+        val protectedStatuses = setOf(
+            DownloadStatus.PENDING,
+            DownloadStatus.FETCHING_INFO,
+            DownloadStatus.READY,
+            DownloadStatus.QUEUED,
+            DownloadStatus.DOWNLOADING,
+            DownloadStatus.PAUSED,
+            DownloadStatus.MERGING
+        )
+        val protectedIds = tasks.filter { it.status in protectedStatuses }.mapTo(mutableSetOf()) { it.id }
+        var deleted = 0
+
+        tasks.filter {
+            it.status in setOf(DownloadStatus.FAILED, DownloadStatus.CANCELLED, DownloadStatus.COMPLETED)
+        }.forEach { task ->
+            val before = directory.listFiles().orEmpty().count { isTaskPartialFile(it, task.id) }
+            ResumableFileDownloader.cleanupTaskFiles(directory, task.id)
+            val after = directory.listFiles().orEmpty().count { isTaskPartialFile(it, task.id) }
+            deleted += (before - after).coerceAtLeast(0)
+        }
+
+        val staleBefore = System.currentTimeMillis() - staleAfterMillis
+        directory.listFiles().orEmpty().forEach { file ->
+            if (!file.isFile || !isTemporaryPartial(file) || file.lastModified() >= staleBefore) return@forEach
+            val idPrefix = file.name.take(36).takeIf {
+                it.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+            }
+            if (idPrefix != null) {
+                if (idPrefix in protectedIds) return@forEach
+                val task = tasksById[idPrefix]
+                if (task != null && task.status !in setOf(
+                        DownloadStatus.FAILED,
+                        DownloadStatus.CANCELLED,
+                        DownloadStatus.COMPLETED
+                    )
+                ) return@forEach
+            }
+            if (file.delete()) deleted++
+        }
+        return deleted
+    }
+
+    private fun isTaskPartialFile(file: File, taskId: String): Boolean =
+        (file.name.startsWith("$taskId.") || file.name.startsWith("$taskId-")) &&
+            isTemporaryPartial(file)
+
+    private fun isTemporaryPartial(file: File): Boolean =
+        file.name.endsWith(".part") ||
+            file.name.endsWith(".part.meta") ||
+            file.name.endsWith(".part.meta.tmp") ||
+            file.name.endsWith(".ytdl") ||
+            file.name.endsWith(".ytdl.part") ||
+            file.name.endsWith(".temp") ||
+            file.name.endsWith(".temp.part") ||
+            file.name.contains(".part-Frag", ignoreCase = true) ||
+            file.name.contains(".range-") ||
+            file.name.contains(".ranges.tmp")
+
     private suspend fun schedule(
         taskId: String,
         policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP

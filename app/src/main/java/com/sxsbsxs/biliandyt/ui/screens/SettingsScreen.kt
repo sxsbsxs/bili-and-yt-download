@@ -27,8 +27,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
+import java.util.UUID
 import com.sxsbsxs.biliandyt.ui.theme.*
 
 private enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
@@ -63,7 +65,8 @@ fun SettingsScreen(
     biliCookieSaved: Boolean,
     onBiliLogin: () -> Unit,
     onClearBiliCookie: () -> Unit,
-    onImportYoutubeCookies: () -> Unit
+    onImportYoutubeCookies: () -> Unit,
+    onCleanupTemporaryFiles: () -> Unit
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -575,6 +578,100 @@ fun SettingsScreen(
                             Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
                                 modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
                         }
+
+                        SettingsGroup("下载命令模板") {
+                            var templateName by remember { mutableStateOf("") }
+                            var templateArguments by remember { mutableStateOf("") }
+                            var templateError by remember { mutableStateOf<String?>(null) }
+                            Text(
+                                "保存常用 yt-dlp 参数组合并选择一个作为默认模板。只允许安全的下载和媒体参数；不能修改命令执行、输出路径、Cookie、代理或插件目录。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = templateName,
+                                onValueChange = { templateName = it.take(32); templateError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("模板名称") },
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = templateArguments,
+                                onValueChange = { templateArguments = it.take(600); templateError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("参数列表") },
+                                supportingText = { Text("例如：--retries 20 --fragment-retries 20 --concurrent-fragments 32") },
+                                minLines = 2,
+                                maxLines = 4
+                            )
+                            if (templateError != null) {
+                                Text(templateError.orEmpty(), color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        val next = YoutubeSettingsValidation.normalizeCommandTemplates(
+                                            youtubeSettings.commandTemplates + YoutubeCommandTemplate(
+                                                id = UUID.randomUUID().toString(),
+                                                name = templateName,
+                                                arguments = templateArguments
+                                            )
+                                        )
+                                        onYoutubeSettingsChange(
+                                            youtubeSettings.copy(
+                                                commandTemplates = next,
+                                                selectedCommandTemplateId = next.last().id
+                                            )
+                                        )
+                                        templateName = ""
+                                        templateArguments = ""
+                                        templateError = null
+                                    }.onFailure {
+                                        templateError = it.message ?: "模板参数无效"
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = templateName.isNotBlank() && templateArguments.isNotBlank()
+                            ) { Text("保存并启用模板") }
+
+                            if (youtubeSettings.commandTemplates.isEmpty()) {
+                                Text("尚未保存自定义模板。", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                youtubeSettings.commandTemplates.forEach { template ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        RadioButton(
+                                            selected = youtubeSettings.selectedCommandTemplateId == template.id,
+                                            onClick = {
+                                                onYoutubeSettingsChange(
+                                                    youtubeSettings.copy(selectedCommandTemplateId = template.id)
+                                                )
+                                            }
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(template.name, style = MaterialTheme.typography.bodyMedium)
+                                            Text(template.arguments, style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        TextButton(onClick = {
+                                            val remaining = youtubeSettings.commandTemplates.filterNot { it.id == template.id }
+                                            onYoutubeSettingsChange(
+                                                youtubeSettings.copy(
+                                                    commandTemplates = remaining,
+                                                    selectedCommandTemplateId = if (youtubeSettings.selectedCommandTemplateId == template.id) "" else youtubeSettings.selectedCommandTemplateId
+                                                )
+                                            )
+                                        }) { Text("删除") }
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { onYoutubeSettingsChange(youtubeSettings.copy(selectedCommandTemplateId = "")) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("不使用自定义模板") }
+                            }
+                        }
+
                         SettingsGroup("YouTube 下载增强") {
                             SettingsSwitchRow("aria2c 外部下载器", "HTTP/FTP 可用直链交给 Android 原生 aria2c；DASH/HLS 分片仍由 yt-dlp 原生处理。", youtubeSettings.useAria2c) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(useAria2c = it))
@@ -635,6 +732,17 @@ fun SettingsScreen(
                             InfoRow("下载记录", "${taskCount} 条")
                             InfoRow("账号凭证", "使用 Android Keystore 加密")
                             InfoRow("日志", "不会主动记录 Cookie 或密码")
+                        }
+                        SettingsGroup("临时文件管理") {
+                            Text(
+                                "只清理失败/取消任务残留的分片，以及七天以上且不属于活动或暂停任务的孤儿临时文件。不会删除已完成媒体或可恢复的断点。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = onCleanupTemporaryFiles,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("清理临时文件") }
                         }
                     }
                     SettingsPage.UPDATING -> {

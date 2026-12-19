@@ -126,6 +126,13 @@ class YtDlpDownloadEngine(
         if (settings.duplicatePolicy == "skip") request.addOption("--no-overwrites")
 
         configureMediaRequest(request, task, settings)
+        settings.commandTemplates.firstOrNull { it.id == settings.selectedCommandTemplateId }
+            ?.let { template ->
+                YoutubeSettingsValidation.commandTemplateOptions(template.arguments).forEach { (option, argument) ->
+                    if (argument == null) request.addOption(option)
+                    else request.addOption(option, argument)
+                }
+            }
 
         if (settings.restrictFilenames) {
             request.addOption("--restrict-filenames")

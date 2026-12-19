@@ -43,7 +43,11 @@ class AppSettingsStoreTest {
                 lyricsEmbed = false,
                 lyricsSaveLrc = true,
                 burnSubtitles = true,
-                burnSubtitlePreset = "veryfast"
+                burnSubtitlePreset = "veryfast",
+                commandTemplates = listOf(
+                    YoutubeCommandTemplate("template-0001", "稳定网络", "--retries 20 --force-ipv4")
+                ),
+                selectedCommandTemplateId = "template-0001"
             )
         )
 
@@ -68,6 +72,9 @@ class AppSettingsStoreTest {
         assertTrue(reopened.youtubeSettings.first().lyricsSaveLrc)
         assertTrue(reopened.youtubeSettings.first().burnSubtitles)
         assertEquals("veryfast", reopened.youtubeSettings.first().burnSubtitlePreset)
+        assertEquals("template-0001", reopened.youtubeSettings.first().commandTemplates.single().id)
+        assertEquals("稳定网络", reopened.youtubeSettings.first().commandTemplates.single().name)
+        assertEquals("template-0001", reopened.youtubeSettings.first().selectedCommandTemplateId)
 
         reopened.setWifiOnly(false)
         assertFalse(reopened.wifiOnly.first())
@@ -164,6 +171,20 @@ class AppSettingsStoreTest {
         assertEquals("line", YoutubeSettingsValidation.normalizeLyricsLevel("invalid"))
         assertEquals("fast", YoutubeSettingsValidation.normalizeBurnSubtitlePreset("invalid"))
         assertEquals("lrclib|netease", YoutubeSettingsValidation.normalizeLyricsOrder("lrclib|unsupported|netease"))
+    }
+
+    @Test
+    fun commandTemplateArgumentsUseSafeAllowlist() {
+        assertEquals(
+            listOf("--retries", "20", "--force-ipv4"),
+            YoutubeSettingsValidation.parseCommandTemplateArguments("--retries 20 --force-ipv4")
+        )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.parseCommandTemplateArguments("--exec echo")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.parseCommandTemplateArguments("--plugin-dirs /tmp")
+        }
     }
 
     @Test

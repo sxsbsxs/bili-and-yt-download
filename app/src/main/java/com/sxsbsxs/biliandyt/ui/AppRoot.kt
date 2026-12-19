@@ -319,6 +319,18 @@ private fun AppContent(
                         },
                         onImportYoutubeCookies = {
                             cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+                        },
+                        onCleanupTemporaryFiles = {
+                            runAction {
+                                val removed = withContext(Dispatchers.IO) {
+                                    manager.cleanupTemporaryFiles()
+                                }
+                                message = if (removed > 0) {
+                                    "已清理 " + removed + " 个临时文件；活动任务和暂停断点均已保留。"
+                                } else {
+                                    "没有需要清理的临时文件。"
+                                }
+                            }
                         }
                     )
                 SubPage.FORMATS -> FormatSelectionScreen(
