@@ -43,18 +43,18 @@ class DownloadManager(
     }
 
     /** Every extracted link is persisted and scheduled as an independent task. */
-    suspend fun enqueueAll(input: String): List<DownloadTask> {
+    suspend fun enqueueAll(input: String, quality: String? = null): List<DownloadTask> {
         val links = LinkInputParser.extractUrls(input)
         require(links.isNotEmpty()) {
             "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
         }
-        val tasks = links.map(::newTask)
+        val tasks = links.map { newTask(it, quality) }
         repository.createAll(tasks)
         tasks.forEach { schedule(it.id) }
         return tasks
     }
 
-    private fun newTask(normalized: String): DownloadTask {
+    private fun newTask(normalized: String, quality: String?): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
             BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
@@ -70,6 +70,7 @@ class DownloadManager(
             sourceType = source,
             engineType = if (source == SourceType.BILIBILI) EngineType.BILIBILI_NATIVE else EngineType.YT_DLP,
             status = DownloadStatus.QUEUED,
+            quality = quality,
             createdAt = now,
             updatedAt = now
         )
