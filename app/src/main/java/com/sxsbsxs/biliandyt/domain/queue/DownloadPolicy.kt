@@ -1,0 +1,2 @@
+package com.sxsbsxs.biliandyt.domain.queue
+data class DownloadPolicy(val maxConcurrent:Int=3,val wifiOnly:Boolean=false,val maxBytesPerSecond:Long=0,val retryFailed:Boolean=true) { init { require(maxConcurrent in 1..8);require(maxBytesPerSecond>=0) };fun allowsNetwork(isWifi:Boolean)=!wifiOnly||isWifi }
