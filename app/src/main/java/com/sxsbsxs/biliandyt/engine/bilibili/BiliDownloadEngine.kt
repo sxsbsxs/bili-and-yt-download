@@ -17,6 +17,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.ReturnCode
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
 import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
@@ -47,7 +49,7 @@ class BiliDownloadEngine(
         val sourceUrl = extractVideoUrl(task.sourceUrl)
         val video = resolveVideo(sourceUrl)
         val playUrl = try {
-            resolveProgressiveUrl(video.aid, video.cid, task.quality)
+            resolvePlayUrl(video.aid, video.cid, task.quality)
         } catch (failure: Exception) {
             // Bilibili increasingly returns DASH-only streams. Let yt-dlp select both
             // tracks and perform the merge instead of creating a video-only file.
@@ -63,6 +65,9 @@ class BiliDownloadEngine(
         }
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
+        if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
+            return@withContext downloadDashAndMux(task, video, playUrl, directory, onProgress)
+        }
         val output = File(directory, buildFileName(video.title, video.aid))
         if (output.exists() && !output.delete()) throw IllegalStateException("无法覆盖已有文件")
         val total = playUrl.segments.sumOf { it.size }
@@ -172,7 +177,7 @@ class BiliDownloadEngine(
         )
     }
 
-    private fun resolveProgressiveUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
+    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?): PlayUrl {
         val requested = requestedQuality?.uppercase().orEmpty()
         val parsedQn = requested.filter { it.isDigit() }.toIntOrNull()
         val qn = when {
@@ -194,24 +199,96 @@ class BiliDownloadEngine(
             .addQueryParameter("avid", aid.toString())
             .addQueryParameter("cid", cid.toString())
             .addQueryParameter("qn", qn.toString())
-            .addQueryParameter("fnval", "0")
+            .addQueryParameter("fnval", "4048")
+            .addQueryParameter("fnver", "0")
             .addQueryParameter("fourk", "1")
             .build()
         val json = apiJson(url)
         val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
         val durl = data.optJSONArray("durl")
-            ?: throw UnsupportedOperationException(
-                "该视频仅返回DASH分离音视频流，当前原生引擎尚未接入音视频合并，已停止下载以避免生成无声文件"
-            )
-        val segments = (0 until durl.length()).mapNotNull { index ->
-            durl.optJSONObject(index)?.let { item ->
-                val streamUrl = item.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                    ?: item.optJSONArray("backup_url")?.optString(0)?.takeIf { it.startsWith("http") }
-                streamUrl?.let { Segment(it, item.optLong("size").coerceAtLeast(0L)) }
+        val segments = (0 until (durl?.length() ?: 0)).mapNotNull { index ->
+            durl?.optJSONObject(index)?.let { item ->
+                item.streamUrl()?.let { Segment(it, item.optLong("size").coerceAtLeast(0L)) }
             }
         }
-        if (segments.isEmpty()) throw IllegalStateException("B站未返回可下载的视频流")
-        return PlayUrl(segments)
+        if (segments.isNotEmpty()) return PlayUrl(segments = segments)
+        val dash = data.optJSONObject("dash")
+            ?: throw IllegalStateException("B站没有返回可用的DURL或DASH媒体流")
+        val videos = dash.optJSONArray("video")
+        val audios = dash.optJSONArray("audio")
+        val selectedVideo = (0 until (videos?.length() ?: 0))
+            .mapNotNull { videos?.optJSONObject(it) }
+            .maxByOrNull { it.optInt("id") }
+            ?: throw IllegalStateException("B站DASH没有返回视频轨道")
+        val selectedAudio = (0 until (audios?.length() ?: 0))
+            .mapNotNull { audios?.optJSONObject(it) }
+            .maxByOrNull { it.optLong("bandwidth") }
+            ?: throw IllegalStateException("B站DASH没有返回音频轨道")
+        val videoTrack = selectedVideo.streamUrl()?.let { Segment(it, selectedVideo.optLong("size").coerceAtLeast(0L)) }
+            ?: throw IllegalStateException("B站视频轨道地址为空")
+        val audioTrack = selectedAudio.streamUrl()?.let { Segment(it, selectedAudio.optLong("size").coerceAtLeast(0L)) }
+            ?: throw IllegalStateException("B站音频轨道地址为空")
+        return PlayUrl(emptyList(), videoTrack, audioTrack)
+    }
+
+    private suspend fun downloadDashAndMux(
+        task: DownloadTask,
+        video: Video,
+        playUrl: PlayUrl,
+        directory: File,
+        onProgress: suspend (EngineProgress) -> Unit
+    ): EngineResult {
+        val videoTrack = requireNotNull(playUrl.dashVideo)
+        val audioTrack = requireNotNull(playUrl.dashAudio)
+        val output = File(directory, buildFileName(video.title, video.aid))
+        val videoFile = File(directory, task.id + ".video.m4s")
+        val audioFile = File(directory, task.id + ".audio.m4s")
+        output.delete()
+        videoFile.delete()
+        audioFile.delete()
+        var downloaded = 0L
+        val total = (videoTrack.size + audioTrack.size).takeIf { it > 0L }
+        val startedAt = System.nanoTime()
+        suspend fun fetchTrack(track: Segment, target: File) {
+            client.newCall(request(track.url, video.referer)).execute().use { response ->
+                if (!response.isSuccessful) throw IllegalStateException("B站DASH轨道下载失败：HTTP " + response.code)
+                val body = response.body ?: throw IllegalStateException("B站DASH轨道响应为空")
+                body.byteStream().use { input ->
+                    target.outputStream().buffered().use { sink ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            sink.write(buffer, 0, count)
+                            downloaded += count
+                            val elapsed = ((System.nanoTime() - startedAt) / 1_000_000_000.0).coerceAtLeast(0.001)
+                            onProgress(EngineProgress(downloaded, total, (downloaded / elapsed).toLong()))
+                        }
+                    }
+                }
+            }
+            check(target.isFile && target.length() > 0L) { "B站DASH轨道下载结果为空" }
+        }
+        try {
+            fetchTrack(videoTrack, videoFile)
+            fetchTrack(audioTrack, audioFile)
+            val session = FFmpegKit.executeWithArguments(
+                arrayOf(
+                    "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,
+                    "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
+                    "-movflags", "+faststart", output.absolutePath
+                )
+            )
+            if (!ReturnCode.isSuccess(session.returnCode)) {
+                throw IllegalStateException("FFmpeg音视频封装失败：" + (session.failStackTrace ?: session.returnCode))
+            }
+            check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效MP4文件" }
+            onProgress(EngineProgress(downloaded, total ?: downloaded, 0L, 100f))
+            return EngineResult(output.absolutePath)
+        } finally {
+            videoFile.delete()
+            audioFile.delete()
+        }
     }
 
     private suspend fun downloadWithYtDlp(
@@ -278,6 +355,12 @@ class BiliDownloadEngine(
         }
     }
 
+    private fun JSONObject.streamUrl(): String? =
+        optString("baseUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?: optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?: optJSONArray("backupUrl")?.optString(0)?.takeIf { it.startsWith("http") }
+            ?: optJSONArray("backup_url")?.optString(0)?.takeIf { it.startsWith("http") }
+
     private fun apiJson(url: HttpUrl): JSONObject {
         val request = Request.Builder()
             .url(url)
@@ -318,7 +401,11 @@ class BiliDownloadEngine(
 
     private data class Video(val aid: Long, val cid: Long, val title: String, val referer: String)
     private data class Segment(val url: String, val size: Long)
-    private data class PlayUrl(val segments: List<Segment>)
+    private data class PlayUrl(
+        val segments: List<Segment>,
+        val dashVideo: Segment? = null,
+        val dashAudio: Segment? = null
+    )
 
     private companion object {
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
