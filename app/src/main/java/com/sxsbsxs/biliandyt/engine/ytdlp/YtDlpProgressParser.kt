@@ -9,7 +9,7 @@ data class ParsedYtDlpProgress(
     val merging: Boolean = false
 )
 
-/** Parses yt-dlp progress lines without confusing the total-size token for transferred bytes. */
+/** Parses both common yt-dlp progress layouts and derives bytes from percentage when needed. */
 object YtDlpProgressParser {
     private val percentPattern = Regex("""(?i)(\d+(?:\.\d+)?)%""")
     private val speedPattern = Regex("""(?i)([~]?\d+(?:\.\d+)?)\s*(B|KiB|MiB|GiB|KB|MB|GB)/s""")
@@ -17,16 +17,29 @@ object YtDlpProgressParser {
     private val sizePairPattern = Regex(
         """(?i)[~]?([\d.]+)\s*(B|KiB|MiB|GiB|KB|MB|GB)\s+of\s+[~]?([\d.]+)\s*(B|KiB|MiB|GiB|KB|MB|GB)"""
     )
+    private val totalOnlyPattern = Regex(
+        """(?i)\bof\s+[~]?([\d.]+)\s*(B|KiB|MiB|GiB|KB|MB|GB)\b"""
+    )
 
     fun parse(line: String): ParsedYtDlpProgress {
         val percent = percentPattern.find(line)?.groupValues?.get(1)
             ?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 100f)
-        val sizePair = sizePairPattern.find(line)
-        val downloaded = sizePair?.let { match ->
+
+        val pair = sizePairPattern.find(line)
+        val pairDownloaded = pair?.let { match ->
             byteCount(match.groupValues[1].toDoubleOrNull() ?: return@let null, match.groupValues[2])
         }
-        val total = sizePair?.let { match ->
+        val pairTotal = pair?.let { match ->
             byteCount(match.groupValues[3].toDoubleOrNull() ?: return@let null, match.groupValues[4])
+        }
+        val totalOnly = if (pair == null) totalOnlyPattern.find(line) else null
+        val total = pairTotal ?: totalOnly?.let { match ->
+            byteCount(match.groupValues[1].toDoubleOrNull() ?: return@let null, match.groupValues[2])
+        }
+        val downloaded = pairDownloaded ?: if (total != null && percent != null) {
+            (total.toDouble() * percent / 100.0).toLong().coerceAtLeast(0L)
+        } else {
+            null
         }
         val speed = speedPattern.find(line)?.let { match ->
             byteCount(match.groupValues[1].removePrefix("~").toDoubleOrNull() ?: return@let null, match.groupValues[2])
