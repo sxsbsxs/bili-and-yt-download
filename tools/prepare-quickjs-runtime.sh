@@ -27,11 +27,6 @@ if ! command -v cmake >/dev/null 2>&1; then
   echo "CMake is required to compile QuickJS-NG." >&2
   exit 1
 fi
-if ! command -v ninja >/dev/null 2>&1; then
-  echo "Ninja is required to compile QuickJS-NG." >&2
-  exit 1
-fi
-
 if [[ ! -d "$SOURCE_DIR/.git" ]]; then
   mkdir -p "$(dirname "$SOURCE_DIR")"
   git clone --no-checkout "$UPSTREAM_URL" "$SOURCE_DIR"
@@ -46,7 +41,7 @@ for ABI in "${ABIS[@]}"; do
   OUTPUT_DIR="$APP_DIR/src/main/jniLibs/$ABI"
   mkdir -p "$OUTPUT_DIR"
 
-  cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" -G Ninja \
+  cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM="android-$MIN_ANDROID_API" \
