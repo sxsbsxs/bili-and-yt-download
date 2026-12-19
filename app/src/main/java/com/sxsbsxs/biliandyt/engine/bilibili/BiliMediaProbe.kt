@@ -116,15 +116,8 @@ class BiliMediaProbe(
                     loginMap[qn] ?: (BiliQualityCatalog.fromQn(qn)?.premium == true))
             }
             if (qualities.isEmpty()) {
-                val cause = lastPlayUrlFailure
-                val detail = when (cause) {
-                    is BiliApiException -> cause.message
-                    else -> cause?.message
-                }
                 throw IllegalStateException(
-                    detail?.takeIf(String::isNotBlank)
-                        ?: "B站没有返回可确认的可用画质列表。请检查登录状态、视频权限或稍后重试。",
-                    cause
+                    "B站没有返回可确认的可用画质列表。请检查登录状态、视频权限或稍后重试。"
                 )
             }
 
