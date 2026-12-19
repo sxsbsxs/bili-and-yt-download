@@ -105,13 +105,13 @@ fun FormatSelectionScreen(
                 ) {
                     Text(if (links.size > 1) "批量下载来源" else "下载来源", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "\${links.size} 条有效链接",
+                        "${links.size} 条有效链接",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                     links.take(4).forEachIndexed { index, link ->
                         Text(
-                            "\${index + 1}. $link",
+                            "${index + 1}. $link",
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -119,7 +119,7 @@ fun FormatSelectionScreen(
                     }
                     if (links.size > 4) {
                         Text(
-                            "另有 \${links.size - 4} 条链接",
+                            "另有 ${links.size - 4} 条链接",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -275,7 +275,7 @@ fun FormatSelectionScreen(
         item {
             PrimaryButton(
                 if (probeUrl != null) "加入下载队列" else if (links.size > 1) {
-                    "加入 \${links.size} 条任务 · $selectedQuality"
+                    "加入 ${links.size} 条任务 · $selectedQuality"
                 } else {
                     "开始下载 · $selectedQuality"
                 },
@@ -308,7 +308,7 @@ private fun YoutubeMediaSummary(media: MediaMetadata) {
             }
             val duration = media.durationSeconds?.let(::durationLabel) ?: "时长未知"
             Text(
-                "$duration · \${media.formats.size} 个源站格式 · \${media.subtitles.size} 种字幕语言",
+                "$duration · ${media.formats.size} 个源站格式 · ${media.subtitles.size} 种字幕语言",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

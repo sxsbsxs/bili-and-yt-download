@@ -53,7 +53,7 @@ class YtDlpMetadataProbe(
                     if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
                         cookieFile = File(
                             appContext.cacheDir,
-                            "youtube-probe-\${UUID.randomUUID()}.cookies.txt"
+                            "youtube-probe-${UUID.randomUUID()}.cookies.txt"
                         ).apply {
                             writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
                             setReadable(false, false)
@@ -123,7 +123,7 @@ class YtDlpMetadataProbe(
                     if (start.isNaN() || end.isNaN() || start < 0 || end < start) continue
                     add(
                         MediaChapter(
-                            title = item.optString("title").ifBlank { "章节 \${index + 1}" },
+                            title = item.optString("title").ifBlank { "章节 ${index + 1}" },
                             startSeconds = start,
                             endSeconds = end
                         )
