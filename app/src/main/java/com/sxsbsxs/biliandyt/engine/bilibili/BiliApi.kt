@@ -90,8 +90,7 @@ class BiliApi(
         // simultaneously removes try_look and lowers qn to 64 (720P).
         val fallbackQn = if (requestedQn > 64) 64 else requestedQn
         // Refresh the key once only for WBI/signature-related API rejection codes.
-        val refreshWbiKey = firstFailure is BiliApiException &&
-            firstFailure.apiCode in setOf(-403, -352)
+        val refreshWbiKey = (firstFailure as? BiliApiException)?.apiCode in setOf(-403, -352)
 
         try {
             val fallback = requestPlayUrl(
@@ -257,6 +256,13 @@ class BiliApi(
 
         @Volatile
         private var cachedMixinKeyAt: Long = 0L
+
+        internal fun resetWbiCacheForTests() {
+            synchronized(WBI_CACHE_LOCK) {
+                cachedMixinKey = null
+                cachedMixinKeyAt = 0L
+            }
+        }
 
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
