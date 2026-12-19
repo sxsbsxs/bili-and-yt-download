@@ -48,8 +48,18 @@ class BiliDownloadEngine(
         val video = resolveVideo(sourceUrl)
         val playUrl = try {
             resolveProgressiveUrl(video.aid, video.cid, task.quality)
-        } catch (unsupported: UnsupportedOperationException) {
-            return@withContext downloadWithYtDlp(task, sourceUrl, video.title, onProgress)
+        } catch (failure: Exception) {
+            // Bilibili increasingly returns DASH-only streams. Let yt-dlp select both
+            // tracks and perform the merge instead of creating a video-only file.
+            return@withContext try {
+                downloadWithYtDlp(task, sourceUrl, video.title, onProgress)
+            } catch (fallbackFailure: Exception) {
+                fallbackFailure.addSuppressed(failure)
+                throw IllegalStateException(
+                    "B站原生流解析和DASH合并均失败：${fallbackFailure.message ?: "未知错误"}",
+                    fallbackFailure
+                )
+            }
         }
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
@@ -166,11 +176,12 @@ class BiliDownloadEngine(
         val requested = requestedQuality?.uppercase().orEmpty()
         val parsedQn = requested.filter { it.isDigit() }.toIntOrNull()
         val qn = when (parsedQn) {
-            16, 32, 64, 80, 112, 116, 120, 125, 126, 127 -> parsedQn
-            1080 -> 112
-            720 -> 80
-            480 -> 64
-            360 -> 32
+            16, 32, 64, 74, 80, 112, 116, 120, 125, 126, 127 -> parsedQn
+            1080 -> 80
+            1080 + 1 -> 112
+            720 -> 64
+            480 -> 32
+            360 -> 16
             else -> 80
         }
         val url = HttpUrl.Builder()
@@ -244,7 +255,17 @@ class BiliDownloadEngine(
     }
 
     private fun formatSelector(quality: String?): String {
-        val height = quality?.filter { it.isDigit() }?.toIntOrNull()
+        val raw = quality?.filter { it.isDigit() }?.toIntOrNull()
+        val height = when (raw) {
+            16 -> 360
+            32 -> 480
+            64, 74 -> 720
+            80, 112, 116 -> 1080
+            120 -> 2160
+            125, 126 -> 2160
+            127 -> 4320
+            else -> raw
+        }
         return if (height != null && height in 144..4320) {
             "bestvideo[height<=$height]+bestaudio/best[height<=$height]/best"
         } else {
