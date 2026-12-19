@@ -176,17 +176,40 @@ class DownloadManager(
     ): List<DownloadTask> {
         require(entries.isNotEmpty()) { "请至少选择一条B站合集视频。" }
         val unique = entries.distinctBy { it.aid }
-        require(unique.size <= 500) { "一次最多加入500条B站合集任务，请分批选择。" }
         val normalizedQuality = normalizeBilibiliQuality(quality)
+        val expanded = unique.flatMap { entry ->
+            val bvid = entry.bvid?.takeIf(String::isNotBlank)
+            if (bvid != null) {
+                require(bvid.matches(Regex("BV[0-9A-Za-z]{10}"))) {
+                    "合集包含无效的B站BV号。"
+                }
+            }
+            (1..entry.pageCount.coerceAtLeast(1)).map { page ->
+                val videoId = bvid ?: "av${entry.aid}"
+                val url = buildString {
+                    append("https://www.bilibili.com/video/")
+                    append(videoId)
+                    if (page > 1) append("?p=$page")
+                }
+                val displayTitle = if (entry.pageCount > 1) {
+                    "${entry.title} - P$page"
+                } else {
+                    entry.title
+                }
+                Triple(entry, url, displayTitle)
+            }
+        }
+        require(expanded.isNotEmpty()) { "B站合集没有可下载的视频。" }
+        require(expanded.size <= 500) {
+            "所选合集展开后超过500个下载任务，请减少勾选范围后分批下载。"
+        }
         val now = System.currentTimeMillis()
-        val tasks = unique.map { entry ->
-            val id = entry.bvid?.takeIf(String::isNotBlank) ?: "av${entry.aid}"
-            val url = "https://www.bilibili.com/video/$id"
+        val tasks = expanded.map { (entry, url, displayTitle) ->
             DownloadTask(
                 id = UUID.randomUUID().toString(),
                 sourceUrl = url,
                 normalizedUrl = url,
-                title = entry.title,
+                title = displayTitle,
                 coverUrl = entry.cover,
                 uploader = uploader,
                 sourceType = SourceType.BILIBILI,
