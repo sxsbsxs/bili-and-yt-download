@@ -73,6 +73,16 @@ def _patched_cli_to_opts(cli_flags):
             index += 1
             continue
 
+        if flag == "--js-runtimes":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --js-runtimes")
+            runtime, separator, runtime_path = flags[index + 1].partition(":")
+            if runtime != "quickjs" or not separator or not runtime_path:
+                raise ValueError("Only an explicit quickjs runtime path is supported")
+            opts["js_runtimes"] = {"quickjs": {"path": runtime_path}}
+            index += 2
+            continue
+
         if flag in boolean_flags:
             opts[boolean_flags[flag]] = True
             index += 1
