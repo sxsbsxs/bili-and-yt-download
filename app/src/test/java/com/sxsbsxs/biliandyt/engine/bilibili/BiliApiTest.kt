@@ -1,12 +1,12 @@
 package com.sxsbsxs.biliandyt.engine.bilibili
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.robolectric.RobolectricTestRunner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(RobolectricTestRunner::class)
 class BiliApiTest {
     @Test
     fun mapsAuthenticationAndPermissionErrors() {
