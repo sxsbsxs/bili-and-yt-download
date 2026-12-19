@@ -33,7 +33,9 @@ class AppSettingsStoreTest {
                 writeSubtitles = true,
                 subtitleLanguages = "all",
                 proxy = "socks5://127.0.0.1:1080",
-                restrictFilenames = true
+                restrictFilenames = true,
+                fetchPotPolicy = "never",
+                youtubeOutputTemplate = "%(uploader).30B_%(title).120B"
             )
         )
 
@@ -48,6 +50,8 @@ class AppSettingsStoreTest {
         assertEquals("all", reopened.youtubeSettings.first().subtitleLanguages)
         assertTrue(reopened.youtubeSettings.first().writeSubtitles)
         assertTrue(reopened.youtubeSettings.first().restrictFilenames)
+        assertEquals("never", reopened.youtubeSettings.first().fetchPotPolicy)
+        assertEquals("%(uploader).30B_%(title).120B", reopened.youtubeSettings.first().youtubeOutputTemplate)
 
         reopened.setWifiOnly(false)
         assertFalse(reopened.wifiOnly.first())
@@ -124,6 +128,16 @@ class AppSettingsStoreTest {
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             YoutubeSettingsValidation.normalizeSubtitleLanguages("zh-Hans --exec")
+        }
+    }
+
+    @Test
+    fun youtubeOutputTemplatesRejectPathTraversalAndInvalidPoTokenPolicies() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizeYoutubeOutputTemplate("../outside/%(title)s")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizeFetchPotPolicy("execute")
         }
     }
 

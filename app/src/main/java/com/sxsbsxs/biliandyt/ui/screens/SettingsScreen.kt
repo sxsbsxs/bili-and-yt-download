@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,23 +14,30 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.ui.theme.*
 
 private enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
-    ACCOUNTS("账号与登录", "管理 Bilibili 和 YouTube 登录状态", Icons.Outlined.AccountCircle),
-    DOWNLOAD("下载偏好", "清晰度、并发连接与默认行为", Icons.Outlined.Download),
-    APPEARANCE("外观", "主题与强调色", Icons.Outlined.Palette),
-    ADVANCED("高级", "本地数据与诊断", Icons.Outlined.Tune),
-    ABOUT("关于", "版本与开源信息", Icons.Outlined.Info)
+    ACCOUNTS("账号与登录", "Bilibili 扫码、YouTube Cookie 与账号状态", Icons.Outlined.AccountCircle),
+    DOWNLOAD("下载任务", "最高画质、并发、队列与重复下载", Icons.Outlined.Download),
+    NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Tune),
+    PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.Info),
+    FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Info),
+    ADVANCED("高级解析", "YouTube 客户端、PO Token 与 Extractor 参数", Icons.Outlined.Tune),
+    APPEARANCE("外观与交互", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
+    UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Info),
+    ABOUT("关于", "项目、引擎和许可信息", Icons.Outlined.Info)
 }
 
 @Composable
@@ -55,6 +63,9 @@ fun SettingsScreen(
     onImportYoutubeCookies: () -> Unit
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     BackHandler { if (page != null) page = null else onBack() }
 
     Column(Modifier.fillMaxSize()) {
@@ -83,18 +94,43 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (page == null) {
-                SettingsSectionTitle("账号")
-                SettingsEntry(
-                    SettingsPage.ACCOUNTS,
-                    "${if (biliCookieSaved) "Bilibili 已登录" else "Bilibili 未登录"} · ${if (youtubeCookieSaved) "YouTube 已登录" else "YouTube 未登录"}"
-                ) { page = SettingsPage.ACCOUNTS }
-
-                SettingsSectionTitle("下载与媒体")
-                SettingsEntry(SettingsPage.DOWNLOAD, "画质、并发、媒体格式、字幕与网络参数") { page = SettingsPage.DOWNLOAD }
-
-                SettingsSectionTitle("应用")
-                listOf(SettingsPage.APPEARANCE, SettingsPage.ADVANCED, SettingsPage.ABOUT).forEach { entry ->
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("搜索设置：代理、字幕、文件名、主题……") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
+                    },
+                    shape = MaterialTheme.shapes.large
+                )
+                val matches: (SettingsPage) -> Boolean = {
+                    searchQuery.isBlank() ||
+                        (it.title + " " + it.subtitle).contains(searchQuery.trim(), ignoreCase = true)
+                }
+                SettingsSectionTitle("下载设置")
+                listOf(SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
+                    SettingsPage.FOLDERS, SettingsPage.ADVANCED).filter(matches).forEach { entry ->
                     SettingsEntry(entry, entry.subtitle) { page = entry }
+                }
+                SettingsSectionTitle("账号与应用")
+                listOf(SettingsPage.ACCOUNTS, SettingsPage.APPEARANCE, SettingsPage.UPDATING,
+                    SettingsPage.ABOUT).filter(matches).forEach { entry ->
+                    SettingsEntry(
+                        entry,
+                        if (entry == SettingsPage.ACCOUNTS) {
+                            "${if (biliCookieSaved) "Bilibili 已登录" else "Bilibili 未登录"} · ${if (youtubeCookieSaved) "YouTube 已登录" else "YouTube 未登录"}"
+                        } else entry.subtitle
+                    ) { page = entry }
+                }
+                val allPages = listOf(SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
+                    SettingsPage.FOLDERS, SettingsPage.ADVANCED, SettingsPage.ACCOUNTS,
+                    SettingsPage.APPEARANCE, SettingsPage.UPDATING, SettingsPage.ABOUT)
+                if (allPages.none(matches)) {
+                    Text("没有找到匹配的设置项", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(20.dp))
             } else {
@@ -168,8 +204,184 @@ fun SettingsScreen(
                             SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(notifyOnCompletion = it))
                             }
+                            SettingsSwitchRow("下载归档", "记录已成功下载的视频，之后可跳过重复项目。", youtubeSettings.downloadArchive) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
+                            }
+                            Text("重复任务策略", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("overwrite" to "覆盖", "skip" to "跳过", "rename" to "另存副本").forEach { (value, label) ->
+                                    FilterChip(selected = youtubeSettings.duplicatePolicy == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(duplicatePolicy = value)) },
+                                        label = { Text(label) })
+                                }
+                            }
                         }
-                        SettingsGroup("Bilibili 下载行为") {
+
+
+                        SettingsGroup("同时运行的下载任务") {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("同时运行的任务", style = MaterialTheme.typography.bodyMedium)
+                                    Text("控制同时运行的下载任务数量。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(concurrentDraft.toInt().toString(), style = MaterialTheme.typography.titleLarge)
+                            }
+                            Slider(
+                                value = concurrentDraft,
+                                onValueChange = { concurrentDraft = it },
+                                onValueChangeFinished = {
+                                    val value = concurrentDraft.toInt().coerceIn(1, 8)
+                                    if (value != youtubeSettings.maxConcurrentDownloads) {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentDownloads = value))
+                                    }
+                                },
+                                valueRange = 1f..8f,
+                                steps = 6
+                            )
+                        }
+
+
+
+
+
+
+
+                    }
+                    SettingsPage.FOLDERS -> {
+                        SettingsGroup("当前保存位置") {
+                            InfoRow("应用下载目录",
+                                context.getExternalFilesDir("downloads")?.absolutePath ?: context.filesDir.absolutePath)
+                            Text("当前版本仍使用应用专属目录。公共目录选择器尚未接入，因此这里不会显示一个无法生效的目录选择开关。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                                                SettingsGroup("Bilibili 文件名模板") {
+                            var videoTemplate by remember(youtubeSettings.biliVideoNameTemplate) { mutableStateOf(youtubeSettings.biliVideoNameTemplate) }
+                            var audioTemplate by remember(youtubeSettings.biliAudioNameTemplate) { mutableStateOf(youtubeSettings.biliAudioNameTemplate) }
+                            var mixedTemplate by remember(youtubeSettings.biliMixedNameTemplate) { mutableStateOf(youtubeSettings.biliMixedNameTemplate) }
+                            OutlinedTextField(videoTemplate, { videoTemplate = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("视频模板") }, supportingText = { Text("可用占位符：{视频标题}、{分P标题}") })
+                            OutlinedTextField(audioTemplate, { audioTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音频模板") })
+                            OutlinedTextField(mixedTemplate, { mixedTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音视频模板") })
+                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(
+                                biliVideoNameTemplate = videoTemplate, biliAudioNameTemplate = audioTemplate, biliMixedNameTemplate = mixedTemplate
+                            )) }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
+                            Text("容器扩展名", style = MaterialTheme.typography.titleSmall)
+                            Text("由 Bilibili 本次返回的真实媒体容器决定（MP4 / FLV / TS 等）。不提供只改扩展名的伪转换，避免文件后缀与实际封装不一致。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                                                SettingsGroup("文件名") {
+                            SettingsSwitchRow("限制文件名字符", "使用兼容性更好的文件名。",
+                                youtubeSettings.restrictFilenames) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
+                            }
+                        }
+                        SettingsGroup("YouTube 文件名模板") {
+                            var outputTemplate by remember(youtubeSettings.youtubeOutputTemplate) {
+                                mutableStateOf(youtubeSettings.youtubeOutputTemplate)
+                            }
+                            var outputTemplateError by remember { mutableStateOf<String?>(null) }
+                            OutlinedTextField(
+                                value = outputTemplate,
+                                onValueChange = { outputTemplate = it; outputTemplateError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("输出模板") },
+                                singleLine = true,
+                                isError = outputTemplateError != null,
+                                supportingText = {
+                                    Text(outputTemplateError ?: "支持 yt-dlp 字段，例如 %(title).150B 或 %(uploader).30B - %(title).150B；不允许路径分隔符。")
+                                }
+                            )
+                            Button(onClick = {
+                                runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(outputTemplate) }
+                                    .onSuccess {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(youtubeOutputTemplate = it))
+                                        outputTemplate = it
+                                        outputTemplateError = null
+                                    }
+                                    .onFailure { outputTemplateError = it.message ?: "文件名模板无效" }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("保存 YouTube 文件名模板") }
+                        }
+                    }
+                    SettingsPage.NETWORK -> {
+                        SettingsGroup("网络类型") {
+                            SettingsSwitchRow("允许计费网络",
+                                "关闭后只在非计费网络运行；“仅 Wi-Fi 下载”优先级更高。",
+                                youtubeSettings.meteredNetworks) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(meteredNetworks = it))
+                            }
+                        }
+                        var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
+                        var proxyError by remember { mutableStateOf<String?>(null) }
+                                                SettingsGroup("YouTube 网络连接（应用内代理）") {
+                            OutlinedTextField(
+                                value = proxyDraft,
+                                onValueChange = { proxyDraft = it; proxyError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("代理地址") },
+                                placeholder = { Text("http://主机:端口 或 socks5://主机:端口") },
+                                supportingText = { Text("支持 HTTP、HTTPS、SOCKS5。填写可访问 YouTube 的代理服务器地址；代理会同时用于视频解析、播放列表读取和下载。留空为直连。应用不内置代理服务器。") },
+                                singleLine = true
+                            )
+                            if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
+                            Button(
+                                onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeProxy(proxyDraft) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(proxy = it))
+                                            proxyDraft = it
+                                            proxyError = null
+                                        }
+                                        .onFailure { proxyError = it.message ?: "代理地址无效" }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存代理") }
+                            Text(if (youtubeSettings.proxy.isBlank()) "当前为直连模式" else "应用内代理已配置：${youtubeSettings.proxy}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                                                SettingsGroup("传输与重试") {
+                            Text("分片并发：${youtubeSettings.maxConcurrentConnections}", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.maxConcurrentConnections.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = it.toInt().coerceIn(1,256))) },
+                                valueRange = 1f..256f)
+                            Text("下载重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.retries.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
+                                valueRange = 0f..100f, steps = 99)
+                            Text("分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.fragmentRetries.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
+                                valueRange = 0f..100f, steps = 99)
+                            Text("Socket 超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
+                                valueRange = 5f..300f, steps = 58)
+                            SettingsSwitchRow("强制 IPv4", "禁用 IPv6 地址解析尝试。", youtubeSettings.forceIpv4) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
+                            }
+                            SettingsSwitchRow("忽略 TLS 证书校验", "降低连接安全性；仅在证书环境异常时启用。", youtubeSettings.noCheckCertificates) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = it))
+                            }
+                            var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
+                            var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
+                            OutlinedTextField(rate, { rate = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("速度上限") }, placeholder = { Text("例如 2M，留空不限速") }, singleLine = true)
+                            OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
+                            Button(onClick = { runCatching {
+                                YoutubeSettingsValidation.normalizeRate(rate)
+                                YoutubeSettingsValidation.normalizeBuffer(buffer)
+                            }.onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim())) }
+                             .onFailure { /* Invalid values are not persisted. */ } }, modifier = Modifier.fillMaxWidth()) { Text("保存传输参数") }
+                        }
+                    }
+                    SettingsPage.PROCESSING -> {
+                                                SettingsGroup("Bilibili 下载行为") {
                             Text("以下选项保存为默认值；只有引擎已实现的选项才会参与下载，不会把未支持的功能伪装成已生效。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -198,46 +410,7 @@ fun SettingsScreen(
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(biliRetryCount = it.toInt())) },
                                 valueRange = 0f..20f, steps = 19)
                         }
-                        SettingsGroup("Bilibili 文件名模板") {
-                            var videoTemplate by remember(youtubeSettings.biliVideoNameTemplate) { mutableStateOf(youtubeSettings.biliVideoNameTemplate) }
-                            var audioTemplate by remember(youtubeSettings.biliAudioNameTemplate) { mutableStateOf(youtubeSettings.biliAudioNameTemplate) }
-                            var mixedTemplate by remember(youtubeSettings.biliMixedNameTemplate) { mutableStateOf(youtubeSettings.biliMixedNameTemplate) }
-                            OutlinedTextField(videoTemplate, { videoTemplate = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("视频模板") }, supportingText = { Text("可用占位符：{视频标题}、{分P标题}") })
-                            OutlinedTextField(audioTemplate, { audioTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音频模板") })
-                            OutlinedTextField(mixedTemplate, { mixedTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音视频模板") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(
-                                biliVideoNameTemplate = videoTemplate, biliAudioNameTemplate = audioTemplate, biliMixedNameTemplate = mixedTemplate
-                            )) }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
-                            Text("容器扩展名", style = MaterialTheme.typography.titleSmall)
-                            Text("由 Bilibili 本次返回的真实媒体容器决定（MP4 / FLV / TS 等）。不提供只改扩展名的伪转换，避免文件后缀与实际封装不一致。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        SettingsGroup("同时运行的下载任务") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("同时运行的任务", style = MaterialTheme.typography.bodyMedium)
-                                    Text("控制同时运行的下载任务数量。",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Text(concurrentDraft.toInt().toString(), style = MaterialTheme.typography.titleLarge)
-                            }
-                            Slider(
-                                value = concurrentDraft,
-                                onValueChange = { concurrentDraft = it },
-                                onValueChangeFinished = {
-                                    val value = concurrentDraft.toInt().coerceIn(1, 8)
-                                    if (value != youtubeSettings.maxConcurrentDownloads) {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentDownloads = value))
-                                    }
-                                },
-                                valueRange = 1f..8f,
-                                steps = 6
-                            )
-                        }
-                        SettingsGroup("媒体格式") {
+                                                SettingsGroup("媒体格式") {
                             Text("下载类型", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 FilterChip(
@@ -285,84 +458,13 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("字幕") {
+                                                SettingsGroup("字幕") {
                             SettingsSwitchRow("保存可用字幕", "保存视频源站提供的手动字幕文件。",
                                 youtubeSettings.writeSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(writeSubtitles = it, subtitleLanguages = "all"))
                             }
                         }
-                        var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
-                        var proxyError by remember { mutableStateOf<String?>(null) }
-                        SettingsGroup("YouTube 网络连接（应用内代理）") {
-                            OutlinedTextField(
-                                value = proxyDraft,
-                                onValueChange = { proxyDraft = it; proxyError = null },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("代理地址") },
-                                placeholder = { Text("http://主机:端口 或 socks5://主机:端口") },
-                                supportingText = { Text("支持 HTTP、HTTPS、SOCKS5。填写可访问 YouTube 的代理服务器地址；代理会同时用于视频解析、播放列表读取和下载。留空为直连。应用不内置代理服务器。") },
-                                singleLine = true
-                            )
-                            if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall)
-                            Button(
-                                onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeProxy(proxyDraft) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(proxy = it))
-                                            proxyDraft = it
-                                            proxyError = null
-                                        }
-                                        .onFailure { proxyError = it.message ?: "代理地址无效" }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存代理") }
-                            Text(if (youtubeSettings.proxy.isBlank()) "当前为直连模式" else "应用内代理已配置：${youtubeSettings.proxy}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        SettingsGroup("文件名") {
-                            SettingsSwitchRow("限制文件名字符", "使用兼容性更好的文件名。",
-                                youtubeSettings.restrictFilenames) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
-                            }
-                        }
-                        SettingsGroup("传输与重试") {
-                            Text("分片并发：${youtubeSettings.maxConcurrentConnections}", style = MaterialTheme.typography.bodyMedium)
-                            Slider(value = youtubeSettings.maxConcurrentConnections.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = it.toInt().coerceIn(1,256))) },
-                                valueRange = 1f..256f)
-                            Text("下载重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
-                            Slider(value = youtubeSettings.retries.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
-                                valueRange = 0f..100f, steps = 99)
-                            Text("分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
-                            Slider(value = youtubeSettings.fragmentRetries.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
-                                valueRange = 0f..100f, steps = 99)
-                            Text("Socket 超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
-                            Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
-                                valueRange = 5f..300f, steps = 58)
-                            SettingsSwitchRow("强制 IPv4", "禁用 IPv6 地址解析尝试。", youtubeSettings.forceIpv4) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
-                            }
-                            SettingsSwitchRow("忽略 TLS 证书校验", "降低连接安全性；仅在证书环境异常时启用。", youtubeSettings.noCheckCertificates) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = it))
-                            }
-                            var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
-                            var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
-                            OutlinedTextField(rate, { rate = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("速度上限") }, placeholder = { Text("例如 2M，留空不限速") }, singleLine = true)
-                            OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
-                            Button(onClick = { runCatching {
-                                YoutubeSettingsValidation.normalizeRate(rate)
-                                YoutubeSettingsValidation.normalizeBuffer(buffer)
-                            }.onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim())) }
-                             .onFailure { /* Invalid values are not persisted. */ } }, modifier = Modifier.fillMaxWidth()) { Text("保存传输参数") }
-                        }
-                        SettingsGroup("媒体处理") {
+                                                SettingsGroup("媒体处理") {
                             SettingsSwitchRow("嵌入媒体元数据", "将标题、上传者等信息写入媒体文件。", youtubeSettings.embedMetadata) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(embedMetadata = it))
                             }
@@ -396,39 +498,6 @@ fun SettingsScreen(
                             Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(subtitleLang) }
                                 .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it)) } },
                                 modifier = Modifier.fillMaxWidth()) { Text("保存字幕语言") }
-                        }
-                        SettingsGroup("YouTube 高级解析") {
-                            Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
-                            FlowRowCompat {
-                                YoutubeDownloadSettings.playerClients.forEach { client ->
-                                    FilterChip(selected = youtubeSettings.playerClient == client,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(playerClient = client)) },
-                                        label = { Text(client) })
-                                }
-                            }
-                            SettingsSwitchRow("SponsorBlock 章节处理", "请求 yt-dlp SponsorBlock 集成；不保证每个视频均有标记。",
-                                youtubeSettings.sponsorBlock) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
-                            }
-                            var categories by remember(youtubeSettings.sponsorBlockCategories) { mutableStateOf(youtubeSettings.sponsorBlockCategories) }
-                            OutlinedTextField(categories, { categories = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("SponsorBlock 类别") }, supportingText = { Text("逗号分隔：sponsor,selfpromo,interaction,intro,outro 等") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlockCategories = categories)) },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存 SponsorBlock 类别") }
-                            var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
-                            OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
-                            Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(extractorArgs) }
-                                .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) } },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存 Extractor 参数") }
-                            var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
-                            OutlinedTextField(sort, { sort = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
-                            SettingsSwitchRow("下载归档", "启用后记录已下载视频，避免重复抓取。", youtubeSettings.downloadArchive) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
-                            }
                         }
                     }
                     SettingsPage.APPEARANCE -> {
@@ -465,10 +534,68 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.ADVANCED -> {
+                                                SettingsGroup("YouTube 高级解析") {
+                            Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                YoutubeDownloadSettings.playerClients.forEach { client ->
+                                    FilterChip(selected = youtubeSettings.playerClient == client,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(playerClient = client)) },
+                                        label = { Text(client) })
+                                }
+                            }
+                            SettingsSwitchRow("SponsorBlock 章节处理", "请求 yt-dlp SponsorBlock 集成；不保证每个视频均有标记。",
+                                youtubeSettings.sponsorBlock) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
+                            }
+                            var categories by remember(youtubeSettings.sponsorBlockCategories) { mutableStateOf(youtubeSettings.sponsorBlockCategories) }
+                            OutlinedTextField(categories, { categories = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("SponsorBlock 类别") }, supportingText = { Text("逗号分隔：sponsor,selfpromo,interaction,intro,outro 等") })
+                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlockCategories = categories)) },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存 SponsorBlock 类别") }
+                            var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
+                            OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
+                            Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(extractorArgs) }
+                                .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) } },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存 Extractor 参数") }
+                            var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
+                            OutlinedTextField(sort, { sort = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
+                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
+                            SettingsSwitchRow("下载归档", "启用后记录已下载视频，避免重复抓取。", youtubeSettings.downloadArchive) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
+                            }
+                        }
+                        SettingsGroup("PO Token 获取策略") {
+                            Text("策略", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("auto" to "自动", "always" to "始终尝试", "never" to "禁用").forEach { (value, label) ->
+                                    FilterChip(selected = youtubeSettings.fetchPotPolicy == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(fetchPotPolicy = value)) },
+                                        label = { Text(label) })
+                                }
+                            }
+                            Text("使用 yt-dlp 原生 fetch_pot 策略。自动获取需要可用的 PO Token Provider；当前安装包尚未内置 Provider，因此这里不代表已经具备完整自动生成能力。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         SettingsGroup("本机数据") {
                             InfoRow("下载记录", "${taskCount} 条")
                             InfoRow("账号凭证", "使用 Android Keystore 加密")
                             InfoRow("日志", "不会主动记录 Cookie 或密码")
+                        }
+                    }
+                    SettingsPage.UPDATING -> {
+                        SettingsGroup("应用更新") {
+                            InfoRow("更新来源", "应用版本由本项目 GitHub Actions 构建并发布。")
+                            TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/releases") },
+                                modifier = Modifier.fillMaxWidth()) { Text("打开 GitHub Releases") }
+                        }
+                        SettingsGroup("yt-dlp 组件") {
+                            InfoRow("更新方式", "yt-dlp 与 Python 运行时随安装包提供；独立在线更新及组件包管理尚未接入。")
+                            TextButton(onClick = { uriHandler.openUri("https://github.com/yt-dlp/yt-dlp/releases") },
+                                modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") }
                         }
                     }
                     SettingsPage.ABOUT -> {
@@ -502,8 +629,13 @@ private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Un
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(page.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp))
+            Surface(modifier = Modifier.size(42.dp), shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(page.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp))
+                }
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(page.title, style = MaterialTheme.typography.titleMedium)
                 Text(summary, style = MaterialTheme.typography.bodySmall,
