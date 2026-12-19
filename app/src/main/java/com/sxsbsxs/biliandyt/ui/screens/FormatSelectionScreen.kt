@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionInfo
+import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import com.sxsbsxs.biliandyt.engine.LinkInputParser
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoice
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
@@ -132,7 +133,14 @@ fun FormatSelectionScreen(
                         result.pages.firstOrNull { it.page == result.currentPage }?.page
                             ?: result.pages.first().page
                     )
-                    selectedBiliQn = result.qualities.firstOrNull()?.qn ?: -1
+                    val preferredQn = BiliQualityCatalog.fromSelection(defaultQuality)?.qn ?: 80
+                    selectedBiliQn = result.qualities.firstOrNull { it.qn == preferredQn }?.qn
+                        ?: result.qualities
+                            .filter { it.qn <= preferredQn }
+                            .maxByOrNull { BiliQualityCatalog.fromQn(it.qn)?.minHeight ?: 0 }
+                            ?.qn
+                        ?: result.qualities.firstOrNull()?.qn
+                        ?: -1
                 }
                 .onFailure { biliMediaError = it.message ?: "B站视频解析失败" }
             probingBiliMedia = false
