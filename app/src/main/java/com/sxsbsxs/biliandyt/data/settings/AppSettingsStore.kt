@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import java.net.URI
 
 private val Context.appSettingsDataStore by preferencesDataStore(name = "app_settings")
+private val ACCENT_KEYS = setOf("bilibili-pink", "bilibili-blue", "indigo")
 
 enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
 
@@ -34,10 +35,6 @@ data class YoutubeDownloadSettings(
         val containers = setOf("mp4", "mkv", "webm")
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
-    }
-
-    private companion object {
-        val ACCENT_KEYS = setOf("bilibili-pink", "bilibili-blue", "indigo")
     }
 }
 
