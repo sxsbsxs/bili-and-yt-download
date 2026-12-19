@@ -332,17 +332,10 @@ private fun AppContent(
                     MainTab.HOME -> HomeScreen(
                         url = url,
                         onUrlChange = { url = it },
-                        tasks = tasks,
-                        message = null,
                         onAdd = {
                             pendingInput = url
                             subPage = SubPage.FORMATS
-                        },
-                        onQueue = { selectedTab = MainTab.QUEUE },
-                        onBiliLogin = { subPage = SubPage.BILI_LOGIN },
-                        onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
-                        biliLoginSaved = biliCookieSaved,
-                        youtubeLoginSaved = youtubeCookieSaved
+                        }
                     )
 
                     MainTab.DOWNLOADS -> DownloadsScreen(
