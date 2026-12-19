@@ -47,11 +47,20 @@ fun FormatSelectionScreen(
     val youtubeUrl = remember(links) {
         links.singleOrNull()?.takeIf(::isYoutubeUrl)
     }
-    val playlistUrl = remember(youtubeUrl) {
-        youtubeUrl?.takeIf(::hasPlaylistId)
+    var youtubeScope by remember(youtubeUrl) {
+        mutableStateOf(
+            if (youtubeUrl != null && hasPlaylistId(youtubeUrl) && !hasVideoId(youtubeUrl)) {
+                "PLAYLIST"
+            } else {
+                "VIDEO"
+            }
+        )
     }
-    val probeUrl = remember(youtubeUrl, playlistUrl) {
-        youtubeUrl?.takeIf { playlistUrl == null }
+    val playlistUrl = remember(youtubeUrl, youtubeScope) {
+        youtubeUrl?.takeIf { hasPlaylistId(it) && youtubeScope == "PLAYLIST" }
+    }
+    val probeUrl = remember(youtubeUrl, youtubeScope) {
+        youtubeUrl?.takeIf { youtubeScope == "VIDEO" }
     }
 
     var media by remember(probeUrl) { mutableStateOf<MediaMetadata?>(null) }
@@ -156,6 +165,26 @@ fun FormatSelectionScreen(
                             "另有 ${links.size - 4} 条链接",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        if (youtubeUrl != null && hasPlaylistId(youtubeUrl) && hasVideoId(youtubeUrl)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("下载范围", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = youtubeScope == "VIDEO",
+                            onClick = { youtubeScope = "VIDEO" },
+                            label = { Text("仅当前视频") }
+                        )
+                        FilterChip(
+                            selected = youtubeScope == "PLAYLIST",
+                            onClick = { youtubeScope = "PLAYLIST" },
+                            label = { Text("整个播放列表") }
                         )
                     }
                 }
@@ -406,12 +435,12 @@ private fun PlaylistEntryRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Surface(
-        Modifier.fillMaxWidth(),
+        onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        onClick = { onCheckedChange(!checked) }
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -538,6 +567,20 @@ private fun hasPlaylistId(value: String): Boolean =
     runCatching {
         URI(value).rawQuery.orEmpty().split("&").any { part ->
             part.substringBefore("=") == "list" && part.substringAfter("=", "").isNotBlank()
+        }
+    }.getOrDefault(false)
+
+private fun hasVideoId(value: String): Boolean =
+    runCatching {
+        val uri = URI(value)
+        val host = uri.host.orEmpty().lowercase()
+        if (host == "youtu.be") {
+            uri.path.orEmpty().substringAfterLast('/').matches(Regex("[A-Za-z0-9_-]{6,64}"))
+        } else {
+            uri.rawQuery.orEmpty().split("&").any { part ->
+                part.substringBefore("=") == "v" &&
+                    part.substringAfter("=", "").matches(Regex("[A-Za-z0-9_-]{6,64}"))
+            }
         }
     }.getOrDefault(false)
 
