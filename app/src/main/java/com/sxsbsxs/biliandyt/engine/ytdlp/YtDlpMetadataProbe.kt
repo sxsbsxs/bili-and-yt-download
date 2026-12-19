@@ -48,7 +48,19 @@ class YtDlpMetadataProbe(
             "extract_flat" to false,
             "ignoreerrors" to false
         )
+        options["retries"] = settings.retries
+        options["fragment_retries"] = settings.fragmentRetries
+        options["socket_timeout"] = settings.socketTimeoutSeconds
+        if (settings.forceIpv4) options["forceipv4"] = true
+        if (settings.noCheckCertificates) options["nocheckcertificate"] = true
         if (settings.proxy.isNotBlank()) options["proxy"] = settings.proxy
+        val extractorArgs = buildList {
+            if (settings.playerClient != "default") add("youtube:player_client=${settings.playerClient}")
+            if (settings.extractorArgs.isNotBlank()) add(settings.extractorArgs)
+        }.joinToString(";")
+        if (extractorArgs.isNotBlank()) options["extractor_args"] = mapOf(
+            extractorArgs.substringBefore(':') to extractorArgs.substringAfter(':')
+        )
 
         var cookieFile: File? = null
         try {
