@@ -47,6 +47,8 @@ class YtDlpDownloadEngine(
             .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
             .addOption("--newline")
+            // Applies to HLS/DASH fragment streams; plain HTTP files may not be splittable.
+            .addOption("--concurrent-fragments", settings.maxConcurrentConnections.toString())
 
         configureMediaRequest(request, task, settings)
 
