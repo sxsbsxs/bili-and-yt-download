@@ -381,10 +381,13 @@ class BiliDownloadEngine(
         .get()
         .build()
 
-    private fun buildFileName(title: String, aid: Long): String {
+    private fun buildFileName(title: String, aid: Long, extension: String = "mp4"): String {
         val safe = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
             .trim().trim('.').take(100).ifBlank { "bilibili_video" }
-        return "av${aid}-${safe}.mp4"
+        val safeExtension = extension.lowercase().takeIf {
+            it in setOf("mp4", "flv", "ts", "m4s", "blv")
+        } ?: "mp4"
+        return "av${aid}-${safe}.${safeExtension}"
     }
 
     private fun uniqueOutputFile(directory: File, fileName: String, taskId: String): File {
