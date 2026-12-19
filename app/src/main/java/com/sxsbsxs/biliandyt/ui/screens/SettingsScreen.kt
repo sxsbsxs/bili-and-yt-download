@@ -34,6 +34,7 @@ private enum class SettingsPage(val title: String, val subtitle: String, val ico
 
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     taskCount: Int,
     themeMode: AppThemeMode,
     onThemeChange: (AppThemeMode) -> Unit,
@@ -63,6 +64,9 @@ fun SettingsScreen(
         ) {
             if (page != null) {
                 TextButton(onClick = { page = null }) { Text("返回") }
+                Spacer(Modifier.width(8.dp))
+            } else {
+                TextButton(onClick = onBack) { Text("返回") }
                 Spacer(Modifier.width(8.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
