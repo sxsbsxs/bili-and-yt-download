@@ -145,7 +145,9 @@ class BiliDownloadEngine(
         val page = (0 until (pages?.length() ?: 0))
             .mapNotNull { pages?.optJSONObject(it) }
             .firstOrNull { it.optInt("page", 1) == requestedPage }
-            ?: pages?.optJSONObject(0)
+        if (pages != null && page == null) {
+            throw IllegalArgumentException("B站视频不存在P$requestedPage，请重新解析视频分P。")
+        }
         val cid = page?.optLong("cid")?.takeIf { it > 0L } ?: data.optLong("cid")
         if (cid <= 0L) throw IllegalStateException("B站视频信息缺少CID")
         val title = data.optString("title", "bilibili_video").ifBlank { "bilibili_video" }
@@ -215,7 +217,7 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val output = File(directory, buildFileName(video.title, video.aid))
+        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid), task.id)
         val videoFile = File(directory, task.id + ".video.m4s.part")
         val audioFile = File(directory, task.id + ".audio.m4s.part")
         val total = (videoTrack.size + audioTrack.size).takeIf { it > 0L }
@@ -283,10 +285,26 @@ class BiliDownloadEngine(
         cookieVault.read(CookieAccount.BILIBILI)?.takeIf { it.isNotBlank() }?.let {
             request.addOption("--add-header", "Cookie: $it")
         }
-        val callback = DownloadProgressCallback { percent, _, _ ->
-            val value = percent.takeIf { it.isFinite() }?.coerceIn(0f, 100f) ?: 0f
+        val callback = DownloadProgressCallback { progress, _, line ->
+            val parsed = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpProgressParser.parse(line.orEmpty())
+            val percent = parsed.percent
+                ?: progress.takeIf { it.isFinite() }?.coerceIn(0f, 100f)
+                ?: 0f
+            val total = parsed.totalBytes
+            val downloaded = parsed.downloadedBytes
+                ?: total?.let { (it * percent / 100f).toLong() }
+                ?: 0L
+            val phase = if (parsed.merging) EnginePhase.MERGING else EnginePhase.TRANSFERRING
             kotlinx.coroutines.runBlocking {
-                onProgress(EngineProgress(0L, null, 0L, value))
+                onProgress(
+                    EngineProgress(
+                        downloadedBytes = downloaded,
+                        totalBytes = total,
+                        bytesPerSecond = parsed.bytesPerSecond ?: 0L,
+                        progressPercent = percent,
+                        phase = phase
+                    )
+                )
             }
         }
         val response = try {
@@ -302,7 +320,7 @@ class BiliDownloadEngine(
             ?.maxByOrNull { it.lastModified() }
             ?: throw IllegalStateException("yt-dlp已结束，但没有找到合并后的文件")
         if (output.length() <= 0L) throw IllegalStateException("合并后的文件为空")
-        onProgress(EngineProgress(output.length(), output.length(), 0L, 100f))
+        onProgress(EngineProgress(output.length(), output.length(), 0L, 100f, EnginePhase.POST_PROCESSING))
         return EngineResult(output.absolutePath)
     }
 
@@ -356,8 +374,10 @@ class BiliDownloadEngine(
 
     private fun uniqueOutputFile(directory: File, fileName: String, taskId: String): File {
         val candidate = File(directory, fileName)
-        if (!candidate.exists()) return candidate
-        return File(directory, candidate.nameWithoutExtension + "-" + taskId.take(8) + "." + candidate.extension)
+        return File(
+            directory,
+            candidate.nameWithoutExtension + "-" + taskId.take(8) + "." + candidate.extension
+        )
     }
 
     private data class Video(val aid: Long, val cid: Long, val title: String, val referer: String)
