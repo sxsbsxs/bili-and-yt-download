@@ -245,6 +245,20 @@ fun FormatSelectionScreen(
     }
 
     val choices = remember(media) { media?.let { YtDlpFormatChoices.from(it.formats) }.orEmpty() }
+    val visibleChoices = remember(choices, downloadSettings.downloadMode) {
+        choices.filter { choice ->
+            if (downloadSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
+                choice.kind == com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+            } else {
+                choice.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+            }
+        }
+    }
+    LaunchedEffect(downloadSettings.downloadMode) {
+        // A format selected for video must never silently survive an audio-only
+        // mode switch (or vice versa).
+        selectedSelector = null
+    }
     val selectedPlaylistEntries = remember(playlist, selectedEntryIds) {
         playlist?.entries?.filter { it.id in selectedEntryIds }.orEmpty()
     }
@@ -653,12 +667,12 @@ fun FormatSelectionScreen(
                                 }
                             }
                         }
-                        if (choices.isNotEmpty()) {
+                        if (visibleChoices.isNotEmpty()) {
                             Text(
-                                "手动选择 · ${choices.size} 种可用格式",
+                                "手动选择 · ${visibleChoices.size} 种可用格式",
                                 style = MaterialTheme.typography.titleSmall
                             )
-                            choices.forEach { choice ->
+                            visibleChoices.forEach { choice ->
                                 YoutubeFormatRow(
                                     choice = choice,
                                     selected = selectedSelector == choice.selector
@@ -746,7 +760,7 @@ fun FormatSelectionScreen(
                         val formatLabel = if (selectedSelector == null) {
                             "自动最佳画质"
                         } else {
-                            choices.firstOrNull { it.selector == selectedSelector }?.displayName ?: "手动格式"
+                            visibleChoices.firstOrNull { it.selector == selectedSelector }?.displayName ?: "手动格式"
                         }
                         "加入下载队列 · $formatLabel"
                     } else if (links.size > 1) "加入 ${links.size} 条任务"
