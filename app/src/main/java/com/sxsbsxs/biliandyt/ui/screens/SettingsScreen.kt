@@ -44,6 +44,9 @@ fun SettingsScreen(
     youtubeCookieSaved: Boolean,
     onYoutubeLogin: () -> Unit,
     onClearYoutubeCookie: () -> Unit,
+    biliCookieSaved: Boolean,
+    onBiliLogin: () -> Unit,
+    onClearBiliCookie: () -> Unit,
     onImportYoutubeCookies: () -> Unit
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
@@ -405,8 +408,21 @@ fun SettingsScreen(
 
                     SettingsPage.ACCOUNTS -> {
                         SettingsGroup("Bilibili") {
-                            InfoRow("登录状态", "扫码登录流程尚未接入")
-                            InfoRow("凭证存储", "使用本机 Android Keystore 加密存储")
+                            InfoRow("登录状态", if (biliCookieSaved) "已保存本机登录凭证" else "未登录")
+                            InfoRow("凭证存储", "使用本机 Android Keystore AES-GCM 加密")
+                            Text(
+                                "登录只提供账号本身有权访问的内容和画质；不会绕过大会员、付费或区域权限。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onBiliLogin, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (biliCookieSaved) "重新扫码登录 Bilibili" else "扫码登录 Bilibili")
+                            }
+                            if (biliCookieSaved) {
+                                TextButton(onClick = onClearBiliCookie, modifier = Modifier.fillMaxWidth()) {
+                                    Text("清除 Bilibili 登录凭证")
+                                }
+                            }
                         }
                         SettingsGroup("YouTube") {
                             InfoRow(
