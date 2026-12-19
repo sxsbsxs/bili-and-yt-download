@@ -4,6 +4,18 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import com.sxsbsxs.biliandyt.security.BiliQrLoginService
+import com.sxsbsxs.biliandyt.security.BiliQrState
+import com.sxsbsxs.biliandyt.security.BiliQrChallenge
+import com.sxsbsxs.biliandyt.security.YoutubeWebViewCookieExporter
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,47 +27,84 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.sxsbsxs.biliandyt.ui.components.*
 
 @Composable
-fun BiliQrLoginScreen(onBack: () -> Unit, onManualImport: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ 返回") }
-            Text("Bilibili 登录", style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.height(10.dp))
-        Surface(
-            Modifier.size(272.dp),
-            shape = MaterialTheme.shapes.large,
-            color = Color.White,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text("QR", style = MaterialTheme.typography.displayLarge, color = Color(0xFF222222))
-                    Text("等待二维码服务接入", style = MaterialTheme.typography.labelMedium, color = Color.DarkGray)
+fun BiliQrLoginScreen(onBack: () -> Unit, onLogin: (String) -> Unit, service: BiliQrLoginService) {
+    var reload by remember { mutableIntStateOf(0) }
+    var challenge by remember { mutableStateOf<BiliQrChallenge?>(null) }
+    var status by remember { mutableStateOf("正在申请二维码…") }
+    var expired by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(reload) {
+        challenge = null
+        expired = false
+        error = null
+        status = "正在申请二维码…"
+        try {
+            val next = withContext(kotlinx.coroutines.Dispatchers.IO) { service.generate() }
+            challenge = next
+            status = "请使用哔哩哔哩手机客户端扫描二维码。"
+            repeat(90) {
+                delay(2_000)
+                val result = withContext(kotlinx.coroutines.Dispatchers.IO) { service.poll(next) }
+                status = result.message
+                when (result.state) {
+                    BiliQrState.WAITING -> Unit
+                    BiliQrState.SCANNED -> status = "已扫码，请在手机上确认登录。"
+                    BiliQrState.EXPIRED -> {
+                        expired = true
+                        return@LaunchedEffect
+                    }
+                    BiliQrState.SUCCESS -> {
+                        onLogin(requireNotNull(result.cookie))
+                        return@LaunchedEffect
+                    }
                 }
             }
+            expired = true
+            status = "二维码等待超时，请重新生成。"
+        } catch (failure: Exception) {
+            error = failure.message ?: "B站二维码登录失败"
+            expired = true
         }
-        Text("二维码登录", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "当前页面为 UI 占位；不会伪造二维码或登录成功状态。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-            Text("状态：等待二维码服务", Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+
+    val qrBitmap = remember(challenge) {
+        challenge?.let { item ->
+            runCatching {
+                val matrix = QRCodeWriter().encode(item.url, BarcodeFormat.QR_CODE, 720, 720)
+                Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888).apply {
+                    for (x in 0 until 720) for (y in 0 until 720) {
+                        setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                    }
+                }
+            }.getOrNull()
         }
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ 返回") }
+            Text("Bilibili 扫码登录", style = MaterialTheme.typography.titleLarge)
+        }
+        Surface(Modifier.size(272.dp), shape = MaterialTheme.shapes.large, color = Color.White,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            if (qrBitmap != null) {
+                Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Bilibili 登录二维码",
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(12.dp))
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+        }
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        Text("登录凭证使用 Android Keystore 加密后保存在本机。二维码有效期约 3 分钟。",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1f))
-        SecondaryButton("手动导入 Cookie", onManualImport, Modifier.fillMaxWidth())
+        if (expired) PrimaryButton("重新生成二维码", { reload++ }, Modifier.fillMaxWidth())
+        SecondaryButton("取消", onBack, Modifier.fillMaxWidth())
     }
 }
-
 @Composable
 fun YoutubeCookieLoginScreen(
     onBack: () -> Unit,
@@ -119,13 +168,13 @@ fun YoutubeCookieLoginScreen(
                     "保存登录状态",
                     onClick = {
                         CookieManager.getInstance().flush()
-                        val cookie = CookieManager.getInstance()
-                            .getCookie("https://www.youtube.com")
-                            .orEmpty()
-                            .trim()
-                        if (cookie.isBlank()) {
-                            saveError = "没有读取到 YouTube Cookie。请确认已完成登录，并等待页面加载后重试。"
-                        } else {
+                        val cookie = runCatching {
+                            YoutubeWebViewCookieExporter.export(CookieManager.getInstance())
+                        }.getOrElse {
+                            saveError = it.message ?: "没有读取到有效的 YouTube 登录 Cookie。"
+                            ""
+                        }
+                        if (cookie.isNotBlank()) {
                             saveError = null
                             onSave(cookie)
                         }
