@@ -107,9 +107,17 @@ class ResumableFileDownloaderTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("abcdefghij"))
         val target = temporaryFolder.newFile("task.video.part")
         target.writeText("abcd")
+        val sourceUrl = server.url("/media").toString()
+        val metadata = Properties().apply {
+            // A valid URL association is required before existing partial bytes may be resumed.
+            setProperty("url", sourceUrl)
+        }
+        FileOutputStream(File(target.parentFile, target.name + ".meta")).use {
+            metadata.store(it, "test")
+        }
 
         ResumableFileDownloader(okhttp3.OkHttpClient()).download(
-            urls = listOf(server.url("/media").toString()),
+            urls = listOf(sourceUrl),
             target = target,
             expectedBytes = 10L,
             referer = "https://www.bilibili.com/",
