@@ -21,6 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.sxsbsxs.biliandyt.ui.theme.BilibiliPink
+import com.sxsbsxs.biliandyt.ui.theme.YouTubeRed
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.SourceType
@@ -63,7 +67,7 @@ fun AppTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 @Composable
 fun AppIconButton(symbol: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    IconButton(onClick, modifier.size(if(compact) 36.dp else 48.dp)) { Text(symbol, style=MaterialTheme.typography.titleLarge, color=MaterialTheme.colorScheme.onSurface, modifier=Modifier, maxLines=1) }
+    IconButton(onClick, modifier.size(if(compact) 36.dp else 48.dp).semantics { contentDescription = description }) { Text(symbol, style=MaterialTheme.typography.titleLarge, color=MaterialTheme.colorScheme.onSurface, maxLines=1) }
 }
 
 @Composable
@@ -73,7 +77,7 @@ fun AppFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 fun QualityChip(label: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
-    FilterChip(selected=selected, onClick=onClick, enabled=enabled, label={ Text(label, maxLines=1) }, modifier=modifier.heightIn(min=36.dp), shape=PillShape, border=if(selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else FilterChipDefaults.filterChipBorder(enabled, selected))
+    FilterChip(selected=selected, onClick=onClick, enabled=enabled, label={ Text(label, maxLines=1) }, modifier=modifier.heightIn(min=36.dp), shape=PillShape, border=if(selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null)
 }
 
 @Composable
@@ -103,7 +107,7 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
         Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.width(72.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text(if(task.sourceType==SourceType.BILIBILI) "B站" else if(task.sourceType==SourceType.YOUTUBE) "YT" else "WEB", style=MaterialTheme.typography.labelSmall, color=if(task.sourceType==SourceType.BILIBILI) androidx.compose.ui.graphics.Color(0xFFFB7299) else if(task.sourceType==SourceType.YOUTUBE) androidx.compose.ui.graphics.Color(0xFFFF0033) else MaterialTheme.colorScheme.primary)
+                    Text(if(task.sourceType==SourceType.BILIBILI) "B站" else if(task.sourceType==SourceType.YOUTUBE) "YT" else "WEB", style=MaterialTheme.typography.labelSmall, color=if(task.sourceType==SourceType.BILIBILI) BilibiliPink else if(task.sourceType==SourceType.YOUTUBE) YouTubeRed else MaterialTheme.colorScheme.primary)
                     Box(Modifier.size(72.dp,40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)), contentAlignment=Alignment.Center) { Text("VIDEO", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
@@ -172,3 +176,13 @@ private fun formatBytes(bytes: Long): String=when { bytes>=1L shl 30 -> "${"%.1f
 
 @Preview(showBackground=true)
 @Composable private fun EmptyStatePreview(){ MaterialTheme { EmptyState("暂无下载任务","粘贴视频链接开始下载。","返回首页",{}) } }
+
+
+@Preview(showBackground=true)
+@Composable private fun PrimaryButtonPreview(){ MaterialTheme { PrimaryButton("解析链接",{}) } }
+
+@Preview(showBackground=true)
+@Composable private fun QueueItemPreview(){
+ val sample=DownloadTask(id="preview",sourceUrl="https://example.com/video",normalizedUrl="https://example.com/video",title="示例视频：高画质下载与音视频封装",sourceType=SourceType.BILIBILI,engineType=EngineType.BILIBILI_NATIVE,status=DownloadStatus.DOWNLOADING,progress=45f,downloadedBytes=22000000,totalBytes=48000000,createdAt=0L,updatedAt=0L)
+ MaterialTheme { DownloadQueueItem(sample,onPause={}) }
+}
