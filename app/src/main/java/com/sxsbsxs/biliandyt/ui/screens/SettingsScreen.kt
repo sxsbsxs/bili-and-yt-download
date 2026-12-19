@@ -384,6 +384,18 @@ fun SettingsScreen(
                             SettingsSwitchRow("嵌入封面", "将缩略图嵌入支持的音频容器。", youtubeSettings.embedThumbnail) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(embedThumbnail = it))
                             }
+                            SettingsSwitchRow("下载封面图片", "额外保存独立缩略图文件。", youtubeSettings.writeThumbnail) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(writeThumbnail = it))
+                            }
+                            SettingsSwitchRow("嵌入字幕", "将已下载字幕封装进支持的媒体容器。", youtubeSettings.embedSubtitles) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(embedSubtitles = it))
+                            }
+                            SettingsSwitchRow("嵌入章节", "保留视频章节标记并写入媒体文件。", youtubeSettings.embedChapters) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(embedChapters = it))
+                            }
+                            SettingsSwitchRow("保留源文件修改时间", "尝试将输出文件时间设置为源站媒体时间。", youtubeSettings.mtime) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(mtime = it))
+                            }
                             SettingsSwitchRow("下载自动生成字幕", "除手动字幕外，也请求自动字幕。", youtubeSettings.writeAutoSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(writeAutoSubtitles = it))
                             }
