@@ -194,7 +194,10 @@ private fun AppContent(
         }
     }
 
-    BackHandler(enabled = subPage != SubPage.NONE) { subPage = SubPage.NONE }
+    BackHandler(enabled = subPage != SubPage.NONE) {
+        if (subPage == SubPage.PLAYER) playbackTask = null
+        subPage = SubPage.NONE
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
