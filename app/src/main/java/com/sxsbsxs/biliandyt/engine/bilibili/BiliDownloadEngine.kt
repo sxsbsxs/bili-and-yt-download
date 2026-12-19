@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -261,20 +263,39 @@ class BiliDownloadEngine(
                 phase = EnginePhase.MERGING
             )
         )
-            val session = FFmpegKit.executeWithArguments(
-                arrayOf(
-                    "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,
-                    "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
-                    "-movflags", "+faststart", output.absolutePath
+            val session = try {
+                executeFfmpegCancellable(
+                    arrayOf(
+                        "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,
+                        "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
+                        "-movflags", "+faststart", output.absolutePath
+                    )
                 )
-            )
+            } catch (cancelled: CancellationException) {
+                output.delete()
+                throw cancelled
+            }
             if (!ReturnCode.isSuccess(session.returnCode)) {
+                output.delete()
+                if (ReturnCode.isCancel(session.returnCode)) {
+                    throw CancellationException("FFmpeg封装已取消")
+                }
                 throw IllegalStateException("FFmpeg音视频封装失败：" + (session.failStackTrace ?: session.returnCode))
             }
             check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效MP4文件" }
             onProgress(EngineProgress(downloaded, total ?: downloaded, 0L, 100f))
             return EngineResult(output.absolutePath)
     }
+
+    private suspend fun executeFfmpegCancellable(arguments: Array<String>) =
+        suspendCancellableCoroutine<com.arthenica.ffmpegkit.FFmpegSession> { continuation ->
+            val session = FFmpegKit.executeWithArgumentsAsync(arguments) { completed ->
+                if (continuation.isActive) continuation.resume(completed)
+            }
+            continuation.invokeOnCancellation {
+                FFmpegKit.cancel(session.sessionId)
+            }
+        }
 
     private suspend fun downloadWithYtDlp(
         task: DownloadTask,
