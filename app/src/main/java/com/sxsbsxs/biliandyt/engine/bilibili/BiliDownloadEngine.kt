@@ -38,6 +38,7 @@ class BiliDownloadEngine(
         .build()
 ) : DownloadEngine {
     private val appContext = context.applicationContext
+    private val biliApi by lazy { BiliApi(client, cookieVault) }
     override val engineType = EngineType.BILIBILI_NATIVE
 
     override suspend fun download(
@@ -132,12 +133,7 @@ class BiliDownloadEngine(
             initialHost == "bili2233.cn" || initialHost.endsWith(".bili2233.cn") ||
             initialHost == "bili2233.ch" || initialHost.endsWith(".bili2233.ch")
         require(allowed) { "该链接不是受支持的B站域名：$initialHost" }
-        val resolved = client.newCall(
-            Request.Builder().url(initial).header("User-Agent", USER_AGENT).get().build()
-        ).execute().use { response ->
-            if (!response.isSuccessful) throw IllegalStateException("视频链接解析失败：HTTP ${response.code}")
-            response.request.url
-        }
+        val resolved = biliApi.resolveRedirect(initial)
         val bvid = Regex("BV[0-9A-Za-z]{10}").find(resolved.toString())?.value
             ?: Regex("BV[0-9A-Za-z]{10}").find(initial)?.value
         val aid = Regex("(?:^|[/=])av(\\d+)", RegexOption.IGNORE_CASE)
@@ -148,13 +144,7 @@ class BiliDownloadEngine(
             throw IllegalArgumentException("无法从链接中识别B站视频：请使用BV号、av号或B站分享链接")
         }
 
-        val viewUrl = resolved.newBuilder()
-            .scheme("https").host("api.bilibili.com").encodedPath("/x/web-interface/view")
-            .query(null).apply {
-                if (bvid != null) addQueryParameter("bvid", bvid)
-                else if (aid != null) addQueryParameter("aid", aid)
-            }.build()
-        val json = apiJson(viewUrl)
+        val json = biliApi.getVideoView(bvid, aid)
         val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
         val pages = data.optJSONArray("pages")
         val originalUrl = runCatching { HttpUrl.get(initial) }.getOrNull()
@@ -194,16 +184,7 @@ class BiliDownloadEngine(
             parsedQn == 360 -> 16
             else -> 80
         }
-        val url = HttpUrl.Builder()
-            .scheme("https").host("api.bilibili.com").addPathSegments("x/player/playurl")
-            .addQueryParameter("avid", aid.toString())
-            .addQueryParameter("cid", cid.toString())
-            .addQueryParameter("qn", qn.toString())
-            .addQueryParameter("fnval", "4048")
-            .addQueryParameter("fnver", "0")
-            .addQueryParameter("fourk", "1")
-            .build()
-        val json = apiJson(url)
+        val json = biliApi.getPlayUrl(aid, cid, qn)
         val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
         val durl = data.optJSONArray("durl")
         val segments = (0 until (durl?.length() ?: 0)).mapNotNull { index ->
@@ -373,30 +354,6 @@ class BiliDownloadEngine(
             ?: optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }
             ?: optJSONArray("backupUrl")?.optString(0)?.takeIf { it.startsWith("http") }
             ?: optJSONArray("backup_url")?.optString(0)?.takeIf { it.startsWith("http") }
-
-    private fun apiJson(url: HttpUrl): JSONObject {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", USER_AGENT)
-            .header("Referer", "https://www.bilibili.com/")
-            .header("Accept", "application/json")
-            .apply {
-                cookieVault.read(CookieAccount.BILIBILI)?.takeIf { it.isNotBlank() }
-                    ?.let { header("Cookie", it) }
-            }
-            .get()
-            .build()
-        val text = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IllegalStateException("B站接口请求失败：HTTP ${response.code}")
-            response.body?.string() ?: throw IllegalStateException("B站接口返回空响应")
-        }
-        val json = JSONObject(text)
-        if (json.optInt("code", -1) != 0) throw IllegalStateException(apiError(json))
-        return json
-    }
-
-    private fun apiError(json: JSONObject): String =
-        "B站接口错误（${json.optInt("code", -1)}）：${json.optString("message", "未知错误")}"
 
     private fun request(url: String, referer: String) = Request.Builder()
         .url(url)
