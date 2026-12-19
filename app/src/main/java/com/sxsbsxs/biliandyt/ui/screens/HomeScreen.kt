@@ -51,6 +51,13 @@ fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
                             if (url.isNotEmpty()) TextButton(onClick = { onUrlChange("") }) { Text("清空") }
                         }
                     )
+                    PrimaryButton(
+                        "下载",
+                        onClick = onAdd,
+                        modifier = Modifier.width(88.dp).height(56.dp),
+                        enabled = links.isNotEmpty()
+                    )
+                    }
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
