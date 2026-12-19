@@ -575,6 +575,49 @@ fun SettingsScreen(
                             Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
                                 modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
                         }
+                        SettingsGroup("YouTube 下载增强") {
+                            SettingsSwitchRow("aria2c 外部下载器", "HTTP/FTP 可用直链交给 Android 原生 aria2c；DASH/HLS 分片仍由 yt-dlp 原生处理。", youtubeSettings.useAria2c) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(useAria2c = it))
+                            }
+                            SettingsSwitchRow("DeArrow 标题净化", "下载前读取 SponsorBlock 社区确认标题；没有可信标题时保留原始标题。", youtubeSettings.deArrowEnabled) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(deArrowEnabled = it))
+                            }
+                            SettingsSwitchRow("自动查找并嵌入歌词", "按曲名和作者从 LRCLIB、LrcRed、YouTube Music、Kugou、NetEase 匹配。失败不会中断视频下载。", youtubeSettings.lyricsEnabled) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(lyricsEnabled = it))
+                            }
+                            if (youtubeSettings.lyricsEnabled) {
+                                Text("歌词精度", style = MaterialTheme.typography.titleSmall)
+                                FlowRowCompat {
+                                    listOf("plain" to "纯文本", "line" to "逐行同步", "word" to "逐词同步").forEach { (value, label) ->
+                                        FilterChip(selected = youtubeSettings.lyricsLevel == value,
+                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(lyricsLevel = value)) },
+                                            label = { Text(label) })
+                                    }
+                                }
+                                SettingsSwitchRow("嵌入歌词标签", "写入支持的 MP3、M4A、MP4、Opus、Ogg、FLAC 标签。", youtubeSettings.lyricsEmbed) {
+                                    onYoutubeSettingsChange(youtubeSettings.copy(lyricsEmbed = it))
+                                }
+                                SettingsSwitchRow("另存 LRC 文件", "有时间轴时在媒体文件旁生成 .lrc 文件。", youtubeSettings.lyricsSaveLrc) {
+                                    onYoutubeSettingsChange(youtubeSettings.copy(lyricsSaveLrc = it))
+                                }
+                            }
+                            SettingsSwitchRow("字幕烧录进视频", "下载字幕后通过 FFmpeg 烧录到画面，需要重新编码视频。", youtubeSettings.burnSubtitles) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(
+                                    burnSubtitles = it,
+                                    writeSubtitles = if (it) true else youtubeSettings.writeSubtitles
+                                ))
+                            }
+                            if (youtubeSettings.burnSubtitles) {
+                                Text("FFmpeg 编码预设", style = MaterialTheme.typography.titleSmall)
+                                FlowRowCompat {
+                                    listOf("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow").forEach { preset ->
+                                        FilterChip(selected = youtubeSettings.burnSubtitlePreset == preset,
+                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(burnSubtitlePreset = preset)) },
+                                            label = { Text(preset) })
+                                    }
+                                }
+                            }
+                        }
                         SettingsGroup("PO Token 获取策略") {
                             Text("策略", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {

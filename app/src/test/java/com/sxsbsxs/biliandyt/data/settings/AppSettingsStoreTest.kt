@@ -35,7 +35,15 @@ class AppSettingsStoreTest {
                 proxy = "socks5://127.0.0.1:1080",
                 restrictFilenames = true,
                 fetchPotPolicy = "never",
-                youtubeOutputTemplate = "%(uploader).30B_%(title).120B"
+                youtubeOutputTemplate = "%(uploader).30B_%(title).120B",
+                useAria2c = true,
+                deArrowEnabled = true,
+                lyricsEnabled = true,
+                lyricsLevel = "word",
+                lyricsEmbed = false,
+                lyricsSaveLrc = true,
+                burnSubtitles = true,
+                burnSubtitlePreset = "veryfast"
             )
         )
 
@@ -52,6 +60,14 @@ class AppSettingsStoreTest {
         assertTrue(reopened.youtubeSettings.first().restrictFilenames)
         assertEquals("never", reopened.youtubeSettings.first().fetchPotPolicy)
         assertEquals("%(uploader).30B_%(title).120B", reopened.youtubeSettings.first().youtubeOutputTemplate)
+        assertTrue(reopened.youtubeSettings.first().useAria2c)
+        assertTrue(reopened.youtubeSettings.first().deArrowEnabled)
+        assertTrue(reopened.youtubeSettings.first().lyricsEnabled)
+        assertEquals("word", reopened.youtubeSettings.first().lyricsLevel)
+        assertFalse(reopened.youtubeSettings.first().lyricsEmbed)
+        assertTrue(reopened.youtubeSettings.first().lyricsSaveLrc)
+        assertTrue(reopened.youtubeSettings.first().burnSubtitles)
+        assertEquals("veryfast", reopened.youtubeSettings.first().burnSubtitlePreset)
 
         reopened.setWifiOnly(false)
         assertFalse(reopened.wifiOnly.first())
@@ -141,6 +157,13 @@ class AppSettingsStoreTest {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             YoutubeSettingsValidation.normalizeFetchPotPolicy("execute")
         }
+    }
+
+    @Test
+    fun lyricsAndBurnSubtitleSettingsNormalizeUnknownValues() {
+        assertEquals("line", YoutubeSettingsValidation.normalizeLyricsLevel("invalid"))
+        assertEquals("fast", YoutubeSettingsValidation.normalizeBurnSubtitlePreset("invalid"))
+        assertEquals("lrclib|netease", YoutubeSettingsValidation.normalizeLyricsOrder("lrclib|unsupported|netease"))
     }
 
     @Test

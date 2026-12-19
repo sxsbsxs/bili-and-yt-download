@@ -42,6 +42,7 @@ class YtDlpPlaylistProbe(
         }
 
         val settings = settingsStore.youtubeSettings.first()
+        val pluginDirectories = YtDlpPluginInstaller.install(appContext)
         val options = linkedMapOf<String, Any>(
             "quiet" to true,
             "no_warnings" to true,
@@ -50,6 +51,7 @@ class YtDlpPlaylistProbe(
             "extract_flat" to true,
             "ignoreerrors" to true
         )
+        options["plugin_dirs"] = pluginDirectories.map { it.absolutePath }
         options["retries"] = settings.retries
         options["fragment_retries"] = settings.fragmentRetries
         options["socket_timeout"] = settings.socketTimeoutSeconds

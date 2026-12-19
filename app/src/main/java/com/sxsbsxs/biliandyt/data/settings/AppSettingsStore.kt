@@ -59,6 +59,15 @@ data class YoutubeDownloadSettings(
     val fetchPotPolicy: String = "auto",
     val youtubeOutputTemplate: String = "%(title).150B",
     val duplicatePolicy: String = "overwrite",
+    val useAria2c: Boolean = false,
+    val deArrowEnabled: Boolean = false,
+    val lyricsEnabled: Boolean = false,
+    val lyricsLevel: String = "line",
+    val lyricsEmbed: Boolean = true,
+    val lyricsSaveLrc: Boolean = false,
+    val lyricsProviderOrder: String = "lrclib|lrcred|youtube_music|kugou|netease",
+    val burnSubtitles: Boolean = false,
+    val burnSubtitlePreset: String = "fast",
     val preferredVideoCodec: String = "avc",
     val autoRefreshExpiredUrls: Boolean = true,
     val biliRetryCount: Int = 3,
@@ -84,6 +93,9 @@ data class YoutubeDownloadSettings(
         val codecs = setOf("avc", "hevc", "av1", "any")
         val duplicatePolicies = setOf("overwrite", "skip")
         val fetchPotPolicies = setOf("auto", "always", "never")
+        val lyricsLevels = setOf("plain", "line", "word")
+        val lyricsProviders = setOf("lrclib", "lrcred", "youtube_music", "kugou", "netease")
+        val burnSubtitlePresets = setOf("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow")
     }
 }
 
@@ -134,6 +146,18 @@ object YoutubeSettingsValidation {
         }
         return normalized
     }
+
+    fun normalizeLyricsOrder(value: String): String {
+        val selected = value.split('|').map { it.trim().lowercase() }
+            .filter { it in YoutubeDownloadSettings.lyricsProviders }.distinct()
+        return selected.joinToString("|").ifBlank { "lrclib|lrcred|youtube_music|kugou|netease" }
+    }
+
+    fun normalizeLyricsLevel(value: String): String =
+        value.trim().lowercase().takeIf { it in YoutubeDownloadSettings.lyricsLevels } ?: "line"
+
+    fun normalizeBurnSubtitlePreset(value: String): String =
+        value.trim().lowercase().takeIf { it in YoutubeDownloadSettings.burnSubtitlePresets } ?: "fast"
 
     fun normalizeFetchPotPolicy(value: String): String {
         val normalized = value.trim().lowercase()
@@ -209,6 +233,15 @@ class AppSettingsStore(private val context: Context) {
             fetchPotPolicy = runCatching { YoutubeSettingsValidation.normalizeFetchPotPolicy(p[Keys.FETCH_POT_POLICY] ?: "auto") }.getOrDefault("auto"),
             youtubeOutputTemplate = runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(p[Keys.YOUTUBE_OUTPUT_TEMPLATE] ?: "%(title).150B") }.getOrDefault("%(title).150B"),
             duplicatePolicy = p[Keys.DUPLICATE_POLICY]?.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
+            useAria2c = p[Keys.USE_ARIA2C] ?: false,
+            deArrowEnabled = p[Keys.DEARROW_ENABLED] ?: false,
+            lyricsEnabled = p[Keys.LYRICS_ENABLED] ?: false,
+            lyricsLevel = YoutubeSettingsValidation.normalizeLyricsLevel(p[Keys.LYRICS_LEVEL] ?: "line"),
+            lyricsEmbed = p[Keys.LYRICS_EMBED] ?: true,
+            lyricsSaveLrc = p[Keys.LYRICS_SAVE_LRC] ?: false,
+            lyricsProviderOrder = YoutubeSettingsValidation.normalizeLyricsOrder(p[Keys.LYRICS_PROVIDER_ORDER] ?: "lrclib|lrcred|youtube_music|kugou|netease"),
+            burnSubtitles = p[Keys.BURN_SUBTITLES] ?: false,
+            burnSubtitlePreset = YoutubeSettingsValidation.normalizeBurnSubtitlePreset(p[Keys.BURN_SUBTITLE_PRESET] ?: "fast"),
             preferredVideoCodec = p[Keys.PREFERRED_CODEC]?.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             autoRefreshExpiredUrls = p[Keys.AUTO_REFRESH_URLS] ?: true,
             biliRetryCount = (p[Keys.BILI_RETRIES] ?: 3).coerceIn(0, 20),
@@ -270,6 +303,9 @@ class AppSettingsStore(private val context: Context) {
             fetchPotPolicy = YoutubeSettingsValidation.normalizeFetchPotPolicy(value.fetchPotPolicy),
             youtubeOutputTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(value.youtubeOutputTemplate),
             duplicatePolicy = value.duplicatePolicy.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
+            lyricsLevel = YoutubeSettingsValidation.normalizeLyricsLevel(value.lyricsLevel),
+            lyricsProviderOrder = YoutubeSettingsValidation.normalizeLyricsOrder(value.lyricsProviderOrder),
+            burnSubtitlePreset = YoutubeSettingsValidation.normalizeBurnSubtitlePreset(value.burnSubtitlePreset),
             preferredVideoCodec = value.preferredVideoCodec.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             biliRetryCount = value.biliRetryCount.coerceIn(0, 20),
             biliVideoNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliVideoNameTemplate, "视频-{视频标题}-{分P标题}"),
@@ -306,7 +342,17 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.FORMAT_SORT] = n.formatSort; p[Keys.DOWNLOAD_ARCHIVE] = n.downloadArchive
             p[Keys.FETCH_POT_POLICY] = n.fetchPotPolicy
             p[Keys.YOUTUBE_OUTPUT_TEMPLATE] = n.youtubeOutputTemplate
-            p[Keys.DUPLICATE_POLICY] = n.duplicatePolicy; p[Keys.PREFERRED_CODEC] = n.preferredVideoCodec
+            p[Keys.DUPLICATE_POLICY] = n.duplicatePolicy
+            p[Keys.USE_ARIA2C] = n.useAria2c
+            p[Keys.DEARROW_ENABLED] = n.deArrowEnabled
+            p[Keys.LYRICS_ENABLED] = n.lyricsEnabled
+            p[Keys.LYRICS_LEVEL] = n.lyricsLevel
+            p[Keys.LYRICS_EMBED] = n.lyricsEmbed
+            p[Keys.LYRICS_SAVE_LRC] = n.lyricsSaveLrc
+            p[Keys.LYRICS_PROVIDER_ORDER] = n.lyricsProviderOrder
+            p[Keys.BURN_SUBTITLES] = n.burnSubtitles
+            p[Keys.BURN_SUBTITLE_PRESET] = n.burnSubtitlePreset
+            p[Keys.PREFERRED_CODEC] = n.preferredVideoCodec
             p[Keys.AUTO_REFRESH_URLS] = n.autoRefreshExpiredUrls; p[Keys.BILI_RETRIES] = n.biliRetryCount
             p[Keys.BILI_VIDEO_TEMPLATE] = n.biliVideoNameTemplate; p[Keys.BILI_AUDIO_TEMPLATE] = n.biliAudioNameTemplate
             p[Keys.BILI_MIXED_TEMPLATE] = n.biliMixedNameTemplate; p[Keys.BILI_COVER] = n.biliDownloadCover
@@ -340,6 +386,15 @@ class AppSettingsStore(private val context: Context) {
         val FORMAT_SORT = stringPreferencesKey("ytdlp_format_sort"); val DOWNLOAD_ARCHIVE = booleanPreferencesKey("ytdlp_download_archive")
         val FETCH_POT_POLICY = stringPreferencesKey("ytdlp_fetch_pot_policy")
         val YOUTUBE_OUTPUT_TEMPLATE = stringPreferencesKey("youtube_output_template")
+        val USE_ARIA2C = booleanPreferencesKey("youtube_use_aria2c")
+        val DEARROW_ENABLED = booleanPreferencesKey("youtube_dearrow_enabled")
+        val LYRICS_ENABLED = booleanPreferencesKey("youtube_lyrics_enabled")
+        val LYRICS_LEVEL = stringPreferencesKey("youtube_lyrics_level")
+        val LYRICS_EMBED = booleanPreferencesKey("youtube_lyrics_embed")
+        val LYRICS_SAVE_LRC = booleanPreferencesKey("youtube_lyrics_save_lrc")
+        val LYRICS_PROVIDER_ORDER = stringPreferencesKey("youtube_lyrics_provider_order")
+        val BURN_SUBTITLES = booleanPreferencesKey("youtube_burn_subtitles")
+        val BURN_SUBTITLE_PRESET = stringPreferencesKey("youtube_burn_subtitle_preset")
         val DUPLICATE_POLICY = stringPreferencesKey("download_duplicate_policy"); val PREFERRED_CODEC = stringPreferencesKey("bili_preferred_codec")
         val AUTO_REFRESH_URLS = booleanPreferencesKey("bili_auto_refresh_urls"); val BILI_RETRIES = intPreferencesKey("bili_retry_count")
         val BILI_VIDEO_TEMPLATE = stringPreferencesKey("bili_video_name_template"); val BILI_AUDIO_TEMPLATE = stringPreferencesKey("bili_audio_name_template")

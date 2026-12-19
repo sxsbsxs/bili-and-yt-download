@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     implementation(libs.ytdlp.android)
+    implementation("io.github.deniscerri:ytdlnis_packages.aria2c:3.1.0")
     implementation(libs.zxing.core)
     implementation(libs.coil.compose)
     implementation(libs.media3.exoplayer)

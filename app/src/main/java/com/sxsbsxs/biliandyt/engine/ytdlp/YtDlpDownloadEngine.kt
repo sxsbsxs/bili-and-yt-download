@@ -52,9 +52,8 @@ class YtDlpDownloadEngine(
             appContext.getExternalFilesDir(null) ?: appContext.filesDir,
             "downloads"
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
-        val outputTemplate = File(directory, "${task.id}-${settings.youtubeOutputTemplate}.%(ext)s").absolutePath
+        val pluginDirectories = YtDlpPluginInstaller.install(appContext)
         val request = YtDlpRequest(task.sourceUrl)
-            .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
             .addOption("--newline")
             // Applies to HLS/DASH fragment streams; plain HTTP files may not be splittable.
@@ -62,7 +61,33 @@ class YtDlpDownloadEngine(
             .addOption("--retries", settings.retries.toString())
             .addOption("--fragment-retries", settings.fragmentRetries.toString())
             .addOption("--socket-timeout", settings.socketTimeoutSeconds.toString())
+            .setOutputTemplate(File(directory, "${task.id}-${settings.youtubeOutputTemplate}.%(ext)s").absolutePath)
 
+        pluginDirectories.forEach { request.addOption("--plugin-dirs", it.absolutePath) }
+        if (settings.deArrowEnabled) {
+            request.addOption("--use-postprocessor", "DeArrow:when=pre_process")
+        }
+        if (settings.lyricsEnabled) {
+            val lyricsOptions = buildList {
+                add("when=after_move")
+                add("level=${settings.lyricsLevel}")
+                add("embed=${if (settings.lyricsEmbed) 1 else 0}")
+                add("lrc=${if (settings.lyricsSaveLrc) 1 else 0}")
+                add("order=${settings.lyricsProviderOrder}")
+            }.joinToString(",")
+            request.addOption("--use-postprocessor", "Lyrics:$lyricsOptions")
+        }
+        if (settings.burnSubtitles) {
+            request.addOption("--write-subs")
+            if (settings.subtitleLanguages.isNotBlank()) request.addOption("--sub-langs", settings.subtitleLanguages)
+            request.addOption("--use-postprocessor", "BurnSubs:when=after_move,preset=${settings.burnSubtitlePreset}")
+        }
+        if (settings.useAria2c) {
+            Aria2cRuntime.install(appContext)
+            request.addOption("--downloader", "aria2c")
+            request.addOption("--downloader", "dash,m3u8:native")
+            request.addOption("--downloader-args", "aria2c:--file-allocation=none --summary-interval=0")
+        }
         if (settings.forceIpv4) request.addOption("--force-ipv4")
         if (settings.noCheckCertificates) request.addOption("--no-check-certificates")
         if (settings.rateLimit.isNotBlank()) request.addOption("--limit-rate", settings.rateLimit)
