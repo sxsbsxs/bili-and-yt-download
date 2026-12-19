@@ -70,7 +70,6 @@ class DownloadManager(
         }
         if (mediaMetadata != null) {
             require(links.size == 1) { "实时媒体信息不能应用到批量链接。" }
-            require(formatSelector != null) { "请选择一个源站实际提供的媒体格式。" }
             val host = URI(links.single()).host.orEmpty().lowercase()
             require(host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be") {
                 "实时媒体信息仅允许用于 YouTube 单视频。"
