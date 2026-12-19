@@ -17,6 +17,10 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
+import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
+import dev.ffmpegkit_maintained.ytdlp.YtDlp
+import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
+import java.util.concurrent.ExecutionException
 
 /**
  * Native Bilibili downloader for public progressive MP4 (DURL) streams.
@@ -40,8 +44,13 @@ class BiliDownloadEngine(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
-        val video = resolveVideo(task.sourceUrl)
-        val playUrl = resolveProgressiveUrl(video.aid, video.cid, task.quality)
+        val sourceUrl = extractVideoUrl(task.sourceUrl)
+        val video = resolveVideo(sourceUrl)
+        val playUrl = try {
+            resolveProgressiveUrl(video.aid, video.cid, task.quality)
+        } catch (unsupported: UnsupportedOperationException) {
+            return@withContext downloadWithYtDlp(task, sourceUrl, video.title, onProgress)
+        }
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         val output = File(directory, buildFileName(video.title, video.aid))
@@ -86,11 +95,29 @@ class BiliDownloadEngine(
         EngineResult(output.absolutePath)
     }
 
+    private fun extractVideoUrl(input: String): String {
+        val raw = input.trim()
+        val candidate = Regex("""https?://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
+            .find(raw)?.value?.trimEnd('，', '。', '！', '？', ')', '）', '】', ']', '>')
+        if (candidate != null) return candidate
+        val bvid = Regex("""BV[0-9A-Za-z]{10}""").find(raw)?.value
+        if (bvid != null) return "https://www.bilibili.com/video/$bvid"
+        val aid = Regex("""(?i)\\bav(\\d+)\\b""").find(raw)?.groupValues?.get(1)
+        if (aid != null) return "https://www.bilibili.com/video/av$aid"
+        throw IllegalArgumentException("没有识别到B站视频链接。请粘贴B站分享文字、bili2233.cn/b23.tv短链、BV号或av号")
+    }
+
     private fun resolveVideo(source: String): Video {
         val initial = source.trim()
         require(initial.startsWith("https://") || initial.startsWith("http://")) {
             "请输入有效的B站视频链接"
         }
+        val initialHost = runCatching { HttpUrl.get(initial).host.lowercase() }.getOrNull()
+            ?: throw IllegalArgumentException("B站链接格式无效")
+        val allowed = initialHost == "bilibili.com" || initialHost.endsWith(".bilibili.com") ||
+            initialHost == "b23.tv" || initialHost == "bili2233.cn" ||
+            initialHost.endsWith(".bili2233.cn") || initialHost == "bili2233.ch"
+        require(allowed) { "该链接不是受支持的B站域名：$initialHost" }
         val resolved = client.newCall(
             Request.Builder().url(initial).header("User-Agent", USER_AGENT).get().build()
         ).execute().use { response ->
@@ -116,8 +143,9 @@ class BiliDownloadEngine(
         val json = apiJson(viewUrl)
         val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
         val pages = data.optJSONArray("pages")
+        val originalUrl = runCatching { HttpUrl.get(initial) }.getOrNull()
         val requestedPage = resolved.queryParameter("p")?.toIntOrNull()
-            ?: Regex("[?&]p=(\\d+)").find(initial)?.groupValues?.get(1)?.toIntOrNull()
+            ?: originalUrl?.queryParameter("p")?.toIntOrNull()
             ?: 1
         val page = (0 until (pages?.length() ?: 0))
             .mapNotNull { pages?.optJSONObject(it) }
@@ -170,6 +198,60 @@ class BiliDownloadEngine(
         return PlayUrl(segments)
     }
 
+    private suspend fun downloadWithYtDlp(
+        task: DownloadTask,
+        sourceUrl: String,
+        title: String,
+        onProgress: suspend (EngineProgress) -> Unit
+    ): EngineResult {
+        if (!runCatching { YtDlp.init(appContext) }.isSuccess) {
+            throw IllegalStateException("DASH视频需要音视频合并，但yt-dlp运行环境初始化失败")
+        }
+        val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
+            .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
+        val outputTemplate = File(directory, "av${task.id}.%(ext)s").absolutePath
+        val request = YtDlpRequest(sourceUrl)
+            .setOutputTemplate(outputTemplate)
+            .addOption("--no-playlist")
+            .addOption("--newline")
+            .addOption("--no-warnings")
+            .addOption("--merge-output-format", "mp4")
+            .addOption("-f", formatSelector(task.quality))
+        cookieVault.read(CookieAccount.BILIBILI)?.takeIf { it.isNotBlank() }?.let {
+            request.addOption("--add-header", "Cookie: $it")
+        }
+        val callback = DownloadProgressCallback { percent, _, _ ->
+            val value = percent.takeIf { it.isFinite() }?.coerceIn(0f, 100f) ?: 0f
+            kotlinx.coroutines.runBlocking {
+                onProgress(EngineProgress(0L, null, 0L, value))
+            }
+        }
+        val response = try {
+            YtDlp.executeAsync(request, callback).get()
+        } catch (failure: ExecutionException) {
+            throw (failure.cause ?: failure)
+        }
+        if (!response.isSuccess) {
+            throw IllegalStateException("B站DASH下载或音视频合并失败，yt-dlp退出码：${response.exitCode}。请检查网络和视频权限")
+        }
+        val output = directory.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("av${task.id}.") && !it.name.endsWith(".part") }
+            ?.maxByOrNull { it.lastModified() }
+            ?: throw IllegalStateException("yt-dlp已结束，但没有找到合并后的文件")
+        if (output.length() <= 0L) throw IllegalStateException("合并后的文件为空")
+        onProgress(EngineProgress(output.length(), output.length(), 0L, 100f))
+        return EngineResult(output.absolutePath)
+    }
+
+    private fun formatSelector(quality: String?): String {
+        val height = quality?.filter { it.isDigit() }?.toIntOrNull()
+        return if (height != null && height in 144..4320) {
+            "bestvideo[height<=$height]+bestaudio/best[height<=$height]/best"
+        } else {
+            "bestvideo+bestaudio/best"
+        }
+    }
+
     private fun apiJson(url: HttpUrl): JSONObject {
         val request = Request.Builder()
             .url(url)
@@ -214,6 +296,5 @@ class BiliDownloadEngine(
 
     private companion object {
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
-        const val qn1080 = 112
     }
 }
