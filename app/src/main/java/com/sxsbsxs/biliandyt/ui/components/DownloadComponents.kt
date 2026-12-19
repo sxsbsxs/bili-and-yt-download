@@ -131,12 +131,46 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
                 Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Text(task.title ?: task.sourceUrl, style=MaterialTheme.typography.titleMedium, maxLines=1, overflow=TextOverflow.Ellipsis)
                     Text(statusText(task.status), style=MaterialTheme.typography.labelMedium, color=statusColor)
-                    if(task.totalBytes!=null && task.totalBytes>0) ProgressBarWithMeta(
-                        task.progress/100f,
-                        "${task.progress.toInt()}% · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}" +
-                            (if (task.speed > 0) " · ${formatBytes(task.speed)}/s" else "")
-                    )
-                    else if(task.status==DownloadStatus.DOWNLOADING || task.status==DownloadStatus.FETCHING_INFO) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (task.totalBytes != null && task.totalBytes > 0L) {
+                        val remainingBytes = (task.totalBytes - task.downloadedBytes).coerceAtLeast(0L)
+                        val etaSeconds = if (task.speed > 0L && remainingBytes > 0L) {
+                            remainingBytes / task.speed
+                        } else {
+                            null
+                        }
+                        val meta = buildString {
+                            append("${task.progress.toInt()}% · ")
+                            append(formatBytes(task.downloadedBytes))
+                            append(" / ")
+                            append(formatBytes(task.totalBytes))
+                            if (task.speed > 0L) {
+                                append(" · ")
+                                append(formatBytes(task.speed))
+                                append("/s")
+                            }
+                            if (etaSeconds != null) {
+                                append(" · 剩余 ")
+                                append(formatDuration(etaSeconds))
+                            }
+                        }
+                        ProgressBarWithMeta(task.progress / 100f, meta)
+                    } else if (task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.FETCHING_INFO) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (task.downloadedBytes > 0L || task.speed > 0L) {
+                            Text(
+                                buildString {
+                                    if (task.downloadedBytes > 0L) append(formatBytes(task.downloadedBytes))
+                                    if (task.speed > 0L) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append(formatBytes(task.speed))
+                                        append("/s")
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                     when {
@@ -209,6 +243,15 @@ fun SkeletonItem(modifier: Modifier=Modifier) {
 }
 
 private fun statusText(status: DownloadStatus)=when(status) { DownloadStatus.PENDING->"等待处理"; DownloadStatus.FETCHING_INFO->"正在解析"; DownloadStatus.READY->"已就绪"; DownloadStatus.QUEUED->"队列中"; DownloadStatus.DOWNLOADING->"下载中"; DownloadStatus.PAUSED->"已暂停"; DownloadStatus.MERGING->"正在合并"; DownloadStatus.COMPLETED->"已完成"; DownloadStatus.FAILED->"下载失败"; DownloadStatus.CANCELLED->"已取消" }
+private fun formatDuration(seconds: Long): String {
+    val safe = seconds.coerceAtLeast(0L)
+    val hours = safe / 3600
+    val minutes = (safe % 3600) / 60
+    val remainder = safe % 60
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, remainder)
+    else "%d:%02d".format(minutes, remainder)
+}
+
 private fun formatBytes(bytes: Long): String=when { bytes>=1L shl 30 -> "${"%.1f".format(bytes/(1L shl 30).toDouble())} GB"; bytes>=1L shl 20 -> "${"%.1f".format(bytes/(1L shl 20).toDouble())} MB"; bytes>=1L shl 10 -> "${"%.1f".format(bytes/(1L shl 10).toDouble())} KB"; else -> "${bytes} B" }
 
 @Preview(showBackground=true)
