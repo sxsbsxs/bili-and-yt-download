@@ -47,6 +47,18 @@ class LinkInputParserTest {
     @Test fun rejectsNonHttpSchemesAndMalformedTokens() {
         assertTrue(LinkInputParser.extractUrls("file:///sdcard/a.mp4 javascript:alert(1)").isEmpty())
     }
+    @Test fun keepsDistinctBilibiliPagesButDoesNotDuplicateBareId() {
+        val bvid = "BV1xx411c7mD"
+        val input = "https://www.bilibili.com/video/$bvid?p=1 https://www.bilibili.com/video/$bvid?p=2 $bvid"
+        assertEquals(
+            listOf(
+                "https://www.bilibili.com/video/$bvid?p=1",
+                "https://www.bilibili.com/video/$bvid?p=2"
+            ),
+            LinkInputParser.extractUrls(input)
+        )
+    }
+
     @Test fun enforcesBatchLimit() {
         val input = (1..101).joinToString(" ") { "https://example.com/watch/$it" }
         assertTrue(runCatching { LinkInputParser.extractUrls(input) }.exceptionOrNull() is IllegalArgumentException)
