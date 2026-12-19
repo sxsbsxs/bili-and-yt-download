@@ -1,0 +1,2 @@
+package com.sxsbsxs.biliandyt.engine.ytdlp
+object YtDlpArgumentPolicy { private val blocked=setOf("--exec","--exec-before-download","--plugin-dirs","--config-locations","--paths","--output","-o","--external-downloader-args");fun validate(args:List<String>):List<String>{require(args.size<=64);args.forEach{a->require(a.length<=512&&'\u0000' !in a);val n=a.substringBefore('=').lowercase();require(n !in blocked){"禁止自定义参数：$n"};require(!a.startsWith("@"))};return args.toList()} }
