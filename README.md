@@ -85,16 +85,22 @@ The current release workflow is tag-driven (`v*`) and runs only after lint, unit
 
 ## Build and verification
 
-Requires JDK 17, Python 3.13, Git and Android SDK 36.
+Requires JDK 17, Python 3.13, Git, CMake, Android SDK 36 and Android NDK 27.2.12479018.
 
-The Android app uses a locally built yt-dlp Android AAR from a pinned upstream source revision. This is intentional: the published Maven AAR can lag behind the yt-dlp extractor source. Before building locally, prepare the runtime:
+The app builds two native/runtime components from pinned source revisions before Gradle:
+
+1. QuickJS-NG is cross-compiled for `arm64-v8a` and `x86_64`, then packaged into the APK's native library directory. yt-dlp uses this executable for YouTube's EJS JavaScript challenge solver.
+2. The yt-dlp Android AAR is rebuilt from a pinned upstream revision with yt-dlp 2026.12.12 and its matching `yt-dlp-ejs==0.9.0` package, then installed into Maven Local.
+
+Run:
 
 ```bash
+bash tools/prepare-quickjs-runtime.sh
 bash tools/prepare-ytdlp-runtime.sh
 gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The preparation script builds the pinned upstream library and installs its AAR into Maven Local; the app resolves that local artifact before falling back to Maven Central. GitHub Actions performs this step automatically for both verification and release jobs.
+GitHub Actions installs the required NDK and performs both preparation steps automatically for verification and release builds. The repository stores the source/build scripts, not precompiled QuickJS binaries or the rebuilt AAR.
 
 GitHub Actions runs lint, unit tests and a debug APK build. The release workflow additionally runs release lint and creates signed ABI-specific and universal APKs when a `v*` tag is pushed. A downloadable APK should be treated as valid only after its workflow completes successfully.
 
