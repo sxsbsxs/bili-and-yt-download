@@ -161,6 +161,60 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        SettingsGroup("Bilibili 下载行为") {
+                            Text("以下选项保存为默认值；只有引擎已实现的选项才会参与下载，不会把未支持的功能伪装成已生效。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            SettingsSwitchRow("自动刷新过期播放地址", "播放地址失效时重新请求源站信息。", youtubeSettings.autoRefreshExpiredUrls) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(autoRefreshExpiredUrls = it))
+                            }
+                            SettingsSwitchRow("默认下载封面", "为新任务保存视频封面。", youtubeSettings.biliDownloadCover) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadCover = it))
+                            }
+                            SettingsSwitchRow("默认下载弹幕", "保存 Bilibili XML 弹幕文件（引擎支持后执行）。", youtubeSettings.biliDownloadDanmaku) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadDanmaku = it))
+                            }
+                            SettingsSwitchRow("默认下载字幕", "保存源站提供的字幕文件（引擎支持后执行）。", youtubeSettings.biliDownloadSubtitles) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
+                            }
+                            Text("优先视频编码", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("avc" to "AVC / H.264", "hevc" to "HEVC / H.265", "av1" to "AV1", "any" to "不限制").forEach { (key, label) ->
+                                    FilterChip(selected = youtubeSettings.preferredVideoCodec == key,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(preferredVideoCodec = key)) },
+                                        label = { Text(label) })
+                                }
+                            }
+                            Text("重试次数：${youtubeSettings.biliRetryCount}", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.biliRetryCount.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(biliRetryCount = it.toInt())) },
+                                valueRange = 0f..20f, steps = 19)
+                        }
+                        SettingsGroup("Bilibili 文件名模板") {
+                            var videoTemplate by remember(youtubeSettings.biliVideoNameTemplate) { mutableStateOf(youtubeSettings.biliVideoNameTemplate) }
+                            var audioTemplate by remember(youtubeSettings.biliAudioNameTemplate) { mutableStateOf(youtubeSettings.biliAudioNameTemplate) }
+                            var mixedTemplate by remember(youtubeSettings.biliMixedNameTemplate) { mutableStateOf(youtubeSettings.biliMixedNameTemplate) }
+                            OutlinedTextField(videoTemplate, { videoTemplate = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("视频模板") }, supportingText = { Text("可用占位符：{视频标题}、{分P标题}") })
+                            OutlinedTextField(audioTemplate, { audioTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音频模板") })
+                            OutlinedTextField(mixedTemplate, { mixedTemplate = it }, modifier = Modifier.fillMaxWidth(), label = { Text("音视频模板") })
+                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(
+                                biliVideoNameTemplate = videoTemplate, biliAudioNameTemplate = audioTemplate, biliMixedNameTemplate = mixedTemplate
+                            )) }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
+                            Text("MP4 / FLV 输出扩展名", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("mp4", "mkv").forEach { ext ->
+                                    FilterChip(selected = youtubeSettings.biliMp4Extension == ext,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliMp4Extension = ext)) },
+                                        label = { Text("MP4 流 → ${ext.uppercase()}") })
+                                }
+                                listOf("flv", "mp4").forEach { ext ->
+                                    FilterChip(selected = youtubeSettings.biliFlvExtension == ext,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliFlvExtension = ext)) },
+                                        label = { Text("FLV 流 → ${ext.uppercase()}") })
+                                }
+                            }
+                        }
                     }
                     SettingsPage.YOUTUBE -> {
                         var concurrentDraft by remember(youtubeSettings.maxConcurrentDownloads) {
@@ -281,6 +335,97 @@ fun SettingsScreen(
                             SettingsSwitchRow("限制文件名字符", "使用兼容性更好的文件名。",
                                 youtubeSettings.restrictFilenames) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
+                            }
+                        }
+                        SettingsGroup("传输与重试") {
+                            Text("分片并发：${youtubeSettings.maxConcurrentConnections}", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.maxConcurrentConnections.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = it.toInt().coerceIn(1,256))) },
+                                valueRange = 1f..256f)
+                            Text("下载重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.retries.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
+                                valueRange = 0f..100f, steps = 99)
+                            Text("分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.fragmentRetries.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
+                                valueRange = 0f..100f, steps = 99)
+                            Text("Socket 超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
+                            Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
+                                valueRange = 5f..300f, steps = 58)
+                            SettingsSwitchRow("强制 IPv4", "禁用 IPv6 地址解析尝试。", youtubeSettings.forceIpv4) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
+                            }
+                            SettingsSwitchRow("忽略 TLS 证书校验", "降低连接安全性；仅在证书环境异常时启用。", youtubeSettings.noCheckCertificates) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = it))
+                            }
+                            var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
+                            var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
+                            OutlinedTextField(rate, { rate = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("速度上限") }, placeholder = { Text("例如 2M，留空不限速") }, singleLine = true)
+                            OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
+                            Button(onClick = { runCatching {
+                                YoutubeSettingsValidation.normalizeRate(rate)
+                                YoutubeSettingsValidation.normalizeBuffer(buffer)
+                            }.onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim())) }
+                             .onFailure { /* Invalid values are not persisted. */ } }, modifier = Modifier.fillMaxWidth()) { Text("保存传输参数") }
+                        }
+                        SettingsGroup("媒体处理") {
+                            SettingsSwitchRow("嵌入媒体元数据", "将标题、上传者等信息写入媒体文件。", youtubeSettings.embedMetadata) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(embedMetadata = it))
+                            }
+                            SettingsSwitchRow("保存视频描述", "额外保存描述文本文件。", youtubeSettings.writeDescription) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(writeDescription = it))
+                            }
+                            SettingsSwitchRow("保存 info.json", "保留 yt-dlp 元数据 JSON。", youtubeSettings.writeInfoJson) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(writeInfoJson = it))
+                            }
+                            SettingsSwitchRow("嵌入封面", "将缩略图嵌入支持的音频容器。", youtubeSettings.embedThumbnail) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(embedThumbnail = it))
+                            }
+                            SettingsSwitchRow("下载自动生成字幕", "除手动字幕外，也请求自动字幕。", youtubeSettings.writeAutoSubtitles) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(writeAutoSubtitles = it))
+                            }
+                            var subtitleLang by remember(youtubeSettings.subtitleAutoLanguages) { mutableStateOf(youtubeSettings.subtitleAutoLanguages) }
+                            OutlinedTextField(subtitleLang, { subtitleLang = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("字幕语言") }, supportingText = { Text("all 或逗号分隔代码，例如 zh-Hans,en") })
+                            Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(subtitleLang) }
+                                .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it)) } },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存字幕语言") }
+                        }
+                        SettingsGroup("YouTube 高级解析") {
+                            Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                YoutubeDownloadSettings.playerClients.forEach { client ->
+                                    FilterChip(selected = youtubeSettings.playerClient == client,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(playerClient = client)) },
+                                        label = { Text(client) })
+                                }
+                            }
+                            SettingsSwitchRow("SponsorBlock 章节处理", "请求 yt-dlp SponsorBlock 集成；不保证每个视频均有标记。",
+                                youtubeSettings.sponsorBlock) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
+                            }
+                            var categories by remember(youtubeSettings.sponsorBlockCategories) { mutableStateOf(youtubeSettings.sponsorBlockCategories) }
+                            OutlinedTextField(categories, { categories = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("SponsorBlock 类别") }, supportingText = { Text("逗号分隔：sponsor,selfpromo,interaction,intro,outro 等") })
+                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlockCategories = categories)) },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存 SponsorBlock 类别") }
+                            var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
+                            OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
+                            Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(extractorArgs) }
+                                .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) } },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存 Extractor 参数") }
+                            var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
+                            OutlinedTextField(sort, { sort = it }, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
+                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
+                                modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
+                            SettingsSwitchRow("下载归档", "启用后记录已下载视频，避免重复抓取。", youtubeSettings.downloadArchive) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
                             }
                         }
                     }
