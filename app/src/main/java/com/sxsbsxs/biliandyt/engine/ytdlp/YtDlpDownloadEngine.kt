@@ -69,6 +69,10 @@ class YtDlpDownloadEngine(
         if (settings.bufferSize.isNotBlank()) request.addOption("--buffer-size", settings.bufferSize)
         if (settings.embedMetadata) request.addOption("--embed-metadata")
         if (settings.embedThumbnail) request.addOption("--embed-thumbnail")
+        if (settings.writeThumbnail) request.addOption("--write-thumbnail")
+        if (settings.embedSubtitles) request.addOption("--embed-subs")
+        if (settings.embedChapters) request.addOption("--embed-chapters") else request.addOption("--no-embed-chapters")
+        if (settings.mtime) request.addOption("--mtime")
         if (settings.writeDescription) request.addOption("--write-description")
         if (!settings.writeInfoJson) request.addOption("--no-write-info-json")
         if (settings.writeAutoSubtitles) {
