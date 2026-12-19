@@ -89,8 +89,9 @@ class BiliApi(
         // Do not exceed two playurl requests. For the ordinary 1080P request the one fallback
         // simultaneously removes try_look and lowers qn to 64 (720P).
         val fallbackQn = if (requestedQn > 64) 64 else requestedQn
-        // The one fallback is also the one permitted WBI-key refresh opportunity.
-        val refreshWbiKey = firstFailure != null
+        // Refresh the key once only for WBI/signature-related API rejection codes.
+        val refreshWbiKey = firstFailure is BiliApiException &&
+            firstFailure.apiCode == -403
 
         try {
             val fallback = requestPlayUrl(
