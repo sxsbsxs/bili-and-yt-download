@@ -80,10 +80,16 @@ class BiliMediaProbe(
             val pageForProbe = pages.firstOrNull { it.page == currentPage }
                 ?: throw IllegalArgumentException("链接指定的P$currentPage不存在，请检查B站分P编号。")
             var playInfo: JSONObject? = null
+            var lastPlayUrlFailure: Exception? = null
             for (requestedQn in listOf(127, 80, 64, 32, 16)) {
-                val candidate = runCatching {
+                val candidate = try {
                     api.getPlayUrl(resolvedAid, pageForProbe.cid, requestedQn).optJSONObject("data")
-                }.getOrNull() ?: continue
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    lastPlayUrlFailure = failure
+                    continue
+                } ?: continue
                 val hasQualityList = (candidate.optJSONArray("accept_quality")?.length() ?: 0) > 0 ||
                     (candidate.optJSONArray("support_formats")?.length() ?: 0) > 0
                 if (hasQualityList) {
@@ -125,8 +131,17 @@ class BiliMediaProbe(
                 BiliQualityChoice(qn, qualityNames.getValue(qn),
                     loginMap[qn] ?: (BiliQualityCatalog.fromQn(qn)?.premium == true))
             }
-            require(qualities.isNotEmpty()) {
-                "B站没有返回可确认的可用画质列表。请检查登录状态或稍后重试。"
+            if (qualities.isEmpty()) {
+                val cause = lastPlayUrlFailure
+                val detail = when (cause) {
+                    is BiliApiException -> cause.message
+                    else -> cause?.message
+                }
+                throw IllegalStateException(
+                    detail?.takeIf(String::isNotBlank)
+                        ?: "B站没有返回可确认的可用画质列表。请检查登录状态、视频权限或稍后重试。",
+                    cause
+                )
             }
 
             BiliMediaInfo(
