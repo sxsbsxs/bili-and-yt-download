@@ -924,6 +924,9 @@ private fun ProbeErrorCard(title: String, message: String, onRetry: () -> Unit) 
 }
 
 private fun friendlyProbeErrorMessage(message: String): String = when {
+    message.contains("QuickJS-NG 运行时缺失", ignoreCase = true) ||
+        message.contains("内置的 QuickJS-NG 运行时", ignoreCase = true) ->
+        "当前安装包缺少可运行的 YouTube JavaScript 环境。请下载包含设备对应 CPU 架构的完整 APK 后重新安装。"
     message.contains("Requested format is not available", ignoreCase = true) ||
         message.contains("Only images are available", ignoreCase = true) ->
         "YouTube 当前返回的播放器格式与解析器选择不匹配。先保持播放器客户端为“自动”并重新解析；仍失败时，可在“设置 → 高级解析”切换播放器客户端后再试。"
