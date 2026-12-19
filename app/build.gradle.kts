@@ -51,6 +51,12 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES") }
+    testOptions {
+        unitTests.all {
+            // Robolectric otherwise defaults to repo1.maven.org, which rate-limited CI.
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+        }
+    }
 }
 kotlin { jvmToolchain(17) }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
