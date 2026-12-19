@@ -12,14 +12,19 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.db.AppDatabase
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
+import com.sxsbsxs.biliandyt.data.model.EngineType
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
 import com.sxsbsxs.biliandyt.engine.EnginePhase
+import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.EngineErrorMapper
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpConcurrencyGate
 import java.io.File
 import com.sxsbsxs.biliandyt.security.SafeLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
 /**
  * Durable task executor. WorkManager owns scheduling and rescheduling across process death;
@@ -54,28 +59,39 @@ class DownloadWorker(
         }
 
         return try {
-            val result = engine.download(task) { progress ->
-                if (progress.phase == EnginePhase.MERGING) {
-                    val current = repository.getTask(task.id)
-                    if (current?.status == DownloadStatus.DOWNLOADING) {
-                        repository.transition(task.id, DownloadStatus.MERGING)
+            val downloadBlock: suspend () -> EngineResult = {
+                engine.download(task) { progress ->
+                    if (progress.phase == EnginePhase.MERGING) {
+                        val current = repository.getTask(task.id)
+                        if (current?.status == DownloadStatus.DOWNLOADING) {
+                            repository.transition(task.id, DownloadStatus.MERGING)
+                        }
                     }
-                }
-                repository.updateProgress(
-                    task.id,
-                    progress.downloadedBytes,
-                    progress.totalBytes,
-                    progress.bytesPerSecond,
-                    progress.progressPercent
-                )
-                setProgress(
-                    workDataOf(
-                        KEY_PROGRESS to (repository.getTask(task.id)?.progress ?: 0f),
-                        KEY_DOWNLOADED_BYTES to progress.downloadedBytes,
-                        KEY_TOTAL_BYTES to (progress.totalBytes ?: -1L)
+                    repository.updateProgress(
+                        task.id,
+                        progress.downloadedBytes,
+                        progress.totalBytes,
+                        progress.bytesPerSecond,
+                        progress.progressPercent
                     )
-                )
+                    setProgress(
+                        workDataOf(
+                            KEY_PROGRESS to (repository.getTask(task.id)?.progress ?: 0f),
+                            KEY_DOWNLOADED_BYTES to progress.downloadedBytes,
+                            KEY_TOTAL_BYTES to (progress.totalBytes ?: -1L)
+                        )
+                    )
+                }
             }
+
+            val result = if (task.engineType == EngineType.YT_DLP) {
+                val limit = AppSettingsStore(applicationContext)
+                    .youtubeSettings.first().maxConcurrentDownloads
+                YtDlpConcurrencyGate.withPermit(limit, downloadBlock)
+            } else {
+                downloadBlock()
+            }
+
             val current = repository.getTask(task.id)
             if (current != null && current.status in setOf(
                     DownloadStatus.DOWNLOADING,

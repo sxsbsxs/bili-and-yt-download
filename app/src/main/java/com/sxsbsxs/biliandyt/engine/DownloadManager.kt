@@ -8,9 +8,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.model.*
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -25,12 +27,13 @@ class DownloadManager(
 ) {
     private val appContext = context.applicationContext
     private val workManager = WorkManager.getInstance(appContext)
+    private val settingsStore = AppSettingsStore(appContext)
 
     suspend fun registerEngine(engine: DownloadEngine) {
         DownloadEngineRegistry.register(engine)
-        repository.getQueuedTasks()
-            .filter { it.engineType == engine.engineType }
-            .forEach { schedule(it.id) }
+        for (task in repository.getQueuedTasks().filter { it.engineType == engine.engineType }) {
+            schedule(task.id)
+        }
     }
 
     /** Compatibility API for callers that submit exactly one URL. */
@@ -50,7 +53,7 @@ class DownloadManager(
         }
         val tasks = links.map { newTask(it, quality) }
         repository.createAll(tasks)
-        tasks.forEach { schedule(it.id) }
+        for (task in tasks) schedule(task.id)
         return tasks
     }
 
@@ -126,15 +129,34 @@ class DownloadManager(
      * Interrupted workers are reclaimed atomically by DownloadWorker when WorkManager retries.
      */
     suspend fun recoverAfterProcessStart() {
-        repository.getQueuedTasks().forEach { schedule(it.id) }
+        for (task in repository.getQueuedTasks()) schedule(task.id)
     }
 
-    private fun schedule(taskId: String) {
+    suspend fun refreshQueuedYoutubeConstraints() {
+        for (task in repository.getQueuedTasks().filter { it.engineType == EngineType.YT_DLP }) {
+            schedule(task.id, ExistingWorkPolicy.REPLACE)
+        }
+    }
+
+    private suspend fun schedule(
+        taskId: String,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP
+    ) {
+        val task = repository.getTask(taskId) ?: return
+        val youtubeSettings = settingsStore.youtubeSettings.first()
+        val networkType = if (
+            task.engineType == EngineType.YT_DLP && youtubeSettings.wifiOnly
+        ) {
+            NetworkType.UNMETERED
+        } else {
+            NetworkType.CONNECTED
+        }
+
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(DownloadWorker.KEY_TASK_ID to taskId))
             .setConstraints(
                 Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .setRequiredNetworkType(networkType)
                     .build()
             )
             .addTag(TAG_DOWNLOAD)
@@ -143,7 +165,7 @@ class DownloadManager(
 
         workManager.enqueueUniqueWork(
             workName(taskId),
-            ExistingWorkPolicy.KEEP,
+            policy,
             request
         )
     }

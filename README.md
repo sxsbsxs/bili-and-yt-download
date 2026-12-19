@@ -22,15 +22,20 @@ This repository is an actively developed alpha, not a finished production downlo
 | Bilibili URL routing | bilibili.com, b23.tv, bili2233.cn and bili2233.ch |
 | Bilibili media | Video metadata/CID resolution, requested quality mapping, DURL download and DASH video+audio download |
 | Media muxing | FFmpegKit muxes downloaded DASH tracks into MP4; task enters MERGING while muxing |
-| General sites | Embedded yt-dlp runtime with format selector, progress callback and output discovery |\n| Media domain | Shared format/metadata models, DRM-aware format selection and quality-independent media contracts |\n| Bilibili structure | Explicit quality catalog, multi-page selection, collection page models/parser and danmaku cue model/XML parser |\n| yt-dlp utilities | Argument safety policy and progress/format JSON parsers |\n| Storage | Filename template expansion, private-path containment checks and media-size estimation |\n| Post-processing | Subtitle cue model and SRT writer |\n| Diagnostics | Credential redaction helper and Netscape cookie text codec (codec only; vault remains encrypted at rest) |
+| General sites | Embedded yt-dlp runtime with format selector, progress callback and output discovery |
+| YouTube preferences | Persisted audio/video mode, container, audio codec/bitrate, manual subtitle languages, proxy and safe-filename settings |
+| YouTube scheduling | Configurable 1–8 active yt-dlp task limit and unmetered-network WorkManager constraint |
+| YouTube credentials | In-app YouTube WebView Cookie capture, Android Keystore encryption, and Netscape cookies.txt import |\n| Media domain | Shared format/metadata models, DRM-aware format selection and quality-independent media contracts |\n| Bilibili structure | Explicit quality catalog, multi-page selection, collection page models/parser and danmaku cue model/XML parser |\n| yt-dlp utilities | Argument safety policy and progress/format JSON parsers |\n| Storage | Filename template expansion, private-path containment checks and media-size estimation |\n| Post-processing | Subtitle cue model and SRT writer |\n| Diagnostics | Credential redaction helper and Netscape cookie text codec (codec only; vault remains encrypted at rest) |
 | Background execution | WorkManager foreground execution with a data-sync notification |
 | UI | Home, queue, completed and settings tabs; batch-link count preview and task actions |
 
 ## Not implemented yet
 
 - Bilibili QR login, login polling, account profiles and cookie expiry checks.
-- YouTube WebView login and Netscape cookies.txt import/export.
-- A full metadata preview screen and a user-selectable format/codec/audio-track catalog.
+- YouTube playlist/collection expansion and selectable entries.
+- A full metadata preview screen and a dynamically probed format/codec/audio-track catalog; current video quality is still a height ceiling, not a source-probed format list.
+- Netscape cookies.txt export; WebView login capture and Netscape import are implemented.
+- yt-dlp options not mapped by the bundled Android wrapper, including rate limiting, configurable retries, fragment concurrency, automatic subtitles, and arbitrary FFmpeg arguments. These controls are deliberately not exposed as if they worked.
 - Collection, playlist, favorite-folder, uploader and multi-page batch expansion.
 - Bilibili subtitle/danmaku retrieval, XML-to-ASS conversion and post-processing.
 - Generic yt-dlp playlist/format/subtitle/thumbnail/metadata options UI.

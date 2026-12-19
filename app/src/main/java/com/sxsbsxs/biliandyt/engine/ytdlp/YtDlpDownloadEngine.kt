@@ -3,15 +3,19 @@ package com.sxsbsxs.biliandyt.engine.ytdlp
 import android.content.Context
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
+import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.engine.DownloadEngine
 import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
+import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
 import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -23,64 +27,133 @@ class YtDlpDownloadEngine(
     private val cookieVault: CookieVault
 ) : DownloadEngine {
     private val appContext = context.applicationContext
+    private val settingsStore = AppSettingsStore(appContext)
+
     override val engineType = EngineType.YT_DLP
 
     override suspend fun download(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
-        val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
-            .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
+        val settings = settingsStore.youtubeSettings.first()
+        val directory = File(
+            appContext.getExternalFilesDir(null) ?: appContext.filesDir,
+            "downloads"
+        ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         val outputTemplate = File(directory, "${task.id}.%(ext)s").absolutePath
         val request = YtDlpRequest(task.sourceUrl)
             .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
             .addOption("--newline")
-            .addOption("--no-warnings")
-            .addOption("-f", formatSelector(task.quality))
 
-        cookieVault.read(CookieAccount.YOUTUBE)?.takeIf { it.isNotBlank() }?.let {
-            request.addOption("--add-header", "Cookie: $it")
+        configureMediaRequest(request, task, settings)
+
+        if (settings.restrictFilenames) {
+            request.addOption("--restrict-filenames")
+        }
+        if (settings.proxy.isNotBlank()) {
+            request.addOption("--proxy", settings.proxy)
         }
 
-        val callback = DownloadProgressCallback { progress, _, _ ->
-            val percent = progress.takeIf { it.isFinite() }?.coerceIn(0f, 100f) ?: 0f
-            runBlocking {
-                onProgress(
-                    EngineProgress(
-                        downloadedBytes = 0L,
-                        totalBytes = null,
-                        bytesPerSecond = 0L,
-                        progressPercent = percent
+        var temporaryCookieFile: File? = null
+        try {
+            cookieVault.read(CookieAccount.YOUTUBE)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { storedCookies ->
+                    if (NetscapeCookieCodec.parse(storedCookies).isNotEmpty()) {
+                        temporaryCookieFile = File(
+                            appContext.cacheDir,
+                            "youtube-cookies-${task.id}.txt"
+                        ).apply {
+                            writeText(storedCookies.trimEnd() + "\n", Charsets.UTF_8)
+                            setReadable(false, false)
+                            setReadable(true, true)
+                        }
+                        request.addOption("--cookies", temporaryCookieFile!!.absolutePath)
+                    } else {
+                        // WebView exposes a Cookie request-header value, not Netscape metadata.
+                        request.addOption("--add-header", "Cookie: $storedCookies")
+                    }
+                }
+
+            val callback = DownloadProgressCallback { progress, _, _ ->
+                val percent = progress.takeIf { it.isFinite() }?.coerceIn(0f, 100f) ?: 0f
+                runBlocking {
+                    onProgress(
+                        EngineProgress(
+                            downloadedBytes = 0L,
+                            totalBytes = null,
+                            bytesPerSecond = 0L,
+                            progressPercent = percent
+                        )
                     )
-                )
+                }
             }
-        }
 
-        val response = try {
-            YtDlp.executeAsync(request, callback).get()
-        } catch (failure: ExecutionException) {
-            throw (failure.cause ?: failure)
-        }
-        if (!response.isSuccess) {
-            throw IllegalStateException("yt-dlp 下载失败，退出码：${response.exitCode}")
-        }
+            val response = try {
+                YtDlp.executeAsync(request, callback).get()
+            } catch (failure: ExecutionException) {
+                throw (failure.cause ?: failure)
+            }
+            if (!response.isSuccess) {
+                throw IllegalStateException("yt-dlp 下载失败，退出码：${response.exitCode}")
+            }
 
-        val output = directory.listFiles()
-            ?.filter { it.isFile && it.name.startsWith(task.id) && !it.name.endsWith(".part") }
-            ?.maxByOrNull { it.lastModified() }
-            ?: throw IllegalStateException("yt-dlp 已结束，但没有找到输出文件")
-        if (output.length() <= 0L) throw IllegalStateException("yt-dlp 输出文件为空")
-        onProgress(EngineProgress(0L, null, 0L, 100f))
-        EngineResult(output.absolutePath)
+            val sidecarExtensions = setOf(
+                "part", "ytdl", "vtt", "srt", "ass", "lrc", "ttml",
+                "json", "jpg", "jpeg", "png", "webp"
+            )
+            val output = directory.listFiles()
+                ?.filter { file ->
+                    file.isFile &&
+                        file.name.startsWith(task.id) &&
+                        file.extension.lowercase() !in sidecarExtensions &&
+                        !file.name.endsWith(".part")
+                }
+                ?.maxByOrNull { it.lastModified() }
+                ?: throw IllegalStateException("yt-dlp 已结束，但没有找到媒体输出文件")
+            if (output.length() <= 0L) throw IllegalStateException("yt-dlp 输出文件为空")
+            onProgress(EngineProgress(0L, null, 0L, 100f))
+            EngineResult(output.absolutePath)
+        } finally {
+            temporaryCookieFile?.delete()
+        }
     }
 
-    private fun formatSelector(quality: String?): String {
-        val height = quality?.filter { it.isDigit() }?.toIntOrNull()
-        return if (height != null && height in 144..4320) {
-            "best[height<=$height]/best"
+    private fun configureMediaRequest(
+        request: YtDlpRequest,
+        task: DownloadTask,
+        settings: YoutubeDownloadSettings
+    ) {
+        if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
+            request.addOption("-f", "bestaudio/best")
+            // The bundled runner only applies audio codec/quality flags after -x is enabled.
+            request.addOption("-x")
+            request.addOption("--audio-format", settings.audioFormat)
+            request.addOption("--audio-quality", settings.audioQuality)
+            return
+        }
+
+        request.addOption("-f", formatSelector(task.quality))
+        request.addOption("--merge-output-format", settings.container)
+
+        if (settings.writeSubtitles) {
+            request.addOption("--write-sub")
+            if (settings.subtitleLanguages.isNotBlank()) {
+                request.addOption("--sub-lang", settings.subtitleLanguages)
+            }
+        }
+    }
+
+    internal fun formatSelector(quality: String?): String {
+        val height = quality
+            ?.filter(Char::isDigit)
+            ?.toIntOrNull()
+            ?.takeIf { it in 144..4320 }
+        return if (height != null) {
+            "bestvideo[height<=$height]+bestaudio/best[height<=$height]"
         } else {
-            "best"
+            "bestvideo+bestaudio/best"
         }
     }
 }
