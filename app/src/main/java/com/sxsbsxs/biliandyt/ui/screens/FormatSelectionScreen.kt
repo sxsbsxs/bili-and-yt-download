@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionInfo
@@ -39,6 +40,8 @@ private val qualityOptions = listOf(
 fun FormatSelectionScreen(
     sourceText: String,
     defaultQuality: String,
+    downloadSettings: YoutubeDownloadSettings,
+    onDownloadSettingsChange: (YoutubeDownloadSettings) -> Unit,
     onBack: () -> Unit,
     onProbeYoutube: suspend (String) -> MediaMetadata,
     onProbeYoutubePlaylist: suspend (String) -> YtDlpPlaylistInfo,
@@ -344,6 +347,35 @@ fun FormatSelectionScreen(
                         )
                     }
                 }
+                item {
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("本次 Bilibili 下载附加项", style = MaterialTheme.typography.titleMedium)
+                            SettingsOptionRow("下载封面", "保存原视频封面图片。", downloadSettings.biliDownloadCover) {
+                                onDownloadSettingsChange(downloadSettings.copy(biliDownloadCover = it))
+                            }
+                            SettingsOptionRow("下载弹幕", "保存原始 XML 弹幕文件。", downloadSettings.biliDownloadDanmaku) {
+                                onDownloadSettingsChange(downloadSettings.copy(biliDownloadDanmaku = it))
+                            }
+                            SettingsOptionRow("下载字幕", "保存源站提供的字幕文件。", downloadSettings.biliDownloadSubtitles) {
+                                onDownloadSettingsChange(downloadSettings.copy(biliDownloadSubtitles = it))
+                            }
+                            Text("编码偏好", style = MaterialTheme.typography.labelLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("avc" to "H.264", "hevc" to "H.265", "av1" to "AV1", "any" to "自动").forEach { (key, label) ->
+                                    FilterChip(selected = downloadSettings.preferredVideoCodec == key,
+                                        onClick = { onDownloadSettingsChange(downloadSettings.copy(preferredVideoCodec = key)) },
+                                        label = { Text(label) })
+                                }
+                            }
+                        }
+                    }
+                }
                 if (data.pages.size > 1) {
                     item {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -388,6 +420,37 @@ fun FormatSelectionScreen(
                 }
             }
             if (media != null) {
+                item {
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("本次 YouTube 下载选项", style = MaterialTheme.typography.titleMedium)
+                            SettingsOptionRow("仅下载音频", "使用当前默认音频格式和码率。", downloadSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
+                                onDownloadSettingsChange(downloadSettings.copy(downloadMode = if (it) YoutubeDownloadSettings.AUDIO_ONLY else YoutubeDownloadSettings.VIDEO))
+                            }
+                            SettingsOptionRow("保存手动字幕", "保存视频源站提供的字幕。", downloadSettings.writeSubtitles) {
+                                onDownloadSettingsChange(downloadSettings.copy(writeSubtitles = it))
+                            }
+                            SettingsOptionRow("保存自动字幕", "同时请求自动生成字幕。", downloadSettings.writeAutoSubtitles) {
+                                onDownloadSettingsChange(downloadSettings.copy(writeAutoSubtitles = it))
+                            }
+                            if (downloadSettings.downloadMode == YoutubeDownloadSettings.VIDEO) {
+                                Text("合并容器", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    YoutubeDownloadSettings.containers.forEach { container ->
+                                        FilterChip(selected = downloadSettings.container == container,
+                                            onClick = { onDownloadSettingsChange(downloadSettings.copy(container = container)) },
+                                            label = { Text(container.uppercase()) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("源站可用格式", style = MaterialTheme.typography.titleLarge)
@@ -457,6 +520,20 @@ fun FormatSelectionScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsOptionRow(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
