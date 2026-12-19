@@ -7,6 +7,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
+import com.sxsbsxs.biliandyt.data.settings.ThemePreference
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
@@ -21,11 +24,26 @@ private enum class SubPage { NONE,FORMATS,BILI_LOGIN,YOUTUBE_LOGIN }
 
 @Composable
 fun AppRoot(repository:DownloadRepository,manager:DownloadManager,sharedUrl:String?) {
-    var themeMode by remember { mutableStateOf(AppThemeMode.SYSTEM) }
-    var dynamicColor by remember { mutableStateOf(true) }
+    val context = LocalContext.current
+    val settingsStore = remember(context) { AppSettingsStore(context) }
+    val storedTheme by settingsStore.theme.collectAsState(initial = ThemePreference.SYSTEM)
+    val dynamicColor by settingsStore.dynamicColor.collectAsState(initial = true)
+    val maxConcurrent by settingsStore.maxConcurrentDownloads.collectAsState(initial = 3)
+    val wifiOnly by settingsStore.wifiOnly.collectAsState(initial = false)
+    val scope = rememberCoroutineScope()
+    var themeMode by remember { mutableStateOf(storedTheme.toAppThemeMode()) }
     var accent by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(storedTheme) { themeMode = storedTheme.toAppThemeMode() }
     BiliAndYtTheme(mode=themeMode,dynamicColor=dynamicColor,accentOverride=accent) {
-        AppContent(repository,manager,sharedUrl,themeMode,{themeMode=it},dynamicColor,{dynamicColor=it},accent,{accent=it})
+        AppContent(
+            repository, manager, sharedUrl, themeMode,
+            { value -> themeMode=value; scope.launch { settingsStore.setTheme(value.toThemePreference()) } },
+            dynamicColor,
+            { value -> scope.launch { settingsStore.setDynamicColor(value) } },
+            accent, { accent=it }, maxConcurrent,
+            { value -> scope.launch { settingsStore.setMaxConcurrentDownloads(value) } },
+            wifiOnly, { value -> scope.launch { settingsStore.setWifiOnly(value) } }
+        )
     }
 }
 
@@ -39,7 +57,11 @@ private fun AppContent(
     dynamicColor:Boolean,
     onDynamicColorChange:(Boolean)->Unit,
     accent:Color?,
-    onAccentChange:(Color?)->Unit
+    onAccentChange:(Color?)->Unit,
+    maxConcurrent:Int,
+    onConcurrencyChange:(Int)->Unit,
+    wifiOnly:Boolean,
+    onWifiOnlyChange:(Boolean)->Unit
 ) {
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var subPage by remember { mutableStateOf(SubPage.NONE) }
@@ -154,10 +176,28 @@ private fun AppContent(
                         dynamicColor=dynamicColor,
                         onDynamicColorChange=onDynamicColorChange,
                         accent=accent,
-                        onAccentChange=onAccentChange
+                        onAccentChange=onAccentChange,
+                        maxConcurrent=maxConcurrent,
+                        onConcurrencyChange=onConcurrencyChange,
+                        wifiOnly=wifiOnly,
+                        onWifiOnlyChange=onWifiOnlyChange
                     )
                 }
             }
         }
     }
+}
+
+private fun ThemePreference.toAppThemeMode() = when (this) {
+    ThemePreference.SYSTEM -> AppThemeMode.SYSTEM
+    ThemePreference.LIGHT -> AppThemeMode.LIGHT
+    ThemePreference.DARK -> AppThemeMode.DARK
+    ThemePreference.OLED -> AppThemeMode.OLED
+}
+
+private fun AppThemeMode.toThemePreference() = when (this) {
+    AppThemeMode.SYSTEM -> ThemePreference.SYSTEM
+    AppThemeMode.LIGHT -> ThemePreference.LIGHT
+    AppThemeMode.DARK -> ThemePreference.DARK
+    AppThemeMode.OLED -> ThemePreference.OLED
 }

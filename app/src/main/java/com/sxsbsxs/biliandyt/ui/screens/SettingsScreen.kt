@@ -24,10 +24,12 @@ fun SettingsScreen(
     dynamicColor:Boolean,
     onDynamicColorChange:(Boolean)->Unit,
     accent:Color?,
-    onAccentChange:(Color?)->Unit
+    onAccentChange:(Color?)->Unit,
+    maxConcurrent:Int,
+    onConcurrencyChange:(Int)->Unit,
+    wifiOnly:Boolean,
+    onWifiOnlyChange:(Boolean)->Unit
 ) {
-    var concurrency by remember { mutableFloatStateOf(3f) }
-    var wifiOnly by remember { mutableStateOf(false) }
     var limit by remember { mutableStateOf("不限速") }
     Column(Modifier.fillMaxSize()) {
         Text("设置",Modifier.padding(start=16.dp,top=20.dp,bottom=12.dp),style=MaterialTheme.typography.headlineMedium)
@@ -39,10 +41,10 @@ fun SettingsScreen(
             SettingsSection("下载") {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text("并发任务数")
-                    Text(concurrency.toInt().toString(),style=MaterialTheme.typography.labelLarge)
+                    Text(maxConcurrent.toString(),style=MaterialTheme.typography.labelLarge)
                 }
-                Slider(value=concurrency,onValueChange={concurrency=it},valueRange=1f..8f,steps=6)
-                SettingRow("仅 Wi-Fi 下载",if(wifiOnly)"开启" else "关闭",action={wifiOnly=!wifiOnly})
+                Slider(value=maxConcurrent.toFloat(),onValueChange={onConcurrencyChange(it.toInt().coerceIn(1,8))},valueRange=1f..8f,steps=6)
+                SettingRow("仅 Wi-Fi 下载",if(wifiOnly)"开启" else "关闭",action={onWifiOnlyChange(!wifiOnly)})
                 SettingRow("速度限制",limit,action={limit=if(limit=="不限速")"2 MB/s" else "不限速"})
                 SettingRow("输出目录","系统文件夹选择器待接入")
             }

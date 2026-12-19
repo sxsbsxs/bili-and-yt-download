@@ -26,6 +26,9 @@ class AppSettingsStore(private val context: Context) {
     val wifiOnly: Flow<Boolean> =
         context.appSettingsDataStore.data.map { it[Keys.WIFI_ONLY] ?: false }
 
+    val dynamicColor: Flow<Boolean> =
+        context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: true }
+
     suspend fun setTheme(value: ThemePreference) {
         context.appSettingsDataStore.edit { it[Keys.THEME] = value.name }
     }
@@ -38,9 +41,14 @@ class AppSettingsStore(private val context: Context) {
         context.appSettingsDataStore.edit { it[Keys.WIFI_ONLY] = value }
     }
 
+    suspend fun setDynamicColor(value: Boolean) {
+        context.appSettingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = value }
+    }
+
     private object Keys {
         val THEME = stringPreferencesKey("theme")
         val MAX_CONCURRENT = intPreferencesKey("max_concurrent_downloads")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     }
 }
