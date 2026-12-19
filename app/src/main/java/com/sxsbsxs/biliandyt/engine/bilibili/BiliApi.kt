@@ -7,6 +7,7 @@ import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 enum class BiliApiErrorKind { AUTH_REQUIRED, ACCESS_DENIED, NOT_FOUND, RATE_LIMITED, API_ERROR }
@@ -79,6 +80,8 @@ class BiliApi(
             firstFailure = IllegalStateException(
                 "B站 playurl 成功返回，但 DASH 中没有 qn=$requestedQn 视频轨道"
             )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             firstFailure = failure
         }
@@ -171,19 +174,21 @@ class BiliApi(
     }
 
     private fun hasExactDashVideo(response: JSONObject, quality: Int): Boolean {
-        val videos = response.optJSONObject("data")
-            ?.optJSONObject("dash")
-            ?.optJSONArray("video")
-            ?: return false
-        return (0 until videos.length()).any { index ->
+        val dash = response.optJSONObject("data")?.optJSONObject("dash") ?: return false
+        val videos = dash.optJSONArray("video") ?: return false
+        val audios = dash.optJSONArray("audio") ?: return false
+        val hasVideo = (0 until videos.length()).any { index ->
             videos.optJSONObject(index)?.optInt("id") == quality
         }
+        return hasVideo && audios.length() > 0
     }
 
     private fun hasFallbackMedia(response: JSONObject, quality: Int): Boolean {
         val data = response.optJSONObject("data") ?: return false
         val videos = data.optJSONObject("dash")?.optJSONArray("video")
-        if (videos != null && (0 until videos.length()).any { index ->
+        val audios = data.optJSONObject("dash")?.optJSONArray("audio")
+        if (videos != null && audios != null && audios.length() > 0 &&
+            (0 until videos.length()).any { index ->
                 val id = videos.optJSONObject(index)?.optInt("id") ?: 0
                 id in 1..quality
             }
