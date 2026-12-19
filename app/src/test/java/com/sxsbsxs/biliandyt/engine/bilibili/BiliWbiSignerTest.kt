@@ -39,6 +39,7 @@ class BiliWbiSignerTest {
         assertEquals("15a85e14c57d4a77760f0a05b0cbda22", signature.wRid)
         assertEquals("1700000000", signature.parameters["wts"])
         assertEquals(signature.wRid, signature.parameters["w_rid"])
+        assertEquals("a b", signature.parameters["foo"])
         assertTrue(signature.wRid.matches(Regex("[0-9a-f]{32}")))
     }
 }
