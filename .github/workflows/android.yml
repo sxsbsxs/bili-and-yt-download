@@ -94,8 +94,12 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/signing-preflight.csr" >/dev/null
+          echo "Checking keystore entry metadata (passwords are never printed)."
+          keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS"
+          if ! keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias "$KEY_ALIAS" -file "$RUNNER_TEMP/signing-preflight.csr"; then
+            echo "::error::Private-key access failed. Check that ANDROID_KEY_ALIAS names a PrivateKeyEntry and ANDROID_KEY_PASSWORD is the key password for that entry."
+            exit 1
+          fi
           rm -f "$RUNNER_TEMP/signing-preflight.csr"
       - name: Build signed release APKs
         env:
