@@ -1,0 +1,174 @@
+package com.sxsbsxs.biliandyt.ui.components
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.sxsbsxs.biliandyt.data.model.DownloadStatus
+import com.sxsbsxs.biliandyt.data.model.DownloadTask
+import com.sxsbsxs.biliandyt.data.model.SourceType
+import com.sxsbsxs.biliandyt.data.model.EngineType
+import com.sxsbsxs.biliandyt.ui.theme.Dimens
+import com.sxsbsxs.biliandyt.ui.theme.PillShape
+import com.sxsbsxs.biliandyt.ui.theme.ProgressNumberStyle
+import com.sxsbsxs.biliandyt.ui.theme.LocalDownloadColors
+
+enum class ActionButtonState { DEFAULT, PRESSED, DISABLED, LOADING, FOCUSED }
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, loading: Boolean = false, icon: (@Composable () -> Unit)? = null) {
+    Button(onClick = onClick, enabled = enabled && !loading, modifier = modifier.height(48.dp), shape = PillShape, contentPadding = PaddingValues(horizontal = 24.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.12f), disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))) {
+        if (loading) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth=2.dp); Spacer(Modifier.width(8.dp)) }
+        else if (icon != null) { icon(); Spacer(Modifier.width(8.dp)) }
+        Text(if (loading) "处理中…" else text, style=MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(onClick, modifier.height(44.dp), enabled=enabled, shape=MaterialTheme.shapes.medium, border=BorderStroke(1.dp, MaterialTheme.colorScheme.outline), contentPadding=PaddingValues(horizontal=18.dp)) { Text(text, color=if(enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha=.38f)) }
+}
+
+@Composable
+fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    FilledTonalButton(onClick, modifier.height(44.dp), enabled=enabled, shape=MaterialTheme.shapes.medium, contentPadding=PaddingValues(horizontal=16.dp)) { Text(text) }
+}
+
+@Composable
+fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(onClick, modifier.height(44.dp), enabled=enabled, shape=MaterialTheme.shapes.medium, colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error, contentColor=MaterialTheme.colorScheme.onError)) { Text(text) }
+}
+
+@Composable
+fun AppTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TextButton(onClick, modifier.heightIn(min=40.dp), enabled=enabled) { Text(text) }
+}
+
+@Composable
+fun AppIconButton(symbol: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+    IconButton(onClick, modifier.size(if(compact) 36.dp else 48.dp)) { Text(symbol, style=MaterialTheme.typography.titleLarge, color=MaterialTheme.colorScheme.onSurface, modifier=Modifier, maxLines=1) }
+}
+
+@Composable
+fun AppFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FloatingActionButton(onClick, modifier=modifier.size(56.dp), shape=MaterialTheme.shapes.large, containerColor=MaterialTheme.colorScheme.primaryContainer, contentColor=MaterialTheme.colorScheme.onPrimaryContainer) { Text("+", style=MaterialTheme.typography.headlineMedium) }
+}
+
+@Composable
+fun QualityChip(label: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    FilterChip(selected=selected, onClick=onClick, enabled=enabled, label={ Text(label, maxLines=1) }, modifier=modifier.heightIn(min=36.dp), shape=PillShape, border=if(selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else FilterChipDefaults.filterChipBorder(enabled, selected))
+}
+
+@Composable
+fun FormatSelectCard(title: String, subtitle: String, detail: String, selected: Boolean, enabled: Boolean=true, onClick: () -> Unit) {
+    Surface(onClick=onClick, enabled=enabled, modifier=Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, color=if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, border=BorderStroke(if(selected) 2.dp else 1.dp, if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(14.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            RadioButton(selected, onClick, enabled=enabled)
+            Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) { Text(title, style=MaterialTheme.typography.titleMedium); Text(subtitle, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant); Text(detail, style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            if(!enabled) Text("需登录", style=MaterialTheme.typography.labelSmall, color=LocalDownloadColors.current.warning)
+        }
+    }
+}
+
+@Composable
+fun ProgressBarWithMeta(progress: Float, meta: String, modifier: Modifier=Modifier, color: androidx.compose.ui.graphics.Color=MaterialTheme.colorScheme.primary) {
+    Column(modifier, verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        LinearProgressIndicator(progress={progress.coerceIn(0f,1f)}, modifier=Modifier.fillMaxWidth().height(6.dp), color=color, trackColor=MaterialTheme.colorScheme.surfaceVariant)
+        Text(meta, style=ProgressNumberStyle, color=MaterialTheme.colorScheme.onSurfaceVariant, maxLines=1, overflow=TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume: (() -> Unit)?=null, onRetry: (() -> Unit)?=null, onCancel: (() -> Unit)?=null, onDelete: (() -> Unit)?=null, onDetails: (() -> Unit)?=null) {
+    val semantic=LocalDownloadColors.current
+    val statusColor=when(task.status) { DownloadStatus.FAILED->semantic.error; DownloadStatus.PAUSED->semantic.warning; DownloadStatus.COMPLETED->semantic.success; DownloadStatus.MERGING->MaterialTheme.colorScheme.tertiary; else->MaterialTheme.colorScheme.primary }
+    Surface(modifier=Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, color=MaterialTheme.colorScheme.surface, border=if(MaterialTheme.colorScheme.surface==MaterialTheme.colorScheme.background) BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant) else null) {
+        Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.width(72.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(if(task.sourceType==SourceType.BILIBILI) "B站" else if(task.sourceType==SourceType.YOUTUBE) "YT" else "WEB", style=MaterialTheme.typography.labelSmall, color=if(task.sourceType==SourceType.BILIBILI) androidx.compose.ui.graphics.Color(0xFFFB7299) else if(task.sourceType==SourceType.YOUTUBE) androidx.compose.ui.graphics.Color(0xFFFF0033) else MaterialTheme.colorScheme.primary)
+                    Box(Modifier.size(72.dp,40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)), contentAlignment=Alignment.Center) { Text("VIDEO", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Text(task.title ?: task.sourceUrl, style=MaterialTheme.typography.titleMedium, maxLines=1, overflow=TextOverflow.Ellipsis)
+                    Text(statusText(task.status), style=MaterialTheme.typography.labelMedium, color=statusColor)
+                    if(task.totalBytes!=null && task.totalBytes>0) ProgressBarWithMeta(task.progress/100f, "${task.progress.toInt()}% · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}")
+                    else if(task.status==DownloadStatus.DOWNLOADING || task.status==DownloadStatus.FETCHING_INFO) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    when(task.status) { DownloadStatus.DOWNLOADING -> AppIconButton("Ⅱ","暂停",onPause?:{},compact=true); DownloadStatus.PAUSED -> AppIconButton("▶","继续",onResume?:{},compact=true); DownloadStatus.FAILED -> AppIconButton("↻","重试",onRetry?:{},compact=true); else -> AppIconButton("⋯","详情",onDetails?:{},compact=true) }
+                    if(onDetails!=null) AppTextButton("详情",onDetails)
+                }
+            }
+            if(task.errorMessage!=null) Surface(color=semantic.errorContainer, shape=MaterialTheme.shapes.small) { Text(task.errorMessage, Modifier.fillMaxWidth().padding(8.dp), color=semantic.error, style=MaterialTheme.typography.bodySmall) }
+            if(task.quality!=null || task.format!=null) Text(listOfNotNull(task.quality,task.format,task.codec).joinToString(" · "), style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(onCancel!=null || onDelete!=null) Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) { onCancel?.let { AppTextButton("取消",it) }; onDelete?.let { AppTextButton("删除任务",it) } }
+        }
+    }
+}
+
+@Composable
+fun LoginBanner(title: String, description: String, action: String, onClick: () -> Unit, modifier: Modifier=Modifier) {
+    Surface(modifier=modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, color=MaterialTheme.colorScheme.surfaceVariant, onClick=onClick) {
+        Row(Modifier.padding(14.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text("◉", style=MaterialTheme.typography.headlineMedium, color=MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) { Text(title, style=MaterialTheme.typography.titleMedium); Text(description, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(action, style=MaterialTheme.typography.labelLarge, color=MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+fun ErrorBanner(message: String, action: String?=null, onAction: (() -> Unit)?=null) {
+    val colors=LocalDownloadColors.current
+    Surface(color=colors.errorContainer, shape=MaterialTheme.shapes.medium, modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment=Alignment.CenterVertically) {
+            Text("!", color=colors.error, style=MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(10.dp)); Text(message, Modifier.weight(1f), color=colors.error, style=MaterialTheme.typography.bodySmall)
+            if(action!=null && onAction!=null) AppTextButton(action,onAction)
+        }
+    }
+}
+
+@Composable
+fun EmptyState(title: String, description: String, action: String?=null, onAction: (() -> Unit)?=null) {
+    Column(Modifier.fillMaxWidth().padding(vertical=28.dp, horizontal=24.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape), contentAlignment=Alignment.Center) { Text("↓", style=MaterialTheme.typography.headlineMedium, color=MaterialTheme.colorScheme.primary) }
+        Text(title, style=MaterialTheme.typography.titleMedium)
+        Text(description, style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
+        if(action!=null && onAction!=null) SecondaryButton(action,onAction)
+    }
+}
+
+@Composable
+fun SkeletonItem(modifier: Modifier=Modifier) {
+    val transition= rememberInfiniteTransition(label="skeleton")
+    val alpha by transition.animateFloat(initialValue=.12f,targetValue=.24f,animationSpec=infiniteRepeatable(tween(1200),RepeatMode.Reverse),label="skeleton-alpha")
+    Row(modifier.fillMaxWidth().height(76.dp).padding(12.dp), horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(72.dp,48.dp).alpha(alpha).background(MaterialTheme.colorScheme.onSurfaceVariant,MaterialTheme.shapes.small))
+        Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(8.dp)) { Box(Modifier.fillMaxWidth(.72f).height(14.dp).alpha(alpha).background(MaterialTheme.colorScheme.onSurfaceVariant,MaterialTheme.shapes.small)); Box(Modifier.fillMaxWidth(.42f).height(10.dp).alpha(alpha).background(MaterialTheme.colorScheme.onSurfaceVariant,MaterialTheme.shapes.small)) }
+    }
+}
+
+private fun statusText(status: DownloadStatus)=when(status) { DownloadStatus.PENDING->"等待处理"; DownloadStatus.FETCHING_INFO->"正在解析"; DownloadStatus.READY->"已就绪"; DownloadStatus.QUEUED->"队列中"; DownloadStatus.DOWNLOADING->"下载中"; DownloadStatus.PAUSED->"已暂停"; DownloadStatus.MERGING->"正在合并"; DownloadStatus.COMPLETED->"已完成"; DownloadStatus.FAILED->"下载失败"; DownloadStatus.CANCELLED->"已取消" }
+private fun formatBytes(bytes: Long): String=when { bytes>=1L shl 30 -> "${"%.1f".format(bytes/(1L shl 30).toDouble())} GB"; bytes>=1L shl 20 -> "${"%.1f".format(bytes/(1L shl 20).toDouble())} MB"; bytes>=1L shl 10 -> "${"%.1f".format(bytes/(1L shl 10).toDouble())} KB"; else -> "${bytes} B" }
+
+@Preview(showBackground=true)
+@Composable private fun EmptyStatePreview(){ MaterialTheme { EmptyState("暂无下载任务","粘贴视频链接开始下载。","返回首页",{}) } }
