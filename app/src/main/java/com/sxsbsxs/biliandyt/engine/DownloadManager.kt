@@ -10,6 +10,7 @@ import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
+import java.io.File
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import java.io.File
 import java.net.URI
@@ -23,7 +24,8 @@ class DownloadManager(
     context: Context,
     private val repository: DownloadRepository
 ) {
-    private val workManager = WorkManager.getInstance(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val workManager = WorkManager.getInstance(appContext)
 
     suspend fun registerEngine(engine: DownloadEngine) {
         DownloadEngineRegistry.register(engine)
@@ -107,6 +109,15 @@ class DownloadManager(
             }
         }
         repository.delete(id)
+        if (task.status !in setOf(
+                DownloadStatus.FETCHING_INFO,
+                DownloadStatus.DOWNLOADING,
+                DownloadStatus.MERGING
+            )
+        ) {
+            val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
+            ResumableFileDownloader.cleanupTaskFiles(directory, id)
+        }
     }
 
     /**
