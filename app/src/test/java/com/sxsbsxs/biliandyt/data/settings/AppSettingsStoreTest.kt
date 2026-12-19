@@ -62,6 +62,62 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun expandedDownloadPreferencesPersistAndNormalize() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        store.setYoutubeSettings(
+            YoutubeDownloadSettings(
+                retries = 140,
+                fragmentRetries = 7,
+                socketTimeoutSeconds = 999,
+                rateLimit = "2M",
+                bufferSize = "16M",
+                forceIpv4 = true,
+                embedMetadata = false,
+                writeDescription = true,
+                writeAutoSubtitles = true,
+                subtitleAutoLanguages = "zh-Hans,en",
+                playerClient = "android",
+                biliRetryCount = 30,
+                biliDownloadCover = true,
+                biliDownloadDanmaku = true,
+                biliDownloadSubtitles = true,
+                biliMixedNameTemplate = "{视频标题}-{视频ID}"
+            )
+        )
+        val saved = store.youtubeSettings.first()
+        assertEquals(100, saved.retries)
+        assertEquals(7, saved.fragmentRetries)
+        assertEquals(300, saved.socketTimeoutSeconds)
+        assertEquals("2M", saved.rateLimit)
+        assertEquals("16M", saved.bufferSize)
+        assertTrue(saved.forceIpv4)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.writeDescription)
+        assertTrue(saved.writeAutoSubtitles)
+        assertEquals("zh-Hans,en", saved.subtitleAutoLanguages)
+        assertEquals("android", saved.playerClient)
+        assertEquals(20, saved.biliRetryCount)
+        assertTrue(saved.biliDownloadCover)
+        assertTrue(saved.biliDownloadDanmaku)
+        assertTrue(saved.biliDownloadSubtitles)
+        assertEquals("{视频标题}-{视频ID}", saved.biliMixedNameTemplate)
+    }
+
+    @Test
+    fun invalidTransferValuesAreRejected() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizeRate("2M;touch")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizeBuffer("-1M")
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizeSubtitleLanguages("zh-Hans --exec")
+        }
+    }
+
+    @Test
     fun invalidProxySchemesAreRejected() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             YoutubeSettingsValidation.normalizeProxy("file:///tmp/cookies")
