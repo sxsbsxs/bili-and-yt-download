@@ -3,6 +3,8 @@ package com.sxsbsxs.biliandyt.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -321,27 +323,25 @@ fun FormatSelectionScreen(
                         Text("源站实际可用画质", style = MaterialTheme.typography.titleLarge)
                         Text("画质来自本次 B站 playurl 响应；需要登录/大会员的档位会明确标记。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        data.qualities.forEach { quality ->
-                            Surface(
-                                onClick = { selectedBiliQn = quality.qn },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = if (selectedBiliQn == quality.qn) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(if (selectedBiliQn == quality.qn) 2.dp else 1.dp,
-                                    if (selectedBiliQn == quality.qn) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selectedBiliQn == quality.qn, { selectedBiliQn = quality.qn })
-                                    Column(Modifier.weight(1f)) {
-                                        Text(quality.label, style = MaterialTheme.typography.titleSmall)
-                                        Text(if (quality.needLogin) "该档位有账号权限要求" else "qn=${quality.qn}",
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(data.qualities, key = { it.qn }) { quality ->
+                                FilterChip(
+                                    selected = selectedBiliQn == quality.qn,
+                                    onClick = { selectedBiliQn = quality.qn },
+                                    label = {
+                                        Text(
+                                            quality.label + if (quality.needLogin) " · 需登录" else "",
+                                            maxLines = 1
+                                        )
                                     }
-                                }
+                                )
                             }
                         }
+                        Text(
+                            selectedBiliQuality?.let { "已选 ${it.label} · qn=${it.qn}" } ?: "没有可选画质",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 if (data.pages.size > 1) {
@@ -633,39 +633,27 @@ private fun QualityCeilingSection(
     onSelected: (String) -> Unit,
     title: String = "视频清晰度上限"
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(
-            "每条视频会单独按这个上限选择源站可用画质；不强制套用另一个视频的格式 ID。",
+            "每条视频按源站实际提供的档位选择，不会把其他视频的格式 ID 套用过来。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        qualityOptions.forEach { (label, description) ->
-            Surface(
-                onClick = { onSelected(label) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                color = if (selected == label) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    if (selected == label) 2.dp else 1.dp,
-                    if (selected == label) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(qualityOptions, key = { it.first }) { (label, _) ->
+                FilterChip(
+                    selected = selected == label,
+                    onClick = { onSelected(label) },
+                    label = { Text(label) }
                 )
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(selected == label, { onSelected(label) })
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(label, style = MaterialTheme.typography.titleMedium)
-                        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
             }
         }
+        Text(
+            qualityOptions.firstOrNull { it.first == selected }?.second.orEmpty(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
