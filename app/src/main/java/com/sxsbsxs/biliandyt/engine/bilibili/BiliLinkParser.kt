@@ -4,9 +4,9 @@ import java.net.URI
 
 /** Extracts official Bilibili share URLs from the full text copied by the mobile app. */
 object BiliLinkParser {
-    private val urlPattern = Regex("""https?://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
+    private val urlPattern = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
     private val bvidPattern = Regex("""BV[0-9A-Za-z]{10}""")
-    private val aidPattern = Regex("""(?i)\\bav(\\d+)\\b""")
+    private val aidPattern = Regex("""(?i)\bav(\d+)\b""")
 
     fun extractInputUrl(input: String): String {
         val raw = input.trim()
