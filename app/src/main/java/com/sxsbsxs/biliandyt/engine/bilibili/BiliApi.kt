@@ -234,7 +234,24 @@ class BiliApi(
             .build()
         val body = client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw IllegalStateException("B站接口请求失败：HTTP " + response.code)
+                when (response.code) {
+                    403 -> throw BiliApiException(
+                        -403,
+                        BiliApiErrorKind.ACCESS_DENIED,
+                        "B站接口拒绝请求（HTTP 403）"
+                    )
+                    404 -> throw BiliApiException(
+                        -404,
+                        BiliApiErrorKind.NOT_FOUND,
+                        "B站接口资源不存在（HTTP 404）"
+                    )
+                    429 -> throw BiliApiException(
+                        -412,
+                        BiliApiErrorKind.RATE_LIMITED,
+                        "B站接口请求频率受限（HTTP 429）"
+                    )
+                    else -> throw IllegalStateException("B站接口请求失败：HTTP " + response.code)
+                }
             }
             response.body?.string() ?: throw IllegalStateException("B站接口返回空响应")
         }
