@@ -104,7 +104,7 @@ class DownloadWorker(
                 repository.updateOutputPath(task.id, result.outputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
                 if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
-                    notifyDownloadCompleted(task.id, task.title)
+                    notifyDownloadCompleted(task.id, task.title ?: "视频")
                 }
                 val downloadDirectory = File(
                     applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
