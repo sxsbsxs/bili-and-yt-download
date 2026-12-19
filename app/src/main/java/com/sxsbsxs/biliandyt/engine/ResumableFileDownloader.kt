@@ -15,6 +15,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -157,10 +158,10 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                                 response.header("Last-Modified")
                             )
 
+                            val startedAt = System.nanoTime()
                             FileOutputStream(target, append).use { output ->
                                 var written = initialPartBytes
                                 var lastReported = -PROGRESS_CHUNK
-                                val startedAt = System.nanoTime()
                                 onProgress(
                                     EngineProgress(
                                         downloadedBytes = baseOffset + written,
@@ -198,20 +199,20 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                                     "媒体流长度不完整：已下载 $finalLength / $expectedBytes 字节"
                                 )
                             }
-                            val elapsed = ((System.nanoTime() - System.nanoTime()) / 1_000_000_000.0)
+                            val elapsed = ((System.nanoTime() - startedAt) / 1_000_000_000.0)
                                 .coerceAtLeast(0.001)
                             onProgress(
                                 EngineProgress(
                                     downloadedBytes = baseOffset + finalLength,
                                     totalBytes = inferredTotal,
-                                    bytesPerSecond = if (elapsed > 0.0) 0L else 0L
+                                    bytesPerSecond = ((finalLength - initialPartBytes) / elapsed).toLong()
                                 )
                             )
                             false
                         }
                     }
                 } finally {
-                    cancellation.cancelAndJoin()
+                    withContext(NonCancellable) { cancellation.cancelAndJoin() }
                 }
             }
 
