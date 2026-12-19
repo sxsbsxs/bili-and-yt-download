@@ -43,11 +43,17 @@ class YtDlpMetadataProbe(
 
         val settings = settingsStore.youtubeSettings.first()
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
+        val quickJsPath = if (YtDlpProbeOptions.isYoutubeUrl(url)) {
+            YtDlpJavaScriptRuntime.quickJsPath(appContext)
+        } else {
+            null
+        }
         val options = YtDlpProbeOptions.build(
             settings = settings,
             pluginDirectories = pluginDirectories.map { it.absolutePath },
             url = url,
-            playlist = false
+            playlist = false,
+            quickJsPath = quickJsPath
         )
 
         var cookieFile: File? = null
