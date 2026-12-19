@@ -417,10 +417,11 @@ fun FormatSelectionScreen(
                 biliCollectionUrl != null -> PrimaryButton(
                     "加入 \${selectedBiliCollectionEntries.size} 条 B站任务 · $selectedQuality",
                     {
-                        val urls = selectedBiliCollectionEntries.map { entry ->
-                            "https://www.bilibili.com/video/" + (entry.bvid ?: "av\${entry.aid}")
-                        }
-                        onEnqueueBilibiliCollection(urls, selectedQuality)
+                        onEnqueueBilibiliCollection(
+                            selectedBiliCollectionEntries,
+                            selectedQuality,
+                            biliCollection?.uploader
+                        )
                     },
                     Modifier.fillMaxWidth(),
                     enabled = !probingBiliCollection && selectedBiliCollectionEntries.isNotEmpty()
