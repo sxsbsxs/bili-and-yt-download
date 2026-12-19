@@ -82,6 +82,28 @@ class BiliApiPlayUrlFallbackTest {
     }
 
     @Test
+    fun cachesWbiMixinKeyAcrossPlayurlCallsInMemory() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody(playUrlResponse(80)))
+        server.enqueue(MockResponse().setBody(playUrlResponse(80)))
+
+        api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+        api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        val nav = server.takeRequest()
+        val firstPlayurl = server.takeRequest()
+        val secondPlayurl = server.takeRequest()
+        assertEquals("/x/web-interface/nav", nav.requestUrl!!.encodedPath)
+        assertEquals("/x/player/wbi/playurl", firstPlayurl.requestUrl!!.encodedPath)
+        assertEquals("/x/player/wbi/playurl", secondPlayurl.requestUrl!!.encodedPath)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
     fun unauthenticated1080pUsesTryLookThenOneQn64Fallback() {
         server.enqueue(
             MockResponse().setBody(
@@ -102,6 +124,8 @@ class BiliApiPlayUrlFallbackTest {
         assertEquals("/x/player/wbi/playurl", firstPlayurl.requestUrl!!.encodedPath)
         assertEquals("80", firstPlayurl.requestUrl!!.queryParameter("qn"))
         assertEquals("4048", firstPlayurl.requestUrl!!.queryParameter("fnval"))
+        assertEquals("0", firstPlayurl.requestUrl!!.queryParameter("fnver"))
+        assertEquals("1", firstPlayurl.requestUrl!!.queryParameter("fourk"))
         assertEquals("1", firstPlayurl.requestUrl!!.queryParameter("try_look"))
         assertEquals("170001", firstPlayurl.requestUrl!!.queryParameter("avid"))
         assertEquals("273713", firstPlayurl.requestUrl!!.queryParameter("cid"))
