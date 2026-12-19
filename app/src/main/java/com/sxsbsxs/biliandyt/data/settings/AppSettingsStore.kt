@@ -16,6 +16,11 @@ private val ACCENT_KEYS = setOf("bilibili-pink", "bilibili-blue", "indigo")
 
 enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
 
+/**
+ * Persisted download preferences shared by the settings UI and both engines.
+ * Values are normalized at the storage boundary so malformed preferences cannot
+ * become arbitrary yt-dlp arguments.
+ */
 data class YoutubeDownloadSettings(
     val maxConcurrentDownloads: Int = 3,
     val maxConcurrentConnections: Int = 64,
@@ -27,7 +32,40 @@ data class YoutubeDownloadSettings(
     val writeSubtitles: Boolean = false,
     val subtitleLanguages: String = "all",
     val proxy: String = "",
-    val restrictFilenames: Boolean = false
+    val restrictFilenames: Boolean = false,
+    val retries: Int = 10,
+    val fragmentRetries: Int = 10,
+    val socketTimeoutSeconds: Int = 30,
+    val rateLimit: String = "",
+    val bufferSize: String = "",
+    val forceIpv4: Boolean = false,
+    val noCheckCertificates: Boolean = false,
+    val embedMetadata: Boolean = true,
+    val writeDescription: Boolean = false,
+    val writeInfoJson: Boolean = true,
+    val embedThumbnail: Boolean = true,
+    val writeAutoSubtitles: Boolean = false,
+    val subtitleAutoLanguages: String = "all",
+    val sponsorBlock: Boolean = false,
+    val sponsorBlockCategories: String = "sponsor,selfpromo,interaction,intro,outro",
+    val playerClient: String = "default",
+    val extractorArgs: String = "",
+    val formatSort: String = "",
+    val downloadArchive: Boolean = false,
+    val duplicatePolicy: String = "overwrite",
+    val preferredVideoCodec: String = "avc",
+    val autoRefreshExpiredUrls: Boolean = true,
+    val biliRetryCount: Int = 3,
+    val biliVideoNameTemplate: String = "视频-{视频标题}-{分P标题}",
+    val biliAudioNameTemplate: String = "音频-{视频标题}-{分P标题}",
+    val biliMixedNameTemplate: String = "{视频标题}-{分P标题}",
+    val biliDownloadCover: Boolean = false,
+    val biliDownloadDanmaku: Boolean = false,
+    val biliDownloadSubtitles: Boolean = false,
+    val biliMp4Extension: String = "mp4",
+    val biliFlvExtension: String = "flv",
+    val meteredNetworks: Boolean = true,
+    val cleanupPartialFiles: Boolean = false
 ) {
     companion object {
         const val VIDEO = "VIDEO"
@@ -35,6 +73,9 @@ data class YoutubeDownloadSettings(
         val containers = setOf("mp4", "mkv", "webm")
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
+        val playerClients = setOf("default", "android", "web", "web_safari", "tv")
+        val codecs = setOf("avc", "hevc", "av1", "any")
+        val duplicatePolicies = setOf("overwrite", "skip", "rename")
     }
 }
 
@@ -57,134 +98,213 @@ object YoutubeSettingsValidation {
     }
 
     fun normalizeSubtitleLanguages(value: String): String {
-        require(value.trim().equals("all", ignoreCase = true)) {
-            "当前 Android yt-dlp 封装只可靠支持“全部手动字幕”，单独语言筛选尚未接通。"
+        val normalized = value.trim().ifBlank { "all" }
+        require(normalized.length <= 128 && normalized.matches(Regex("[A-Za-z0-9,._-]+"))) {
+            "字幕语言格式无效，请使用 all 或逗号分隔的语言代码。"
         }
-        return "all"
+        return normalized
+    }
+
+    fun normalizeTemplate(value: String, fallback: String): String {
+        val normalized = value.trim().ifBlank { fallback }
+        require(normalized.length <= 180 && '\u0000' !in normalized) { "文件名模板无效" }
+        return normalized
+    }
+
+    fun normalizeRate(value: String): String {
+        val normalized = value.trim()
+        require(normalized.isEmpty() || normalized.matches(Regex("[0-9]+(?:\\.[0-9]+)?[KMGkmg]?"))) {
+            "限速格式无效，例如 2M、512K；留空表示不限速。"
+        }
+        return normalized
+    }
+
+    fun normalizeBuffer(value: String): String {
+        val normalized = value.trim()
+        require(normalized.isEmpty() || normalized.matches(Regex("[0-9]+(?:[KMGkmg])?"))) {
+            "缓冲区格式无效，例如 16M；留空使用 yt-dlp 默认值。"
+        }
+        return normalized
+    }
+
+    fun normalizeExtractorArgs(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= 512 && '\u0000' !in normalized) { "Extractor 参数过长或包含非法字符" }
+        require(!normalized.contains("--exec", ignoreCase = true) &&
+            !normalized.contains("plugin_dirs", ignoreCase = true)) { "不允许在 Extractor 参数中注入命令或插件目录" }
+        return normalized
     }
 }
 
 class AppSettingsStore(private val context: Context) {
     val theme: Flow<ThemePreference> = context.appSettingsDataStore.data.map { preferences ->
-        runCatching {
-            ThemePreference.valueOf(preferences[Keys.THEME] ?: ThemePreference.SYSTEM.name)
-        }.getOrDefault(ThemePreference.SYSTEM)
+        runCatching { ThemePreference.valueOf(preferences[Keys.THEME] ?: ThemePreference.SYSTEM.name) }
+            .getOrDefault(ThemePreference.SYSTEM)
     }
-
-    val dynamicColor: Flow<Boolean> =
-        context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: true }
-
-    val accent: Flow<String?> = context.appSettingsDataStore.data.map { preferences ->
-        preferences[Keys.ACCENT]?.takeIf { it in ACCENT_KEYS }
-    }
-
+    val dynamicColor: Flow<Boolean> = context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: true }
+    val accent: Flow<String?> = context.appSettingsDataStore.data.map { it[Keys.ACCENT]?.takeIf { key -> key in ACCENT_KEYS } }
     val defaultQuality: Flow<String> = context.appSettingsDataStore.data.map {
         it[Keys.DEFAULT_QUALITY] ?: "1080P"
     }
 
-    val youtubeSettings: Flow<YoutubeDownloadSettings> =
-        context.appSettingsDataStore.data.map { preferences ->
-            YoutubeDownloadSettings(
-                maxConcurrentDownloads = (preferences[Keys.YT_MAX_CONCURRENT] ?: 3).coerceIn(1, 8),
-                maxConcurrentConnections = (preferences[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
-                wifiOnly = preferences[Keys.YT_WIFI_ONLY] ?: false,
-                downloadMode = preferences[Keys.YT_DOWNLOAD_MODE]
-                    ?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) }
-                    ?: YoutubeDownloadSettings.VIDEO,
-                container = preferences[Keys.YT_CONTAINER]
-                    ?.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
-                audioFormat = preferences[Keys.YT_AUDIO_FORMAT]
-                    ?.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
-                audioQuality = preferences[Keys.YT_AUDIO_QUALITY]
-                    ?.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
-                writeSubtitles = preferences[Keys.YT_WRITE_SUBTITLES] ?: false,
-                subtitleLanguages = preferences[Keys.YT_SUBTITLE_LANGUAGES]
-                    ?.takeIf { it.equals("all", ignoreCase = true) } ?: "all",
-                proxy = preferences[Keys.YT_PROXY] ?: "",
-                restrictFilenames = preferences[Keys.YT_RESTRICT_FILENAMES] ?: false
-            )
-        }
+    val youtubeSettings: Flow<YoutubeDownloadSettings> = context.appSettingsDataStore.data.map { p ->
+        YoutubeDownloadSettings(
+            maxConcurrentDownloads = (p[Keys.YT_MAX_CONCURRENT] ?: 3).coerceIn(1, 8),
+            maxConcurrentConnections = (p[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
+            wifiOnly = p[Keys.YT_WIFI_ONLY] ?: false,
+            downloadMode = p[Keys.YT_DOWNLOAD_MODE]?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
+            container = p[Keys.YT_CONTAINER]?.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
+            audioFormat = p[Keys.YT_AUDIO_FORMAT]?.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
+            audioQuality = p[Keys.YT_AUDIO_QUALITY]?.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
+            writeSubtitles = p[Keys.YT_WRITE_SUBTITLES] ?: false,
+            subtitleLanguages = runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(p[Keys.YT_SUBTITLE_LANGUAGES] ?: "all") }.getOrDefault("all"),
+            proxy = p[Keys.YT_PROXY] ?: "",
+            restrictFilenames = p[Keys.YT_RESTRICT_FILENAMES] ?: false,
+            retries = (p[Keys.RETRIES] ?: 10).coerceIn(0, 100),
+            fragmentRetries = (p[Keys.FRAGMENT_RETRIES] ?: 10).coerceIn(0, 100),
+            socketTimeoutSeconds = (p[Keys.SOCKET_TIMEOUT] ?: 30).coerceIn(5, 300),
+            rateLimit = runCatching { YoutubeSettingsValidation.normalizeRate(p[Keys.RATE_LIMIT] ?: "") }.getOrDefault(""),
+            bufferSize = runCatching { YoutubeSettingsValidation.normalizeBuffer(p[Keys.BUFFER_SIZE] ?: "") }.getOrDefault(""),
+            forceIpv4 = p[Keys.FORCE_IPV4] ?: false,
+            noCheckCertificates = p[Keys.NO_CHECK_CERTIFICATES] ?: false,
+            embedMetadata = p[Keys.EMBED_METADATA] ?: true,
+            writeDescription = p[Keys.WRITE_DESCRIPTION] ?: false,
+            writeInfoJson = p[Keys.WRITE_INFO_JSON] ?: true,
+            embedThumbnail = p[Keys.EMBED_THUMBNAIL] ?: true,
+            writeAutoSubtitles = p[Keys.WRITE_AUTO_SUBTITLES] ?: false,
+            subtitleAutoLanguages = runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(p[Keys.SUBTITLE_AUTO_LANGUAGES] ?: "all") }.getOrDefault("all"),
+            sponsorBlock = p[Keys.SPONSOR_BLOCK] ?: false,
+            sponsorBlockCategories = p[Keys.SPONSOR_BLOCK_CATEGORIES] ?: "sponsor,selfpromo,interaction,intro,outro",
+            playerClient = p[Keys.PLAYER_CLIENT]?.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
+            extractorArgs = runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(p[Keys.EXTRACTOR_ARGS] ?: "") }.getOrDefault(""),
+            formatSort = (p[Keys.FORMAT_SORT] ?: "").take(160),
+            downloadArchive = p[Keys.DOWNLOAD_ARCHIVE] ?: false,
+            duplicatePolicy = p[Keys.DUPLICATE_POLICY]?.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
+            preferredVideoCodec = p[Keys.PREFERRED_CODEC]?.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
+            autoRefreshExpiredUrls = p[Keys.AUTO_REFRESH_URLS] ?: true,
+            biliRetryCount = (p[Keys.BILI_RETRIES] ?: 3).coerceIn(0, 20),
+            biliVideoNameTemplate = p[Keys.BILI_VIDEO_TEMPLATE] ?: "视频-{视频标题}-{分P标题}",
+            biliAudioNameTemplate = p[Keys.BILI_AUDIO_TEMPLATE] ?: "音频-{视频标题}-{分P标题}",
+            biliMixedNameTemplate = p[Keys.BILI_MIXED_TEMPLATE] ?: "{视频标题}-{分P标题}",
+            biliDownloadCover = p[Keys.BILI_COVER] ?: false,
+            biliDownloadDanmaku = p[Keys.BILI_DANMAKU] ?: false,
+            biliDownloadSubtitles = p[Keys.BILI_SUBTITLES] ?: false,
+            biliMp4Extension = p[Keys.BILI_MP4_EXT]?.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
+            biliFlvExtension = p[Keys.BILI_FLV_EXT]?.takeIf { it in setOf("flv", "mp4") } ?: "flv",
+            meteredNetworks = p[Keys.METERED_NETWORKS] ?: true,
+            cleanupPartialFiles = p[Keys.CLEANUP_PARTIAL] ?: false
+        )
+    }
 
-    // Compatibility flows are also consumed by settings and queue code.
     val maxConcurrentDownloads: Flow<Int> = youtubeSettings.map { it.maxConcurrentDownloads }
     val wifiOnly: Flow<Boolean> = youtubeSettings.map { it.wifiOnly }
 
-    suspend fun setTheme(value: ThemePreference) {
-        context.appSettingsDataStore.edit { it[Keys.THEME] = value.name }
-    }
-
-    suspend fun setDynamicColor(value: Boolean) {
-        context.appSettingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = value }
-    }
-
+    suspend fun setTheme(value: ThemePreference) { context.appSettingsDataStore.edit { it[Keys.THEME] = value.name } }
+    suspend fun setDynamicColor(value: Boolean) { context.appSettingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = value } }
     suspend fun setAccent(value: String?) {
-        context.appSettingsDataStore.edit { preferences ->
+        context.appSettingsDataStore.edit { p ->
             val normalized = value?.takeIf { it in ACCENT_KEYS }
-            if (normalized == null) preferences.remove(Keys.ACCENT)
-            else preferences[Keys.ACCENT] = normalized
+            if (normalized == null) p.remove(Keys.ACCENT) else p[Keys.ACCENT] = normalized
         }
     }
-
     suspend fun setDefaultQuality(value: String) {
         val allowed = setOf("2160P", "1080P", "720P", "480P", "360P")
-        context.appSettingsDataStore.edit {
-            it[Keys.DEFAULT_QUALITY] = value.takeIf { it in allowed } ?: "1080P"
-        }
+        context.appSettingsDataStore.edit { it[Keys.DEFAULT_QUALITY] = value.takeIf { q -> q in allowed } ?: "1080P" }
     }
-
     suspend fun setMaxConcurrentDownloads(value: Int) {
-        val current = youtubeSettings.first()
-        setYoutubeSettings(current.copy(maxConcurrentDownloads = value))
+        setYoutubeSettings(youtubeSettings.first().copy(maxConcurrentDownloads = value))
     }
-
     suspend fun setWifiOnly(value: Boolean) {
-        val current = youtubeSettings.first()
-        setYoutubeSettings(current.copy(wifiOnly = value))
+        setYoutubeSettings(youtubeSettings.first().copy(wifiOnly = value))
     }
 
     suspend fun setYoutubeSettings(value: YoutubeDownloadSettings) {
-        val normalized = value.copy(
+        val n = value.copy(
             maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 8),
             maxConcurrentConnections = value.maxConcurrentConnections.coerceIn(1, 256),
-            downloadMode = value.downloadMode.takeIf {
-                it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY)
-            } ?: YoutubeDownloadSettings.VIDEO,
+            downloadMode = value.downloadMode.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
             container = value.container.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
             audioFormat = value.audioFormat.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = value.audioQuality.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
             subtitleLanguages = YoutubeSettingsValidation.normalizeSubtitleLanguages(value.subtitleLanguages),
-            proxy = YoutubeSettingsValidation.normalizeProxy(value.proxy)
+            subtitleAutoLanguages = YoutubeSettingsValidation.normalizeSubtitleLanguages(value.subtitleAutoLanguages),
+            proxy = YoutubeSettingsValidation.normalizeProxy(value.proxy),
+            retries = value.retries.coerceIn(0, 100),
+            fragmentRetries = value.fragmentRetries.coerceIn(0, 100),
+            socketTimeoutSeconds = value.socketTimeoutSeconds.coerceIn(5, 300),
+            rateLimit = YoutubeSettingsValidation.normalizeRate(value.rateLimit),
+            bufferSize = YoutubeSettingsValidation.normalizeBuffer(value.bufferSize),
+            playerClient = value.playerClient.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
+            extractorArgs = YoutubeSettingsValidation.normalizeExtractorArgs(value.extractorArgs),
+            formatSort = value.formatSort.trim().take(160),
+            duplicatePolicy = value.duplicatePolicy.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
+            preferredVideoCodec = value.preferredVideoCodec.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
+            biliRetryCount = value.biliRetryCount.coerceIn(0, 20),
+            biliVideoNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliVideoNameTemplate, "视频-{视频标题}-{分P标题}"),
+            biliAudioNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliAudioNameTemplate, "音频-{视频标题}-{分P标题}"),
+            biliMixedNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliMixedNameTemplate, "{视频标题}-{分P标题}"),
+            sponsorBlockCategories = value.sponsorBlockCategories.split(',').map { it.trim() }
+                .filter { it in setOf("sponsor", "selfpromo", "interaction", "intro", "outro", "music_offtopic", "preview", "filler") }
+                .distinct().joinToString(",").ifBlank { "sponsor" }
         )
-        context.appSettingsDataStore.edit { preferences ->
-            preferences[Keys.YT_MAX_CONCURRENT] = normalized.maxConcurrentDownloads
-            preferences[Keys.YT_MAX_CONNECTIONS] = normalized.maxConcurrentConnections
-            preferences[Keys.YT_WIFI_ONLY] = normalized.wifiOnly
-            preferences[Keys.YT_DOWNLOAD_MODE] = normalized.downloadMode
-            preferences[Keys.YT_CONTAINER] = normalized.container
-            preferences[Keys.YT_AUDIO_FORMAT] = normalized.audioFormat
-            preferences[Keys.YT_AUDIO_QUALITY] = normalized.audioQuality
-            preferences[Keys.YT_WRITE_SUBTITLES] = normalized.writeSubtitles
-            preferences[Keys.YT_SUBTITLE_LANGUAGES] = normalized.subtitleLanguages
-            preferences[Keys.YT_PROXY] = normalized.proxy
-            preferences[Keys.YT_RESTRICT_FILENAMES] = normalized.restrictFilenames
+        context.appSettingsDataStore.edit { p ->
+            p[Keys.YT_MAX_CONCURRENT] = n.maxConcurrentDownloads
+            p[Keys.YT_MAX_CONNECTIONS] = n.maxConcurrentConnections
+            p[Keys.YT_WIFI_ONLY] = n.wifiOnly
+            p[Keys.YT_DOWNLOAD_MODE] = n.downloadMode
+            p[Keys.YT_CONTAINER] = n.container
+            p[Keys.YT_AUDIO_FORMAT] = n.audioFormat
+            p[Keys.YT_AUDIO_QUALITY] = n.audioQuality
+            p[Keys.YT_WRITE_SUBTITLES] = n.writeSubtitles
+            p[Keys.YT_SUBTITLE_LANGUAGES] = n.subtitleLanguages
+            p[Keys.YT_PROXY] = n.proxy
+            p[Keys.YT_RESTRICT_FILENAMES] = n.restrictFilenames
+            p[Keys.RETRIES] = n.retries; p[Keys.FRAGMENT_RETRIES] = n.fragmentRetries
+            p[Keys.SOCKET_TIMEOUT] = n.socketTimeoutSeconds; p[Keys.RATE_LIMIT] = n.rateLimit
+            p[Keys.BUFFER_SIZE] = n.bufferSize; p[Keys.FORCE_IPV4] = n.forceIpv4
+            p[Keys.NO_CHECK_CERTIFICATES] = n.noCheckCertificates
+            p[Keys.EMBED_METADATA] = n.embedMetadata; p[Keys.WRITE_DESCRIPTION] = n.writeDescription
+            p[Keys.WRITE_INFO_JSON] = n.writeInfoJson; p[Keys.EMBED_THUMBNAIL] = n.embedThumbnail
+            p[Keys.WRITE_AUTO_SUBTITLES] = n.writeAutoSubtitles
+            p[Keys.SUBTITLE_AUTO_LANGUAGES] = n.subtitleAutoLanguages
+            p[Keys.SPONSOR_BLOCK] = n.sponsorBlock; p[Keys.SPONSOR_BLOCK_CATEGORIES] = n.sponsorBlockCategories
+            p[Keys.PLAYER_CLIENT] = n.playerClient; p[Keys.EXTRACTOR_ARGS] = n.extractorArgs
+            p[Keys.FORMAT_SORT] = n.formatSort; p[Keys.DOWNLOAD_ARCHIVE] = n.downloadArchive
+            p[Keys.DUPLICATE_POLICY] = n.duplicatePolicy; p[Keys.PREFERRED_CODEC] = n.preferredVideoCodec
+            p[Keys.AUTO_REFRESH_URLS] = n.autoRefreshExpiredUrls; p[Keys.BILI_RETRIES] = n.biliRetryCount
+            p[Keys.BILI_VIDEO_TEMPLATE] = n.biliVideoNameTemplate; p[Keys.BILI_AUDIO_TEMPLATE] = n.biliAudioNameTemplate
+            p[Keys.BILI_MIXED_TEMPLATE] = n.biliMixedNameTemplate; p[Keys.BILI_COVER] = n.biliDownloadCover
+            p[Keys.BILI_DANMAKU] = n.biliDownloadDanmaku; p[Keys.BILI_SUBTITLES] = n.biliDownloadSubtitles
+            p[Keys.BILI_MP4_EXT] = n.biliMp4Extension; p[Keys.BILI_FLV_EXT] = n.biliFlvExtension
+            p[Keys.METERED_NETWORKS] = n.meteredNetworks; p[Keys.CLEANUP_PARTIAL] = n.cleanupPartialFiles
         }
     }
 
     private object Keys {
-        val THEME = stringPreferencesKey("theme")
-        val ACCENT = stringPreferencesKey("accent")
-        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
-        val DEFAULT_QUALITY = stringPreferencesKey("default_quality")
-        val YT_MAX_CONCURRENT = intPreferencesKey("youtube_max_concurrent")
-        val YT_MAX_CONNECTIONS = intPreferencesKey("youtube_max_connections")
-        val YT_WIFI_ONLY = booleanPreferencesKey("youtube_wifi_only")
-        val YT_DOWNLOAD_MODE = stringPreferencesKey("youtube_download_mode")
-        val YT_CONTAINER = stringPreferencesKey("youtube_container")
-        val YT_AUDIO_FORMAT = stringPreferencesKey("youtube_audio_format")
-        val YT_AUDIO_QUALITY = stringPreferencesKey("youtube_audio_quality")
-        val YT_WRITE_SUBTITLES = booleanPreferencesKey("youtube_write_subtitles")
-        val YT_SUBTITLE_LANGUAGES = stringPreferencesKey("youtube_subtitle_languages")
-        val YT_PROXY = stringPreferencesKey("youtube_proxy")
+        val THEME = stringPreferencesKey("theme"); val ACCENT = stringPreferencesKey("accent")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val DEFAULT_QUALITY = stringPreferencesKey("default_quality")
+        val YT_MAX_CONCURRENT = intPreferencesKey("youtube_max_concurrent"); val YT_MAX_CONNECTIONS = intPreferencesKey("youtube_max_connections")
+        val YT_WIFI_ONLY = booleanPreferencesKey("youtube_wifi_only"); val YT_DOWNLOAD_MODE = stringPreferencesKey("youtube_download_mode")
+        val YT_CONTAINER = stringPreferencesKey("youtube_container"); val YT_AUDIO_FORMAT = stringPreferencesKey("youtube_audio_format")
+        val YT_AUDIO_QUALITY = stringPreferencesKey("youtube_audio_quality"); val YT_WRITE_SUBTITLES = booleanPreferencesKey("youtube_write_subtitles")
+        val YT_SUBTITLE_LANGUAGES = stringPreferencesKey("youtube_subtitle_languages"); val YT_PROXY = stringPreferencesKey("youtube_proxy")
         val YT_RESTRICT_FILENAMES = booleanPreferencesKey("youtube_restrict_filenames")
+        val RETRIES = intPreferencesKey("ytdlp_retries"); val FRAGMENT_RETRIES = intPreferencesKey("ytdlp_fragment_retries")
+        val SOCKET_TIMEOUT = intPreferencesKey("ytdlp_socket_timeout"); val RATE_LIMIT = stringPreferencesKey("ytdlp_rate_limit")
+        val BUFFER_SIZE = stringPreferencesKey("ytdlp_buffer_size"); val FORCE_IPV4 = booleanPreferencesKey("ytdlp_force_ipv4")
+        val NO_CHECK_CERTIFICATES = booleanPreferencesKey("ytdlp_no_check_certificates")
+        val EMBED_METADATA = booleanPreferencesKey("ytdlp_embed_metadata"); val WRITE_DESCRIPTION = booleanPreferencesKey("ytdlp_write_description")
+        val WRITE_INFO_JSON = booleanPreferencesKey("ytdlp_write_info_json"); val EMBED_THUMBNAIL = booleanPreferencesKey("ytdlp_embed_thumbnail")
+        val WRITE_AUTO_SUBTITLES = booleanPreferencesKey("ytdlp_write_auto_subtitles"); val SUBTITLE_AUTO_LANGUAGES = stringPreferencesKey("ytdlp_subtitle_auto_languages")
+        val SPONSOR_BLOCK = booleanPreferencesKey("ytdlp_sponsorblock"); val SPONSOR_BLOCK_CATEGORIES = stringPreferencesKey("ytdlp_sponsorblock_categories")
+        val PLAYER_CLIENT = stringPreferencesKey("ytdlp_player_client"); val EXTRACTOR_ARGS = stringPreferencesKey("ytdlp_extractor_args")
+        val FORMAT_SORT = stringPreferencesKey("ytdlp_format_sort"); val DOWNLOAD_ARCHIVE = booleanPreferencesKey("ytdlp_download_archive")
+        val DUPLICATE_POLICY = stringPreferencesKey("download_duplicate_policy"); val PREFERRED_CODEC = stringPreferencesKey("bili_preferred_codec")
+        val AUTO_REFRESH_URLS = booleanPreferencesKey("bili_auto_refresh_urls"); val BILI_RETRIES = intPreferencesKey("bili_retry_count")
+        val BILI_VIDEO_TEMPLATE = stringPreferencesKey("bili_video_name_template"); val BILI_AUDIO_TEMPLATE = stringPreferencesKey("bili_audio_name_template")
+        val BILI_MIXED_TEMPLATE = stringPreferencesKey("bili_mixed_name_template"); val BILI_COVER = booleanPreferencesKey("bili_default_cover")
+        val BILI_DANMAKU = booleanPreferencesKey("bili_default_danmaku"); val BILI_SUBTITLES = booleanPreferencesKey("bili_default_subtitles")
+        val BILI_MP4_EXT = stringPreferencesKey("bili_mp4_extension"); val BILI_FLV_EXT = stringPreferencesKey("bili_flv_extension")
+        val METERED_NETWORKS = booleanPreferencesKey("download_metered_networks"); val CLEANUP_PARTIAL = booleanPreferencesKey("cleanup_partial_files")
     }
 }
