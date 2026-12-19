@@ -43,6 +43,22 @@ class YtDlpProbeOptionsTest {
     }
 
     @Test
+    fun youtubeProbeUsesTheBundledQuickJsRuntimeWhenProvided() {
+        val options = YtDlpProbeOptions.build(
+            settings = YoutubeDownloadSettings(),
+            pluginDirectories = emptyList(),
+            url = "https://www.youtube.com/watch?v=abcdefghijk",
+            playlist = false,
+            quickJsPath = "/data/app/lib/libqjs.so"
+        )
+
+        assertEquals(
+            mapOf("quickjs" to mapOf("path" to "/data/app/lib/libqjs.so")),
+            options["js_runtimes"]
+        )
+    }
+
+    @Test
     fun genericExtractorArgsArePreservedWithoutYoutubePlayerSettings() {
         val options = YtDlpProbeOptions.build(
             settings = YoutubeDownloadSettings(
