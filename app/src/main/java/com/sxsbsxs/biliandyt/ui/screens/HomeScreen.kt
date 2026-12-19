@@ -16,50 +16,34 @@ import com.sxsbsxs.biliandyt.ui.components.TonalButton
 import com.sxsbsxs.biliandyt.ui.theme.Dimens
 
 @Composable
-fun HomeScreen(
-    url: String,
-    onUrlChange: (String) -> Unit,
-    onAdd: () -> Unit
-) {
+fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val links = remember(url) {
         runCatching { LinkInputParser.extractUrls(url) }.getOrDefault(emptyList())
     }
-
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = Dimens.pageHorizontal, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = Dimens.pageHorizontal, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Text("添加下载", style = MaterialTheme.typography.headlineMedium)
-        }
+        item { Text("添加下载", style = MaterialTheme.typography.headlineMedium) }
         item {
             ElevatedCard(
                 shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(
-                    Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     OutlinedTextField(
                         value = url,
                         onValueChange = onUrlChange,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text("粘贴视频链接、分享文案或 BV / av 号")
-                        },
-                        minLines = 4,
-                        maxLines = 7,
+                        placeholder = { Text("粘贴视频链接、分享文案或 BV / av 号") },
+                        minLines = 2,
+                        maxLines = 4,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         shape = MaterialTheme.shapes.medium,
                         trailingIcon = {
-                            if (url.isNotEmpty()) {
-                                TextButton(onClick = { onUrlChange("") }) { Text("清空") }
-                            }
+                            if (url.isNotEmpty()) TextButton(onClick = { onUrlChange("") }) { Text("清空") }
                         }
                     )
                     Row(
@@ -67,13 +51,9 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        TonalButton(
-                            "粘贴",
-                            onClick = { clipboard.getText()?.text?.let(onUrlChange) }
-                        )
+                        TonalButton("粘贴", onClick = { clipboard.getText()?.text?.let(onUrlChange) })
                         Text(
-                            if (links.isEmpty()) "支持多条链接和混合文字"
-                            else "已识别 ${links.size} 条链接",
+                            if (links.isEmpty()) "支持多条链接与分享文案" else "识别到 ${links.size} 条链接",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -89,7 +69,7 @@ fun HomeScreen(
         }
         item {
             Text(
-                "支持 Bilibili、YouTube，以及 yt-dlp 支持的其他公开视频站点。",
+                "支持 Bilibili、YouTube 及 yt-dlp 支持的公开视频站点。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
