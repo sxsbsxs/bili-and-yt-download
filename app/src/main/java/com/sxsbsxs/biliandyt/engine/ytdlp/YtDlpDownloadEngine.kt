@@ -40,8 +40,12 @@ class YtDlpDownloadEngine(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
-        check(Python.isStarted()) {
-            "engine_unavailable: yt-dlp Python 运行时尚未初始化，请重启应用或重新安装完整 APK。"
+        if (!Python.isStarted()) {
+            val detail = com.sxsbsxs.biliandyt.BiliAndYtApplication.ytDlpInitializationError
+            throw IllegalStateException(
+                detail?.let { "yt-dlp 初始化失败：$it" }
+                    ?: "engine_unavailable: yt-dlp Python 运行时尚未启动，请检查安装包后重试。"
+            )
         }
         val settings = settingsStore.youtubeSettings.first()
         val directory = File(
