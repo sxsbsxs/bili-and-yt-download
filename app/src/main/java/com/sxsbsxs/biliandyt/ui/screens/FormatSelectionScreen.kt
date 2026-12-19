@@ -138,7 +138,7 @@ fun FormatSelectionScreen(
                         result.pages.firstOrNull { it.page == result.currentPage }?.page
                             ?: result.pages.first().page
                     )
-                    val preferredQn = BiliQualityCatalog.fromSelection(defaultQuality)?.qn ?: 80
+                    val preferredQn = BiliQualityCatalog.fromSelection(defaultQuality)?.qn ?: 127
                     selectedBiliQn = result.qualities.firstOrNull { it.qn == preferredQn }?.qn
                         ?: result.qualities
                             .filter { it.qn <= preferredQn }
