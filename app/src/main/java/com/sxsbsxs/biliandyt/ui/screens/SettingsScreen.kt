@@ -55,7 +55,7 @@ fun SettingsScreen(
     onImportYoutubeCookies: () -> Unit
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+    BackHandler { if (page != null) page = null else onBack() }
 
     Column(Modifier.fillMaxSize()) {
         Row(
