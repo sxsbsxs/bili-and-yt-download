@@ -30,6 +30,7 @@ object BiliCollectionParser {
         val pageObject = data.optJSONObject("page")
         val info = data.optJSONObject("info")
         val total = pageObject?.optInt("total", -1)?.takeIf { it >= 0 }
+            ?: pageObject?.optInt("count", -1)?.takeIf { it >= 0 }
             ?: info?.optInt("media_count", -1)?.takeIf { it >= 0 }
             ?: data.optInt("total", -1).takeIf { it >= 0 }
             ?: data.optInt("media_count", -1).takeIf { it >= 0 }
