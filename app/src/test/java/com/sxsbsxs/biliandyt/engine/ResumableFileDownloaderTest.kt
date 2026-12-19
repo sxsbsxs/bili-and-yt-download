@@ -6,8 +6,11 @@ import java.util.Properties
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +55,47 @@ class ResumableFileDownloaderTest {
         val stored = properties.getProperty("url")
         assertEquals(64, stored.length)
         assertEquals(false, stored.contains("private-signed-value"))
+    }
+
+    @Test
+    fun downloadsLargeMediaUsingParallelRangeRequests() = runBlocking {
+        val content = ByteArray(3 * 1024 * 1024 + 137) { (it % 251).toByte() }
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val range = request.getHeader("Range")
+                    ?: return MockResponse().setResponseCode(200).setBody(Buffer().write(content))
+                val bounds = range.removePrefix("bytes=").split("-")
+                val start = bounds[0].toInt()
+                val end = bounds[1].toInt()
+                val chunk = content.copyOfRange(start, end + 1)
+                return MockResponse()
+                    .setResponseCode(206)
+                    .addHeader("Content-Range", "bytes $start-$end/${content.size}")
+                    .addHeader("Content-Length", chunk.size)
+                    .setBody(Buffer().write(chunk))
+            }
+        }
+        val client = okhttp3.OkHttpClient.Builder()
+            .dispatcher(okhttp3.Dispatcher().apply {
+                maxRequests = 256
+                maxRequestsPerHost = 256
+            })
+            .build()
+        val target = temporaryFolder.newFile("task-parallel.video.part")
+
+        ResumableFileDownloader(client).download(
+            urls = listOf(server.url("/media").toString()),
+            target = target,
+            expectedBytes = content.size.toLong(),
+            referer = "https://www.bilibili.com/",
+            baseOffset = 0L,
+            totalBytes = content.size.toLong(),
+            onProgress = {},
+            maxConnections = 4
+        )
+
+        assertArrayEquals(content, target.readBytes())
+        assertEquals(4, server.requestCount)
     }
 
     @Test
