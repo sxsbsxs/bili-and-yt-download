@@ -290,13 +290,13 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
             directory.listFiles()
                 ?.filter { file ->
                     (file.name.startsWith("$taskId.") || file.name.startsWith("$taskId-")) &&
-                        file.name.endsWith(".part") ||
+                        (file.name.endsWith(".part") ||
                             file.name.endsWith(".part.meta") ||
                             file.name.endsWith(".part.meta.tmp") ||
                             file.name.endsWith(".ytdl") ||
                             file.name.endsWith(".ytdl.part") ||
                             file.name.endsWith(".temp") ||
-                            file.name.endsWith(".temp.part")
+                            file.name.endsWith(".temp.part"))
                 }
                 ?.forEach { it.delete() }
         }
