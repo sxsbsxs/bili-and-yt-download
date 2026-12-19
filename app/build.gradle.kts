@@ -55,6 +55,8 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     implementation(libs.ytdlp.android)
+    implementation(libs.zxing.core)
+    implementation(libs.coil.compose)
     implementation(libs.ffmpegkit.full)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
