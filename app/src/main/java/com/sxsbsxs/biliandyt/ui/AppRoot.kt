@@ -341,6 +341,7 @@ private fun AppContent(
                     onBack = { subPage = SubPage.NONE },
                     onProbeYoutube = { url -> youtubeProbe.probe(url) },
                     onProbeYoutubePlaylist = { url -> youtubePlaylistProbe.probe(url) },
+                    onSearchYtDlp = { query -> youtubePlaylistProbe.search(query) },
                     onEnqueueYoutubePlaylist = { entries, quality ->
                         runAction {
                             val added = manager.enqueueYoutubePlaylist(entries, quality)
@@ -348,7 +349,7 @@ private fun AppContent(
                             pendingInput = ""
                             subPage = SubPage.NONE
                             selectedTab = MainTab.DOWNLOADS
-                            message = "已将 ${added.size} 条播放列表项目加入下载队列。"
+                            message = "已将 ${added.size} 条解析结果加入下载队列。"
                         }
                     },
                     onProbeBilibili = { source -> biliMediaProbe.probe(source) },

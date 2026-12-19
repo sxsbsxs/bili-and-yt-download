@@ -37,6 +37,7 @@ fun FormatSelectionScreen(
     onBack: () -> Unit,
     onProbeYoutube: suspend (String) -> MediaMetadata,
     onProbeYoutubePlaylist: suspend (String) -> YtDlpPlaylistInfo,
+    onSearchYtDlp: suspend (String) -> YtDlpPlaylistInfo,
     onEnqueueYoutubePlaylist: (List<YtDlpPlaylistEntry>, String) -> Unit,
     onProbeBilibili: suspend (String) -> BiliMediaInfo,
     onProbeBilibiliCollection: suspend (String) -> BiliCollectionInfo,
@@ -47,6 +48,15 @@ fun FormatSelectionScreen(
     var selectedQuality by remember(defaultQuality) { mutableStateOf("BEST") }
     val links = remember(sourceText) {
         runCatching { LinkInputParser.extractUrls(sourceText) }.getOrDefault(emptyList())
+    }
+    val searchQuery = remember(sourceText, links) {
+        sourceText.trim().takeIf { query ->
+            links.isEmpty() &&
+                query.length in 2..160 &&
+                !query.startsWith("http://", ignoreCase = true) &&
+                !query.startsWith("https://", ignoreCase = true) &&
+                query.none { it.isISOControl() }
+        }
     }
     val ytDlpUrl = remember(links) {
         links.singleOrNull()?.takeUnless { isBilibiliUrl(it) || isBiliCollectionUrl(it) }
@@ -78,11 +88,13 @@ fun FormatSelectionScreen(
     var videoProbeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
     var selectedSelector by remember(probeUrl) { mutableStateOf<String?>(null) }
 
-    var playlist by remember(playlistUrl) { mutableStateOf<YtDlpPlaylistInfo?>(null) }
-    var playlistError by remember(playlistUrl) { mutableStateOf<String?>(null) }
-    var probingPlaylist by remember(playlistUrl) { mutableStateOf(playlistUrl != null) }
-    var playlistProbeAttempt by remember(playlistUrl) { mutableIntStateOf(0) }
-    var selectedEntryIds by remember(playlistUrl) { mutableStateOf<Set<String>>(emptySet()) }
+    var playlist by remember(playlistUrl, searchQuery) { mutableStateOf<YtDlpPlaylistInfo?>(null) }
+    var playlistError by remember(playlistUrl, searchQuery) { mutableStateOf<String?>(null) }
+    var probingPlaylist by remember(playlistUrl, searchQuery) {
+        mutableStateOf(playlistUrl != null || searchQuery != null)
+    }
+    var playlistProbeAttempt by remember(playlistUrl, searchQuery) { mutableIntStateOf(0) }
+    var selectedEntryIds by remember(playlistUrl, searchQuery) { mutableStateOf<Set<String>>(emptySet()) }
 
     var biliMedia by remember(biliVideoUrl) { mutableStateOf<BiliMediaInfo?>(null) }
     var biliMediaError by remember(biliVideoUrl) { mutableStateOf<String?>(null) }
@@ -111,17 +123,24 @@ fun FormatSelectionScreen(
         }
     }
 
-    LaunchedEffect(playlistUrl, playlistProbeAttempt) {
-        if (playlistUrl != null) {
+    LaunchedEffect(playlistUrl, searchQuery, playlistProbeAttempt) {
+        if (playlistUrl != null || searchQuery != null) {
             probingPlaylist = true
             playlistError = null
-            runCatching { onProbeYoutubePlaylist(playlistUrl) }
+            runCatching {
+                if (searchQuery != null) onSearchYtDlp(searchQuery)
+                else onProbeYoutubePlaylist(requireNotNull(playlistUrl))
+            }
                 .onSuccess { result ->
                     playlist = result
                     selectedEntryIds = result.entries.map { it.id }.toSet()
                 }
                 .onFailure { failure ->
-                    if (failure is com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpNotPlaylistException) {
+                    if (searchQuery == null &&
+                        playlistUrl != null &&
+                        genericYtDlpUrl != null &&
+                        failure is com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpNotPlaylistException
+                    ) {
                         genericVideoUrl = playlistUrl
                         probingVideo = true
                         probeError = null
@@ -133,7 +152,8 @@ fun FormatSelectionScreen(
                             .onFailure { probeError = it.message ?: "媒体解析失败" }
                         probingVideo = false
                     } else {
-                        playlistError = failure.message ?: "播放列表解析失败"
+                        playlistError = failure.message
+                            ?: if (searchQuery != null) "YouTube 搜索失败" else "播放列表解析失败"
                     }
                 }
             probingPlaylist = false
@@ -201,6 +221,7 @@ fun FormatSelectionScreen(
                     Text("下载设置", style = MaterialTheme.typography.headlineMedium)
                     Text(
                         when {
+                            searchQuery != null -> "YouTube 搜索结果 · 最多 25 条"
                             playlist != null || (playlistUrl != null && probingPlaylist) ->
                                 if (genericYtDlpUrl != null) "识别站点并展开播放列表" else "展开播放列表并选择视频"
                             biliCollectionUrl != null -> "展开 B站合集、系列或收藏夹"
@@ -223,14 +244,22 @@ fun FormatSelectionScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (links.size > 1) "批量下载来源" else "下载来源", style = MaterialTheme.typography.titleMedium)
-                    Text("${links.size} 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    links.take(4).forEachIndexed { index, link ->
-                        Text("${index + 1}. $link", style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (searchQuery != null) {
+                        Text("YouTube 搜索", style = MaterialTheme.typography.titleMedium)
+                        Text(searchQuery, style = MaterialTheme.typography.bodyLarge)
+                        Text("按关键词检索最多 25 个结果，可勾选后加入下载队列。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(if (links.size > 1) "批量下载来源" else "下载来源", style = MaterialTheme.typography.titleMedium)
+                        Text("${links.size} 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        links.take(4).forEachIndexed { index, link ->
+                            Text("${index + 1}. $link", style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (links.size > 4) Text("另有 ${links.size - 4} 条链接",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (links.size > 4) Text("另有 ${links.size - 4} 条链接",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -247,11 +276,19 @@ fun FormatSelectionScreen(
             }
         }
 
-        if (playlistUrl != null && (playlist != null || probingPlaylist || playlistError != null)) {
+        if ((playlistUrl != null || searchQuery != null) &&
+            (playlist != null || probingPlaylist || playlistError != null)
+        ) {
             item {
                 when {
-                    probingPlaylist -> ProbeLoadingCard("正在展开播放列表", "只读取列表标题和视频条目，不会开始下载。")
-                    playlistError != null -> ProbeErrorCard("播放列表解析失败", playlistError.orEmpty()) {
+                    probingPlaylist -> ProbeLoadingCard(
+                        if (searchQuery != null) "正在搜索 YouTube" else "正在展开播放列表",
+                        if (searchQuery != null) "按关键词读取视频结果，不会开始下载。" else "只读取列表标题和视频条目，不会开始下载。"
+                    )
+                    playlistError != null -> ProbeErrorCard(
+                        if (searchQuery != null) "YouTube 搜索失败" else "播放列表解析失败",
+                        playlistError.orEmpty()
+                    ) {
                         playlist = null
                         selectedEntryIds = emptySet()
                         playlistProbeAttempt += 1
@@ -486,8 +523,13 @@ fun FormatSelectionScreen(
                     Modifier.fillMaxWidth(),
                     enabled = !probingBiliMedia && selectedBiliPages.isNotEmpty() && selectedBiliQn > 0
                 )
-                playlistUrl != null && (probingPlaylist || playlistError != null) -> PrimaryButton(
-                    if (probingPlaylist) "正在解析播放列表…" else "播放列表解析失败",
+                (playlistUrl != null || searchQuery != null) && (probingPlaylist || playlistError != null) -> PrimaryButton(
+                    when {
+                        probingPlaylist && searchQuery != null -> "正在搜索…"
+                        probingPlaylist -> "正在解析播放列表…"
+                        searchQuery != null -> "搜索失败"
+                        else -> "播放列表解析失败"
+                    },
                     {},
                     Modifier.fillMaxWidth(),
                     enabled = false
@@ -806,6 +848,7 @@ private fun FormatSelectionPreview() {
             onBack = {},
             onProbeYoutube = { error("Preview does not probe network") },
             onProbeYoutubePlaylist = { error("Preview does not probe network") },
+            onSearchYtDlp = { error("Preview does not search") },
             onEnqueueYoutubePlaylist = { _, _ -> },
             onProbeBilibili = { error("Preview does not probe network") },
             onProbeBilibiliCollection = { error("Preview does not probe network") },

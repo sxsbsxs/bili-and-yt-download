@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-/** Expands a playlist from any yt-dlp-supported extractor into selectable flat entries. */
+/** Parses URL playlists and YTDLnis-style YouTube search results with the same yt-dlp path. */
 class YtDlpPlaylistProbe(
     context: Context,
     private val cookieVault: CookieVault
@@ -22,9 +22,38 @@ class YtDlpPlaylistProbe(
     private val appContext = context.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
 
-    suspend fun probe(url: String): YtDlpPlaylistInfo = withContext(Dispatchers.IO) {
+    suspend fun probe(url: String): YtDlpPlaylistInfo {
         require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
             "链接必须是有效的 HTTP 或 HTTPS 地址。"
+        }
+        return extractCollection(
+            target = url,
+            policyUrl = url,
+            fallbackUrl = url,
+            searchQuery = null
+        )
+    }
+
+    suspend fun search(query: String): YtDlpPlaylistInfo {
+        val normalizedQuery = YtDlpSearchQuery.normalize(query)
+        val searchTarget = YtDlpSearchQuery.toYoutubeSearchTarget(normalizedQuery)
+        val resultsUrl = YtDlpSearchQuery.toYoutubeResultsUrl(normalizedQuery)
+        return extractCollection(
+            target = searchTarget,
+            policyUrl = "https://www.youtube.com/",
+            fallbackUrl = resultsUrl,
+            searchQuery = normalizedQuery
+        )
+    }
+
+    private suspend fun extractCollection(
+        target: String,
+        policyUrl: String,
+        fallbackUrl: String,
+        searchQuery: String?
+    ): YtDlpPlaylistInfo = withContext(Dispatchers.IO) {
+        require(YtDlpProbeOptions.isSafeHttpUrl(policyUrl)) {
+            "解析来源必须是有效的 HTTP 或 HTTPS 地址。"
         }
         if (!Python.isStarted()) {
             val detail = com.sxsbsxs.biliandyt.BiliAndYtApplication.ytDlpInitializationError
@@ -39,20 +68,21 @@ class YtDlpPlaylistProbe(
         val options = YtDlpProbeOptions.build(
             settings = settings,
             pluginDirectories = pluginDirectories.map { it.absolutePath },
-            url = url,
+            url = policyUrl,
             playlist = true
         )
 
         var cookieFile: File? = null
         try {
-            if (YtDlpProbeOptions.isYoutubeUrl(url)) {
+            if (YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
                 cookieVault.read(CookieAccount.YOUTUBE)
                     ?.takeIf(String::isNotBlank)
                     ?.let { cookie ->
                         if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
+                            val prefix = if (searchQuery == null) "youtube-playlist" else "youtube-search"
                             cookieFile = File(
                                 appContext.cacheDir,
-                                "youtube-playlist-${UUID.randomUUID()}.cookies.txt"
+                                "$prefix-${UUID.randomUUID()}.cookies.txt"
                             ).apply {
                                 writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
                                 setReadable(false, false)
@@ -70,15 +100,26 @@ class YtDlpPlaylistProbe(
             val youtubeDlClass = ytDlpModule.get("YoutubeDL")
                 ?: throw IllegalStateException("yt-dlp Python 模块缺少 YoutubeDL 类")
             val ydl = youtubeDlClass.call(YtDlpPythonOptions.toPythonDict(python, options))
-            val rawInfo = ydl.callAttr("extract_info", url, false)
-                ?: throw IllegalStateException("yt-dlp 没有返回播放列表信息")
+            val rawInfo = ydl.callAttr("extract_info", target, false)
+                ?: throw IllegalStateException(
+                    if (searchQuery == null) "yt-dlp 没有返回播放列表信息" else "YouTube 搜索没有返回结果"
+                )
             val safeInfo = ydl.callAttr("sanitize_info", rawInfo)
             val json = python.getModule("json").callAttr("dumps", safeInfo).toString()
-            YtDlpPlaylistParser.parse(JSONObject(json), url)
+            val result = YtDlpPlaylistParser.parse(JSONObject(json), fallbackUrl)
+            if (searchQuery != null) {
+                result.copy(
+                    title = "搜索结果：$searchQuery",
+                    sourceUrl = fallbackUrl
+                )
+            } else {
+                result
+            }
         } catch (error: Exception) {
-            if (error is YtDlpNotPlaylistException) throw error
+            if (error is YtDlpNotPlaylistException && searchQuery == null) throw error
+            val fallback = if (searchQuery == null) "播放列表解析失败" else "YouTube 搜索失败"
             throw IllegalStateException(
-                error.message?.takeIf(String::isNotBlank) ?: "播放列表解析失败",
+                error.message?.takeIf(String::isNotBlank) ?: fallback,
                 error
             )
         } finally {
