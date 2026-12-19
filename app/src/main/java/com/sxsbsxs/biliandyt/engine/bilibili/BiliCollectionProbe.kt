@@ -29,9 +29,9 @@ class BiliCollectionProbe(
                 "B站合集请使用UP主空间合集、系列或收藏夹链接。"
             }
             val parts = uri.path.orEmpty().split('/').filter(String::isNotBlank)
-            val mid = parts.firstOrNull()?.toLongOrNull() ?: query["mid"]?.toLongOrNull()
             val query = uri.rawQuery.orEmpty().split("&").filter(String::isNotBlank)
                 .associate { it.substringBefore("=") to it.substringAfter("=", "") }
+            val mid = parts.firstOrNull()?.toLongOrNull() ?: query["mid"]?.toLongOrNull()
             val pathListId = Regex("/lists/(\\d+)").find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
             val sid = query["sid"]?.toLongOrNull() ?: query["season_id"]?.toLongOrNull()
                 ?: query["series_id"]?.toLongOrNull() ?: pathListId
