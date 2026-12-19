@@ -47,10 +47,9 @@ import kotlinx.coroutines.withContext
 private enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("首页", Icons.Outlined.Home),
     DOWNLOADS("下载", Icons.Outlined.Download),
-    SETTINGS("设置", Icons.Outlined.Settings)
 }
 
-private enum class SubPage { NONE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, PLAYER }
+private enum class SubPage { NONE, SETTINGS, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, PLAYER }
 
 @Composable
 fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl: String?) {
@@ -124,6 +123,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppContent(
     repository: DownloadRepository,
@@ -231,6 +231,18 @@ private fun AppContent(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            if (subPage == SubPage.NONE) {
+                TopAppBar(
+                    title = { Text("Bili & YT Download", style = MaterialTheme.typography.titleLarge) },
+                    actions = {
+                        IconButton(onClick = { subPage = SubPage.SETTINGS }) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "设置")
+                        }
+                    }
+                )
+            }
+        },
         bottomBar = {
             if (subPage == SubPage.NONE) {
                 NavigationBar(
@@ -265,6 +277,46 @@ private fun AppContent(
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (subPage) {
+                SubPage.SETTINGS -> SettingsScreen(
+                        taskCount = tasks.size,
+                        themeMode = themeMode,
+                        onThemeChange = onThemeChange,
+                        dynamicColor = dynamicColor,
+                        onDynamicColorChange = onDynamicColorChange,
+                        accent = accent,
+                        onAccentChange = onAccentChange,
+                        defaultQuality = defaultQuality,
+                        onDefaultQualityChange = onDefaultQualityChange,
+                        youtubeSettings = youtubeSettings,
+                        onYoutubeSettingsChange = onYoutubeSettingsChange,
+                        youtubeCookieSaved = youtubeCookieSaved,
+                        onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                        biliCookieSaved = biliCookieSaved,
+                        onBiliLogin = { subPage = SubPage.BILI_LOGIN },
+                        onClearBiliCookie = {
+                            runAction {
+                                withContext(Dispatchers.IO) {
+                                    cookieVault.clear(CookieAccount.BILIBILI)
+                                }
+                                onBiliCookieSavedChange(false)
+                                message = "Bilibili 登录凭证已清除。"
+                            }
+                        },
+                        onClearYoutubeCookie = {
+                            runAction {
+                                withContext(Dispatchers.IO) {
+                                    cookieVault.clear(CookieAccount.YOUTUBE)
+                                }
+                                CookieManager.getInstance().removeAllCookies(null)
+                                CookieManager.getInstance().flush()
+                                onYoutubeCookieSavedChange(false)
+                                message = "YouTube 登录凭证已清除。"
+                            }
+                        },
+                        onImportYoutubeCookies = {
+                            cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+                        }
+                    )
                 SubPage.FORMATS -> FormatSelectionScreen(
                     sourceText = pendingInput,
                     defaultQuality = defaultQuality,
@@ -386,46 +438,7 @@ private fun AppContent(
                         onRemoveRecord = { id -> runAction { manager.delete(id, false) } }
                     )
 
-                    MainTab.SETTINGS -> SettingsScreen(
-                        taskCount = tasks.size,
-                        themeMode = themeMode,
-                        onThemeChange = onThemeChange,
-                        dynamicColor = dynamicColor,
-                        onDynamicColorChange = onDynamicColorChange,
-                        accent = accent,
-                        onAccentChange = onAccentChange,
-                        defaultQuality = defaultQuality,
-                        onDefaultQualityChange = onDefaultQualityChange,
-                        youtubeSettings = youtubeSettings,
-                        onYoutubeSettingsChange = onYoutubeSettingsChange,
-                        youtubeCookieSaved = youtubeCookieSaved,
-                        onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
-                        biliCookieSaved = biliCookieSaved,
-                        onBiliLogin = { subPage = SubPage.BILI_LOGIN },
-                        onClearBiliCookie = {
-                            runAction {
-                                withContext(Dispatchers.IO) {
-                                    cookieVault.clear(CookieAccount.BILIBILI)
-                                }
-                                onBiliCookieSavedChange(false)
-                                message = "Bilibili 登录凭证已清除。"
-                            }
-                        },
-                        onClearYoutubeCookie = {
-                            runAction {
-                                withContext(Dispatchers.IO) {
-                                    cookieVault.clear(CookieAccount.YOUTUBE)
-                                }
-                                CookieManager.getInstance().removeAllCookies(null)
-                                CookieManager.getInstance().flush()
-                                onYoutubeCookieSavedChange(false)
-                                message = "YouTube 登录凭证已清除。"
-                            }
-                        },
-                        onImportYoutubeCookies = {
-                            cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
-                        }
-                    )
+
                 }
             }
         }
