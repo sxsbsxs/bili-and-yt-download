@@ -44,6 +44,10 @@ data class YoutubeDownloadSettings(
     val writeDescription: Boolean = false,
     val writeInfoJson: Boolean = true,
     val embedThumbnail: Boolean = true,
+    val embedSubtitles: Boolean = true,
+    val writeThumbnail: Boolean = false,
+    val embedChapters: Boolean = true,
+    val mtime: Boolean = false,
     val writeAutoSubtitles: Boolean = false,
     val subtitleAutoLanguages: String = "all",
     val sponsorBlock: Boolean = false,
@@ -172,6 +176,10 @@ class AppSettingsStore(private val context: Context) {
             writeDescription = p[Keys.WRITE_DESCRIPTION] ?: false,
             writeInfoJson = p[Keys.WRITE_INFO_JSON] ?: true,
             embedThumbnail = p[Keys.EMBED_THUMBNAIL] ?: true,
+            embedSubtitles = p[Keys.EMBED_SUBTITLES] ?: true,
+            writeThumbnail = p[Keys.WRITE_THUMBNAIL] ?: false,
+            embedChapters = p[Keys.EMBED_CHAPTERS] ?: true,
+            mtime = p[Keys.MTIME] ?: false,
             writeAutoSubtitles = p[Keys.WRITE_AUTO_SUBTITLES] ?: false,
             subtitleAutoLanguages = runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(p[Keys.SUBTITLE_AUTO_LANGUAGES] ?: "all") }.getOrDefault("all"),
             sponsorBlock = p[Keys.SPONSOR_BLOCK] ?: false,
@@ -267,6 +275,8 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.NO_CHECK_CERTIFICATES] = n.noCheckCertificates
             p[Keys.EMBED_METADATA] = n.embedMetadata; p[Keys.WRITE_DESCRIPTION] = n.writeDescription
             p[Keys.WRITE_INFO_JSON] = n.writeInfoJson; p[Keys.EMBED_THUMBNAIL] = n.embedThumbnail
+            p[Keys.EMBED_SUBTITLES] = n.embedSubtitles; p[Keys.WRITE_THUMBNAIL] = n.writeThumbnail
+            p[Keys.EMBED_CHAPTERS] = n.embedChapters; p[Keys.MTIME] = n.mtime
             p[Keys.WRITE_AUTO_SUBTITLES] = n.writeAutoSubtitles
             p[Keys.SUBTITLE_AUTO_LANGUAGES] = n.subtitleAutoLanguages
             p[Keys.SPONSOR_BLOCK] = n.sponsorBlock; p[Keys.SPONSOR_BLOCK_CATEGORIES] = n.sponsorBlockCategories
@@ -298,6 +308,8 @@ class AppSettingsStore(private val context: Context) {
         val NO_CHECK_CERTIFICATES = booleanPreferencesKey("ytdlp_no_check_certificates")
         val EMBED_METADATA = booleanPreferencesKey("ytdlp_embed_metadata"); val WRITE_DESCRIPTION = booleanPreferencesKey("ytdlp_write_description")
         val WRITE_INFO_JSON = booleanPreferencesKey("ytdlp_write_info_json"); val EMBED_THUMBNAIL = booleanPreferencesKey("ytdlp_embed_thumbnail")
+        val EMBED_SUBTITLES = booleanPreferencesKey("ytdlp_embed_subtitles"); val WRITE_THUMBNAIL = booleanPreferencesKey("ytdlp_write_thumbnail")
+        val EMBED_CHAPTERS = booleanPreferencesKey("ytdlp_embed_chapters"); val MTIME = booleanPreferencesKey("ytdlp_mtime")
         val WRITE_AUTO_SUBTITLES = booleanPreferencesKey("ytdlp_write_auto_subtitles"); val SUBTITLE_AUTO_LANGUAGES = stringPreferencesKey("ytdlp_subtitle_auto_languages")
         val SPONSOR_BLOCK = booleanPreferencesKey("ytdlp_sponsorblock"); val SPONSOR_BLOCK_CATEGORIES = stringPreferencesKey("ytdlp_sponsorblock_categories")
         val PLAYER_CLIENT = stringPreferencesKey("ytdlp_player_client"); val EXTRACTOR_ARGS = stringPreferencesKey("ytdlp_extractor_args")
