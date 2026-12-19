@@ -27,7 +27,7 @@ class BiliApiWbiParametersTest {
         assertEquals("1", url.queryParameter("fourk"))
         assertEquals("1", url.queryParameter("try_look"))
         assertEquals("1700000000", url.queryParameter("wts"))
-        assertEquals("15a85e14c57d4a77760f0a05b0cbda22", url.queryParameter("w_rid"))
+        assertEquals("6a29bea9633c3f7dbf20e22c4220b0b1", url.queryParameter("w_rid"))
         assertTrue(url.queryParameterNames.containsAll(setOf("wts", "w_rid")))
     }
 
