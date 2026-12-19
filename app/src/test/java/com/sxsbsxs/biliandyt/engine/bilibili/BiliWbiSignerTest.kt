@@ -25,7 +25,7 @@ class BiliWbiSignerTest {
                 "fnval" to "4048",
                 "fnver" to "0",
                 "fourk" to "1",
-                "foo" to "a b!'()*",
+                "foo" to "a b!'()*~",
                 "qn" to "80"
             ),
             mixinKey = "2133a98fb56ee064dce9c07daf819983",
@@ -33,10 +33,10 @@ class BiliWbiSignerTest {
         )
 
         assertEquals(
-            "aid=170001&cid=273713&fnval=4048&fnver=0&foo=a+b&fourk=1&qn=80&wts=1700000000",
+            "aid=170001&cid=273713&fnval=4048&fnver=0&foo=a+b~&fourk=1&qn=80&wts=1700000000",
             signature.canonicalQuery
         )
-        assertEquals("15a85e14c57d4a77760f0a05b0cbda22", signature.wRid)
+        assertEquals("00b6b7ddde45e3af4b9f2f054df610cd", signature.wRid)
         assertEquals("1700000000", signature.parameters["wts"])
         assertEquals(signature.wRid, signature.parameters["w_rid"])
         assertEquals("a b", signature.parameters["foo"])
