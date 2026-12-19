@@ -24,12 +24,12 @@ fun AppRoot(repository:DownloadRepository,manager:DownloadManager,sharedUrl:Stri
  var dynamicColor by remember{mutableStateOf(true)}
  var accent by remember{mutableStateOf<Color?>(null)}
  BiliAndYtTheme(mode=themeMode,dynamicColor=dynamicColor,accentOverride=accent) {
-  AppContent(repository,manager,sharedUrl,themeMode,{themeMode=it},dynamicColor,{dynamicColor=it},{accent=it})
+  AppContent(repository,manager,sharedUrl,themeMode,{themeMode=it},dynamicColor,{dynamicColor=it},accent,{accent=it})
  }
 }
 
 @Composable
-private fun AppContent(repository:DownloadRepository,manager:DownloadManager,sharedUrl:String?,themeMode:AppThemeMode,onThemeChange:(AppThemeMode)->Unit,dynamicColor:Boolean,onDynamicColorChange:(Boolean)->Unit,onAccentChange:(Color?)->Unit) {
+private fun AppContent(repository:DownloadRepository,manager:DownloadManager,sharedUrl:String?,themeMode:AppThemeMode,onThemeChange:(AppThemeMode)->Unit,dynamicColor:Boolean,onDynamicColorChange:(Boolean)->Unit,accent:Color?,onAccentChange:(Color?)->Unit) {
  var selectedTab by remember{mutableStateOf(MainTab.HOME)}
  var subPage by remember{mutableStateOf(SubPage.NONE)}
  var url by remember(sharedUrl){mutableStateOf(sharedUrl.orEmpty())}
@@ -53,7 +53,7 @@ private fun AppContent(repository:DownloadRepository,manager:DownloadManager,sha
      MainTab.HOME -> HomeScreen(url,{url=it},tasks,message,{val value=url;runAction{val created=manager.enqueueAll(value);url="";message="已加入 ${created.size} 条独立下载任务。"}},{selectedTab=MainTab.QUEUE},{subPage=SubPage.BILI_LOGIN},{subPage=SubPage.YOUTUBE_LOGIN},{subPage=SubPage.FORMATS})
      MainTab.QUEUE -> QueueScreen(tasks.filter{it.status !in setOf(DownloadStatus.COMPLETED,DownloadStatus.CANCELLED)},message,{id->runAction{manager.pause(id)}},{id->runAction{manager.resume(id)}},{id->runAction{manager.retry(id)}},{id->runAction{manager.cancel(id)}},{id->runAction{manager.delete(id,false)}},{tasks.filter{it.status==DownloadStatus.DOWNLOADING}.forEach{manager.pause(it.id)}},{tasks.filter{it.status in setOf(DownloadStatus.PAUSED,DownloadStatus.QUEUED,DownloadStatus.PENDING)}.forEach{if(it.status==DownloadStatus.PAUSED)manager.resume(it.id)}})
      MainTab.COMPLETED -> CompletedScreen(tasks.filter{it.status==DownloadStatus.COMPLETED},{id->runAction{manager.delete(id,false)}})
-     MainTab.SETTINGS -> SettingsScreen(tasks.size,themeMode,onThemeChange,dynamicColor,onDynamicColorChange)
+     MainTab.SETTINGS -> SettingsScreen(tasks.size,themeMode,onThemeChange,dynamicColor,onDynamicColorChange,accent,onAccentChange)
     }
    }
    if(message!=null && subPage==SubPage.NONE) {
