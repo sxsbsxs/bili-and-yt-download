@@ -99,7 +99,7 @@ class BiliApiPlayUrlFallbackTest {
         assertNull(fallbackPlayurl.requestUrl!!.queryParameter("try_look"))
         assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("wts"))
         assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("w_rid"))
-        assertEquals(0, server.requestCount - 1) // exactly two playurl requests plus one nav request
+        assertEquals(3, server.requestCount) // one nav request and exactly two playurl requests
     }
 
     private fun playUrlResponse(quality: Int): String =
