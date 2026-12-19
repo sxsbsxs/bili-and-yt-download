@@ -35,8 +35,13 @@ class BiliCollectionProbe(
             val pathListId = Regex("/lists/(\\d+)").find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
             val sid = query["sid"]?.toLongOrNull() ?: query["season_id"]?.toLongOrNull()
                 ?: query["series_id"]?.toLongOrNull() ?: pathListId
-            val mlid = query["media_id"]?.toLongOrNull() ?: query["fid"]?.toLongOrNull()
-                ?: Regex("/mlid/(\\d+)").find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+            val pathMlid = Regex("/mlid/(\\d+)", RegexOption.IGNORE_CASE)
+                .find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+                ?: Regex("/ml(\\d+)(?:/|$)", RegexOption.IGNORE_CASE)
+                    .find(uri.path.orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+            val mlid = query["media_id"]?.toLongOrNull()
+                ?: query["fid"]?.toLongOrNull()
+                ?: pathMlid
 
             when {
                 mlid != null -> probeFavorite(mlid)
