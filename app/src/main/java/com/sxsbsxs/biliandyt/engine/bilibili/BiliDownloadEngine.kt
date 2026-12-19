@@ -69,7 +69,7 @@ class BiliDownloadEngine(
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
             return@withContext downloadDashAndMux(task, video, playUrl, directory, onProgress)
         }
-        val output = File(directory, buildFileName(video.title, video.aid))
+        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid), task.id)
         val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
         val parts = playUrl.segments.mapIndexed { index, _ ->
             File(directory, task.id + ".durl-" + index + ".part")
@@ -272,7 +272,7 @@ class BiliDownloadEngine(
         }
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
-        val outputTemplate = File(directory, "av${task.id}.%(ext)s").absolutePath
+        val outputTemplate = File(directory, "${task.id}-%(title).150B.%(ext)s").absolutePath
         val request = YtDlpRequest(sourceUrl)
             .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
@@ -298,7 +298,7 @@ class BiliDownloadEngine(
             throw IllegalStateException("B站DASH下载或音视频合并失败，yt-dlp退出码：${response.exitCode}。请检查网络和视频权限")
         }
         val output = directory.listFiles()
-            ?.filter { it.isFile && it.name.startsWith("av${task.id}.") && !it.name.endsWith(".part") }
+            ?.filter { it.isFile && it.name.startsWith("${task.id}-") && !it.name.endsWith(".part") }
             ?.maxByOrNull { it.lastModified() }
             ?: throw IllegalStateException("yt-dlp已结束，但没有找到合并后的文件")
         if (output.length() <= 0L) throw IllegalStateException("合并后的文件为空")
@@ -352,6 +352,12 @@ class BiliDownloadEngine(
         val safe = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
             .trim().trim('.').take(100).ifBlank { "bilibili_video" }
         return "av${aid}-${safe}.mp4"
+    }
+
+    private fun uniqueOutputFile(directory: File, fileName: String, taskId: String): File {
+        val candidate = File(directory, fileName)
+        if (!candidate.exists()) return candidate
+        return File(directory, candidate.nameWithoutExtension + "-" + taskId.take(8) + "." + candidate.extension)
     }
 
     private data class Video(val aid: Long, val cid: Long, val title: String, val referer: String)
