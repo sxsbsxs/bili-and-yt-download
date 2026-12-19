@@ -6,6 +6,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.Properties
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,15 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                 existing = 0L
             }
             val metadata = readMetadata(target)
+            val storedUrlFingerprint = metadata.getProperty(KEY_URL)
+            val currentUrlFingerprint = fingerprintUrl(url)
+            if (existing > 0L && storedUrlFingerprint != null &&
+                storedUrlFingerprint != currentUrlFingerprint && storedUrlFingerprint != url
+            ) {
+                target.delete()
+                metadataFile(target).delete()
+                existing = 0L
+            }
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
@@ -92,7 +102,9 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                 .apply {
                     if (existing > 0L) {
                         header("Range", "bytes=$existing-")
-                        if (metadata.getProperty(KEY_URL) == url) {
+                        if (metadata.getProperty(KEY_URL) == currentUrlFingerprint ||
+                            metadata.getProperty(KEY_URL) == url
+                        ) {
                             metadata.getProperty(KEY_ETAG)
                                 ?.takeIf(String::isNotBlank)
                                 ?.let { header("If-Range", it) }
@@ -225,6 +237,11 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         }
     }
 
+    private fun fingerprintUrl(url: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(url.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+
     private fun metadataFile(target: File) = File(target.parentFile, target.name + ".meta")
 
     private fun readMetadata(target: File): Properties = Properties().apply {
@@ -234,7 +251,7 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
 
     private fun saveMetadata(target: File, url: String, etag: String?, lastModified: String?) {
         val properties = Properties().apply {
-            setProperty(KEY_URL, url)
+            setProperty(KEY_URL, fingerprintUrl(url))
             etag?.takeIf(String::isNotBlank)?.let { setProperty(KEY_ETAG, it) }
             lastModified?.takeIf(String::isNotBlank)?.let { setProperty(KEY_LAST_MODIFIED, it) }
         }
