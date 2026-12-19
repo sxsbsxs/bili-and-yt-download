@@ -1,0 +1,3 @@
+package com.sxsbsxs.biliandyt.storage
+import java.io.File
+object DownloadPathPolicy { fun resolvePrivateDirectory(filesDir:File):File{val root=filesDir.canonicalFile;val dir=File(root,"downloads").canonicalFile;require(dir.path.startsWith(root.path+File.separator));if(!dir.exists())check(dir.mkdirs());check(dir.isDirectory&&dir.canWrite());return dir};fun ensureChild(directory:File,name:String):File{require(name.isNotBlank()&&name==File(name).name);val parent=directory.canonicalFile;val child=File(parent,name).canonicalFile;require(child.parentFile==parent){"目标文件越界"};return child} }
