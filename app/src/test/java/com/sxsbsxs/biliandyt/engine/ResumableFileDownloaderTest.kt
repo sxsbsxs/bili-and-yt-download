@@ -31,6 +31,43 @@ class ResumableFileDownloaderTest {
     }
 
     @Test
+    fun storesOnlyUrlFingerprintInResumeMetadata() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("complete"))
+        val target = temporaryFolder.newFile("task-private.part")
+        val sourceUrl = server.url("/media?token=private-signed-value").toString()
+
+        ResumableFileDownloader(okhttp3.OkHttpClient()).download(
+            urls = listOf(sourceUrl),
+            target = target,
+            expectedBytes = 8L,
+            referer = "https://www.bilibili.com/",
+            baseOffset = 0L,
+            totalBytes = 8L,
+            onProgress = {}
+        )
+
+        val properties = Properties().apply {
+            File(target.parentFile, target.name + ".meta").inputStream().use(::load)
+        }
+        val stored = properties.getProperty("url")
+        assertEquals(64, stored.length)
+        assertEquals(false, stored.contains("private-signed-value"))
+    }
+
+    @Test
+    fun cleanupRemovesOnlyFilesBelongingToRequestedTask() {
+        val firstPart = temporaryFolder.newFile("task-a.video.part")
+        val firstFragment = temporaryFolder.newFile("task-a-video.mp4.part-Frag0")
+        val secondPart = temporaryFolder.newFile("task-b.video.part")
+
+        ResumableFileDownloader.cleanupTaskFiles(temporaryFolder.root, "task-a")
+
+        assertEquals(false, firstPart.exists())
+        assertEquals(false, firstFragment.exists())
+        assertEquals(true, secondPart.exists())
+    }
+
+    @Test
     fun resumesPartialFileWithRangeAndIfRangeValidator() = runBlocking {
         server.enqueue(
             MockResponse()
