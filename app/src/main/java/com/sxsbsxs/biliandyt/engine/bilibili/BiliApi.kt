@@ -1,21 +1,31 @@
 package com.sxsbsxs.biliandyt.engine.bilibili
 
+import android.util.Log
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 enum class BiliApiErrorKind { AUTH_REQUIRED, ACCESS_DENIED, NOT_FOUND, RATE_LIMITED, API_ERROR }
 
 class BiliApiException(
     val apiCode: Int,
     val kind: BiliApiErrorKind,
-    message: String
-) : IllegalStateException(message)
+    message: String,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
 
-/** Single HTTP/API boundary for native Bilibili business logic. */
+/**
+ * Single HTTP/API boundary for native Bilibili business logic.
+ *
+ * Playurl uses WBI signing, a short-lived in-memory mixin-key cache, and at most two playurl
+ * attempts. An unauthenticated qn=80 attempt includes try_look=1; its sole fallback removes
+ * try_look and requests qn=64. The fallback is deliberately a single request, not an unbounded
+ * retry loop.
+ */
 class BiliApi(
     private val client: OkHttpClient,
     private val cookieVault: CookieVault
@@ -41,7 +51,7 @@ class BiliApi(
         }
         val url = HttpUrl.Builder()
             .scheme("https")
-            .host("api.bilibili.com")
+            .host(API_HOST)
             .addPathSegments("x/web-interface/view")
             .apply {
                 if (!bvid.isNullOrBlank()) addQueryParameter("bvid", bvid)
@@ -53,22 +63,178 @@ class BiliApi(
 
     fun getPlayUrl(aid: Long, cid: Long, quality: Int): JSONObject {
         require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
-        val url = HttpUrl.Builder()
-            .scheme("https")
-            .host("api.bilibili.com")
-            .addPathSegments("x/player/playurl")
-            .addQueryParameter("avid", aid.toString())
-            .addQueryParameter("cid", cid.toString())
-            .addQueryParameter("qn", quality.toString())
-            .addQueryParameter("fnval", "4048")
-            .addQueryParameter("fnver", "0")
-            .addQueryParameter("fourk", "1")
-            .apply { if (cookieVault.read(CookieAccount.BILIBILI).isNullOrBlank()) addQueryParameter("try_look", "1") }
-            .build()
-        return requestJson(url)
+        val requestedQn = quality.takeIf { it > 0 } ?: 80
+        val hasSessionCookie = !cookieVault.read(CookieAccount.BILIBILI).isNullOrBlank()
+
+        var firstFailure: Exception? = null
+        try {
+            val first = requestPlayUrl(
+                aid = aid,
+                cid = cid,
+                quality = requestedQn,
+                hasSessionCookie = hasSessionCookie,
+                forceRefreshWbiKey = false
+            )
+            if (hasExactDashVideo(first, requestedQn)) return first
+            firstFailure = IllegalStateException(
+                "B站 playurl 成功返回，但 DASH 中没有 qn=$requestedQn 视频轨道"
+            )
+        } catch (failure: Exception) {
+            firstFailure = failure
+        }
+
+        // Do not exceed two playurl requests. For the ordinary 1080P request the one fallback
+        // simultaneously removes try_look and lowers qn to 64 (720P).
+        val fallbackQn = if (requestedQn > 64) 64 else requestedQn
+        val refreshWbiKey = firstFailure is BiliApiException &&
+            (firstFailure.apiCode == -403 || firstFailure.apiCode == -352)
+
+        try {
+            val fallback = requestPlayUrl(
+                aid = aid,
+                cid = cid,
+                quality = fallbackQn,
+                hasSessionCookie = true,
+                forceRefreshWbiKey = refreshWbiKey
+            )
+            if (hasFallbackMedia(fallback, fallbackQn)) {
+                if (fallbackQn != requestedQn) {
+                    Log.w(
+                        TAG,
+                        "Bilibili qn=$requestedQn unavailable; using qn<=$fallbackQn after one fallback request"
+                    )
+                } else {
+                    Log.w(TAG, "Bilibili playurl first attempt failed; retry without try_look succeeded")
+                }
+                return fallback
+            }
+            throw IllegalStateException(
+                "B站第二次 playurl 响应没有可用的 qn<=$fallbackQn DASH 轨道或 DURL 流"
+            )
+        } catch (fallbackFailure: Exception) {
+            firstFailure?.let { fallbackFailure.addSuppressed(it) }
+            val message = buildString {
+                append("B站播放地址获取失败：首次 qn=$requestedQn 请求失败；")
+                append("唯一回退请求 qn=$fallbackQn 也未返回可用媒体流。")
+                append(fallbackFailure.message ?: fallbackFailure.javaClass.simpleName)
+            }
+            Log.e(TAG, "Bilibili playurl exhausted two attempts (requested qn=$requestedQn, fallback qn=$fallbackQn)")
+            throw IllegalStateException(message, fallbackFailure)
+        }
     }
 
-    internal fun requestJson(url: HttpUrl): JSONObject {
+    private fun requestPlayUrl(
+        aid: Long,
+        cid: Long,
+        quality: Int,
+        hasSessionCookie: Boolean,
+        forceRefreshWbiKey: Boolean
+    ): JSONObject {
+        val parameters = buildPlayUrlParameters(aid, cid, quality, hasSessionCookie)
+        val mixinKey = getWbiMixinKey(forceRefreshWbiKey)
+        val url = buildPlayUrlUrl(parameters, mixinKey, System.currentTimeMillis() / 1000L)
+        val envelope = requestJsonEnvelope(url)
+        return decodeApiResponse(envelope.toString())
+    }
+
+    private fun getWbiMixinKey(forceRefresh: Boolean): String = synchronized(WBI_CACHE_LOCK) {
+        val now = System.currentTimeMillis()
+        if (!forceRefresh) {
+            cachedMixinKey?.takeIf { now - cachedMixinKeyAt < WBI_CACHE_TTL_MS }
+                ?.let { return@synchronized it }
+        }
+
+        val navUrl = HttpUrl.Builder()
+            .scheme("https")
+            .host(API_HOST)
+            .addPathSegments("x/web-interface/nav")
+            .build()
+        val nav = requestJson(navUrl)
+        val data = nav.optJSONObject("data")
+            ?: throw IllegalStateException("B站 nav 响应缺少 data")
+        val wbi = data.optJSONObject("wbi_img")
+            ?: throw IllegalStateException("B站 nav 响应缺少 data.wbi_img")
+        val imgKey = keyFromImageUrl(wbi.optString("img_url"))
+        val subKey = keyFromImageUrl(wbi.optString("sub_url"))
+        val mixinKey = BiliWbiSigner.createMixinKey(imgKey, subKey)
+        cachedMixinKey = mixinKey
+        cachedMixinKeyAt = now
+        mixinKey
+    }
+
+    private fun keyFromImageUrl(value: String): String {
+        require(value.isNotBlank()) { "B站 nav 返回空的 WBI 图片地址" }
+        val fileName = value.substringBefore('?').substringAfterLast('/')
+        val key = fileName.substringBeforeLast('.', fileName)
+        require(key.length >= 32) { "B站 nav 返回的 WBI 图片 key 无效" }
+        return key
+    }
+
+    internal fun buildPlayUrlParameters(
+        aid: Long,
+        cid: Long,
+        quality: Int,
+        hasSessionCookie: Boolean
+    ): Map<String, String> {
+        require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
+        require(quality > 0) { "B站画质 qn 无效" }
+        return buildMap {
+            put("avid", aid.toString())
+            put("cid", cid.toString())
+            put("qn", quality.toString())
+            put("fnval", "4048")
+            put("fnver", "0")
+            put("fourk", "1")
+            if (!hasSessionCookie) put("try_look", "1")
+        }
+    }
+
+    internal fun buildPlayUrlUrl(
+        parameters: Map<String, String>,
+        mixinKey: String,
+        timestampSeconds: Long
+    ): HttpUrl {
+        val signature = BiliWbiSigner.sign(parameters, mixinKey, timestampSeconds)
+        return HttpUrl.Builder()
+            .scheme("https")
+            .host(API_HOST)
+            .addPathSegments("x/player/wbi/playurl")
+            .apply {
+                signature.parameters.forEach { (key, value) ->
+                    addQueryParameter(key, value)
+                }
+            }
+            .build()
+    }
+
+    private fun hasExactDashVideo(response: JSONObject, quality: Int): Boolean {
+        val videos = response.optJSONObject("data")
+            ?.optJSONObject("dash")
+            ?.optJSONArray("video")
+            ?: return false
+        return (0 until videos.length()).any { index ->
+            videos.optJSONObject(index)?.optInt("id") == quality
+        }
+    }
+
+    private fun hasFallbackMedia(response: JSONObject, quality: Int): Boolean {
+        val data = response.optJSONObject("data") ?: return false
+        val videos = data.optJSONObject("dash")?.optJSONArray("video")
+        if (videos != null && (0 until videos.length()).any { index ->
+                val id = videos.optJSONObject(index)?.optInt("id") ?: 0
+                id in 1..quality
+            }
+        ) {
+            return true
+        }
+        // Some lower-quality responses are DURL-only. The native engine still supports them.
+        return (data.optJSONArray("durl")?.length() ?: 0) > 0
+    }
+
+    internal fun requestJson(url: HttpUrl): JSONObject =
+        decodeApiResponse(requestJsonEnvelope(url).toString())
+
+    private fun requestJsonEnvelope(url: HttpUrl): JSONObject {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -87,10 +253,25 @@ class BiliApi(
             }
             response.body?.string() ?: throw IllegalStateException("B站接口返回空响应")
         }
-        return decodeApiResponse(body)
+        return try {
+            JSONObject(body)
+        } catch (failure: Exception) {
+            throw IllegalStateException("B站接口返回的内容不是有效JSON", failure)
+        }
     }
 
     companion object {
+        private const val API_HOST = "api.bilibili.com"
+        private const val TAG = "BiliApi"
+        private const val WBI_CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+        private val WBI_CACHE_LOCK = Any()
+
+        @Volatile
+        private var cachedMixinKey: String? = null
+
+        @Volatile
+        private var cachedMixinKeyAt: Long = 0L
+
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
 
