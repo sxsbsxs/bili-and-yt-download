@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import coil.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -114,16 +115,31 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.width(72.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(if(task.sourceType==SourceType.BILIBILI) "B站" else if(task.sourceType==SourceType.YOUTUBE) "YT" else "WEB", style=MaterialTheme.typography.labelSmall, color=if(task.sourceType==SourceType.BILIBILI) BilibiliPink else if(task.sourceType==SourceType.YOUTUBE) YouTubeRed else MaterialTheme.colorScheme.primary)
-                    Box(Modifier.size(72.dp,40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)), contentAlignment=Alignment.Center) { Text("VIDEO", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (!task.coverUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = task.coverUrl,
+                            contentDescription = task.title,
+                            modifier = Modifier.size(72.dp, 48.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        )
+                    } else {
+                        Box(Modifier.size(72.dp,48.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)), contentAlignment=Alignment.Center) {
+                            Text(if (task.sourceType == SourceType.BILIBILI) "B站" else "VIDEO", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
                     Text(task.title ?: task.sourceUrl, style=MaterialTheme.typography.titleMedium, maxLines=1, overflow=TextOverflow.Ellipsis)
                     Text(statusText(task.status), style=MaterialTheme.typography.labelMedium, color=statusColor)
-                    if(task.totalBytes!=null && task.totalBytes>0) ProgressBarWithMeta(task.progress/100f, "${task.progress.toInt()}% · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}")
+                    if(task.totalBytes!=null && task.totalBytes>0) ProgressBarWithMeta(
+                        task.progress/100f,
+                        "${task.progress.toInt()}% · ${formatBytes(task.downloadedBytes)} / ${formatBytes(task.totalBytes)}" +
+                            (if (task.speed > 0) " · ${formatBytes(task.speed)}/s" else "")
+                    )
                     else if(task.status==DownloadStatus.DOWNLOADING || task.status==DownloadStatus.FETCHING_INFO) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                    when(task.status) { DownloadStatus.DOWNLOADING -> AppIconButton("Ⅱ","暂停",onPause?:{},compact=true); DownloadStatus.PAUSED -> AppIconButton("▶","继续",onResume?:{},compact=true); DownloadStatus.FAILED -> AppIconButton("↻","重试",onRetry?:{},compact=true); else -> AppIconButton("⋯","详情",onDetails?:{},compact=true) }
+                    when(task.status) { DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> AppIconButton("Ⅱ","暂停",onPause?:{},compact=true); DownloadStatus.PAUSED -> AppIconButton("▶","继续",onResume?:{},compact=true); DownloadStatus.FAILED -> AppIconButton("↻","重试",onRetry?:{},compact=true); else -> AppIconButton("⋯","详情",onDetails?:{},compact=true) }
                     if(onDetails!=null) AppTextButton("详情",onDetails)
                 }
             }
