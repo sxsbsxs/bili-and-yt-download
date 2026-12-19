@@ -71,7 +71,11 @@ class BiliDownloadEngine(
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
             return@withContext downloadDashAndMux(task, video, playUrl, directory, onProgress)
         }
-        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid), task.id)
+        val output = uniqueOutputFile(
+            directory,
+            buildFileName(video.title, video.aid, playUrl.container),
+            task.id
+        )
         val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
         val parts = playUrl.segments.mapIndexed { index, _ ->
             File(directory, task.id + ".durl-" + index + ".part")
@@ -187,7 +191,12 @@ class BiliDownloadEngine(
                 item.toSegment()
             }
         }
-        if (segments.isNotEmpty()) return PlayUrl(segments = segments)
+        if (segments.isNotEmpty()) {
+            val container = data.optString("format").lowercase()
+                .takeIf { it in setOf("mp4", "flv", "ts", "m4s", "blv") }
+                ?: "mp4"
+            return PlayUrl(segments = segments, container = container)
+        }
         val dash = data.optJSONObject("dash")
             ?: throw IllegalStateException("B站没有返回可用的DURL或DASH媒体流")
         val videos = dash.optJSONArray("video")
@@ -219,7 +228,7 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid), task.id)
+        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid, "mp4"), task.id)
         val videoFile = File(directory, task.id + ".video.m4s.part")
         val audioFile = File(directory, task.id + ".audio.m4s.part")
         val total = (videoTrack.size + audioTrack.size).takeIf { it > 0L }
@@ -391,7 +400,8 @@ class BiliDownloadEngine(
     private data class PlayUrl(
         val segments: List<Segment>,
         val dashVideo: Segment? = null,
-        val dashAudio: Segment? = null
+        val dashAudio: Segment? = null,
+        val container: String = "mp4"
     )
 
     private companion object {
