@@ -278,6 +278,7 @@ private fun AppContent(
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (subPage) {
                 SubPage.SETTINGS -> SettingsScreen(
+                        onBack = { subPage = SubPage.NONE },
                         taskCount = tasks.size,
                         themeMode = themeMode,
                         onThemeChange = onThemeChange,
