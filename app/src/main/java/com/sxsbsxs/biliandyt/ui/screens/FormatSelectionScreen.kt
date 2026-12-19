@@ -23,6 +23,7 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoice
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchProbeResult
 import com.sxsbsxs.biliandyt.ui.components.AppIconButton
 import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
@@ -38,6 +39,8 @@ fun FormatSelectionScreen(
     onProbeYoutube: suspend (String) -> MediaMetadata,
     onProbeYoutubePlaylist: suspend (String) -> YtDlpPlaylistInfo,
     onSearchYtDlp: suspend (String) -> YtDlpPlaylistInfo,
+    onProbeYtDlpBatch: suspend (List<String>) -> List<YtDlpBatchProbeResult>,
+    onEnqueueBatch: (List<String>) -> Unit,
     onEnqueueYoutubePlaylist: (List<YtDlpPlaylistEntry>, String) -> Unit,
     onProbeBilibili: suspend (String) -> BiliMediaInfo,
     onProbeBilibiliCollection: suspend (String) -> BiliCollectionInfo,
@@ -67,6 +70,11 @@ fun FormatSelectionScreen(
     val biliVideoUrl = remember(links) {
         links.singleOrNull()?.takeIf { isBilibiliUrl(it) && !isBiliCollectionUrl(it) }
     }
+    val batchYtDlpUrls = remember(links) { links.filterNot(::isBilibiliUrl) }
+    val batchBilibiliVideoUrls = remember(links) {
+        links.filter { isBilibiliUrl(it) && !isBiliCollectionUrl(it) }
+    }
+    val batchBilibiliCollectionUrls = remember(links) { links.filter(::isBiliCollectionUrl) }
 
     var youtubeScope by remember(youtubeUrl) {
         mutableStateOf(
@@ -108,6 +116,12 @@ fun FormatSelectionScreen(
     var probingBiliCollection by remember(biliCollectionUrl) { mutableStateOf(biliCollectionUrl != null) }
     var biliCollectionAttempt by remember(biliCollectionUrl) { mutableIntStateOf(0) }
     var selectedBiliCollectionAids by remember(biliCollectionUrl) { mutableStateOf<Set<Long>>(emptySet()) }
+
+    var batchResults by remember(links) { mutableStateOf<List<YtDlpBatchProbeResult>>(emptyList()) }
+    var batchError by remember(links) { mutableStateOf<String?>(null) }
+    var probingBatch by remember(links) { mutableStateOf(links.size > 1) }
+    var batchProbeAttempt by remember(links) { mutableIntStateOf(0) }
+    var selectedBatchUrls by remember(links) { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(probeUrl, videoProbeAttempt) {
         if (probeUrl != null) {
@@ -182,6 +196,25 @@ fun FormatSelectionScreen(
                 }
                 .onFailure { biliMediaError = it.message ?: "B站视频解析失败" }
             probingBiliMedia = false
+        }
+    }
+
+    LaunchedEffect(links, batchProbeAttempt) {
+        if (links.size > 1) {
+            probingBatch = true
+            batchError = null
+            batchResults = emptyList()
+            runCatching { onProbeYtDlpBatch(batchYtDlpUrls) }
+                .onSuccess { results ->
+                    batchResults = results
+                    selectedBatchUrls = batchBilibiliVideoUrls.toSet() +
+                        results.filter { it.media != null }.map { it.sourceUrl }
+                }
+                .onFailure { failure ->
+                    batchError = failure.message ?: "批量解析失败"
+                    selectedBatchUrls = batchBilibiliVideoUrls.toSet()
+                }
+            probingBatch = false
         }
     }
 
@@ -260,6 +293,88 @@ fun FormatSelectionScreen(
                         if (links.size > 4) Text("另有 ${links.size - 4} 条链接",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+        }
+
+        if (links.size > 1) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("逐条解析结果", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "已选 ${selectedBatchUrls.size} / ${links.size} 条 · 自动最高画质",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            selectedBatchUrls = batchBilibiliVideoUrls.toSet() +
+                                batchResults.filter { it.media != null }.map { it.sourceUrl }
+                        },
+                        enabled = !probingBatch
+                    ) { Text("全选成功项") }
+                    TextButton(
+                        onClick = { selectedBatchUrls = emptySet() },
+                        enabled = selectedBatchUrls.isNotEmpty()
+                    ) { Text("清空") }
+                }
+            }
+            if (probingBatch) {
+                item {
+                    ProbeLoadingCard(
+                        "正在逐条读取媒体信息",
+                        "每个链接独立解析；单条失败不会中断其他链接。"
+                    )
+                }
+            }
+            batchError?.let { message ->
+                item {
+                    ProbeErrorCard("批量解析失败", message) { batchProbeAttempt += 1 }
+                }
+            }
+            batchBilibiliVideoUrls.forEach { source ->
+                item(key = "batch-bili-$source") {
+                    BatchNativeLinkRow(
+                        sourceUrl = source,
+                        selected = source in selectedBatchUrls,
+                        onCheckedChange = { checked ->
+                            selectedBatchUrls = if (checked) selectedBatchUrls + source else selectedBatchUrls - source
+                        }
+                    )
+                }
+            }
+            batchBilibiliCollectionUrls.forEach { source ->
+                item(key = "batch-bili-collection-$source") {
+                    Surface(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("B站合集/系列", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "该类型需要单独打开原生合集解析，暂不混入批量视频队列。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(source, style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            batchResults.forEach { result ->
+                item(key = "batch-ytdlp-${result.sourceUrl}") {
+                    BatchYtDlpResultRow(
+                        result = result,
+                        selected = result.sourceUrl in selectedBatchUrls,
+                        onCheckedChange = { checked ->
+                            selectedBatchUrls = if (checked) selectedBatchUrls + result.sourceUrl
+                                else selectedBatchUrls - result.sourceUrl
+                        }
+                    )
                 }
             }
         }
@@ -500,6 +615,12 @@ fun FormatSelectionScreen(
                     Modifier.fillMaxWidth(),
                     enabled = !probingPlaylist && selectedPlaylistEntries.isNotEmpty()
                 )
+                links.size > 1 -> PrimaryButton(
+                    "加入 ${selectedBatchUrls.size} 条任务",
+                    { onEnqueueBatch(selectedBatchUrls.toList()) },
+                    Modifier.fillMaxWidth(),
+                    enabled = !probingBatch && selectedBatchUrls.isNotEmpty()
+                )
                 biliCollectionUrl != null -> PrimaryButton(
                     "加入 ${selectedBiliCollectionEntries.size} 条 B站任务",
                     {
@@ -732,6 +853,74 @@ private fun PlaylistEntryRow(
 }
 
 @Composable
+private fun BatchYtDlpResultRow(
+    result: YtDlpBatchProbeResult,
+    selected: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val media = result.media
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Checkbox(checked = selected, onCheckedChange = onCheckedChange, enabled = media != null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(media?.title ?: result.sourceUrl, style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (media != null) {
+                    Text(
+                        "${media.extractorKey ?: media.extractor} · ${media.durationSeconds?.let(::durationLabel) ?: "时长未知"} · ${media.formats.size} 个格式",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    media.uploader?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    Text(result.error ?: "解析失败", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchNativeLinkRow(
+    sourceUrl: String,
+    selected: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Checkbox(checked = selected, onCheckedChange = onCheckedChange)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Bilibili · 原生解析队列", style = MaterialTheme.typography.titleSmall)
+                Text(sourceUrl, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
 private fun YoutubeMediaSummary(media: MediaMetadata) {
     Surface(
         Modifier.fillMaxWidth(),
@@ -849,6 +1038,8 @@ private fun FormatSelectionPreview() {
             onProbeYoutube = { error("Preview does not probe network") },
             onProbeYoutubePlaylist = { error("Preview does not probe network") },
             onSearchYtDlp = { error("Preview does not search") },
+            onProbeYtDlpBatch = { emptyList() },
+            onEnqueueBatch = {},
             onEnqueueYoutubePlaylist = { _, _ -> },
             onProbeBilibili = { error("Preview does not probe network") },
             onProbeBilibiliCollection = { error("Preview does not probe network") },

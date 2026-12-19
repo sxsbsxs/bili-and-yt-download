@@ -342,6 +342,17 @@ private fun AppContent(
                     onProbeYoutube = { url -> youtubeProbe.probe(url) },
                     onProbeYoutubePlaylist = { url -> youtubePlaylistProbe.probe(url) },
                     onSearchYtDlp = { query -> youtubePlaylistProbe.search(query) },
+                    onProbeYtDlpBatch = { sources -> youtubeProbe.probeBatch(sources) },
+                    onEnqueueBatch = { sources ->
+                        runAction {
+                            val added = manager.enqueueAll(sources.joinToString("\n"), "BEST", null, null)
+                            url = ""
+                            pendingInput = ""
+                            subPage = SubPage.NONE
+                            selectedTab = MainTab.DOWNLOADS
+                            message = "已将 ${added.size} 条逐项解析结果加入下载队列。"
+                        }
+                    },
                     onEnqueueYoutubePlaylist = { entries, quality ->
                         runAction {
                             val added = manager.enqueueYoutubePlaylist(entries, quality)

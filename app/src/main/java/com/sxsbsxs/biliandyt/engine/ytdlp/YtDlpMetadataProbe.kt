@@ -91,6 +91,29 @@ class YtDlpMetadataProbe(
         }
     }
 
+    suspend fun probeBatch(urls: List<String>): List<YtDlpBatchProbeResult> {
+        val distinctUrls = urls.distinct()
+        require(distinctUrls.size <= 100) {
+            "一次最多逐条解析 100 个链接，请分批处理。"
+        }
+        return distinctUrls.map { sourceUrl ->
+            try {
+                YtDlpBatchProbeResult(
+                    sourceUrl = sourceUrl,
+                    media = probe(sourceUrl),
+                    error = null
+                )
+            } catch (failure: Exception) {
+                if (failure is java.util.concurrent.CancellationException) throw failure
+                YtDlpBatchProbeResult(
+                    sourceUrl = sourceUrl,
+                    media = null,
+                    error = failure.message?.takeIf(String::isNotBlank) ?: "解析失败"
+                )
+            }
+        }
+    }
+
     private fun parseInfo(info: JSONObject, fallbackUrl: String): MediaMetadata {
         val title = firstNonBlank(
             info.optString("alt_title"),
