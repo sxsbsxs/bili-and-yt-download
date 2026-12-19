@@ -81,7 +81,7 @@ class BiliMediaProbe(
                 ?: throw IllegalArgumentException("链接指定的P$currentPage不存在，请检查B站分P编号。")
             var playInfo: JSONObject? = null
             var lastPlayUrlFailure: Exception? = null
-            for (requestedQn in listOf(127, 80, 64, 32, 16)) {
+            for (requestedQn in listOf(80, 127, 64, 32, 16)) {
                 val candidate = try {
                     api.getPlayUrl(resolvedAid, pageForProbe.cid, requestedQn).optJSONObject("data")
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
