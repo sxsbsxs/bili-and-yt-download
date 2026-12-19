@@ -1,0 +1,3 @@
+package com.sxsbsxs.biliandyt.postprocess
+data class SubtitleCue(val startMillis:Long,val endMillis:Long,val text:String){init{require(startMillis>=0&&endMillis>=startMillis&&text.isNotBlank())}}
+object SrtWriter { fun write(cues:List<SubtitleCue>):String=cues.sortedBy{it.startMillis}.mapIndexed{i,c->"${i+1}\n${time(c.startMillis)} --> ${time(c.endMillis)}\n${c.text.replace("\r\n","\n").replace('\r','\n')}\n"}.joinToString("\n");private fun time(ms:Long):String{val n=ms.coerceAtLeast(0);return "%02d:%02d:%02d,%03d".format(n/3600000,n/60000%60,n/1000%60,n%1000)} }
