@@ -10,7 +10,6 @@ import com.sxsbsxs.biliandyt.data.db.AppDatabase
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadManager
 import com.sxsbsxs.biliandyt.ui.AppRoot
-import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -33,9 +32,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            BiliAndYtTheme(dynamicColor = false) {
-                AppRoot(repository, manager, sharedUrl)
-            }
+            AppRoot(repository, manager, sharedUrl)
         }
     }
 }
