@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -126,7 +126,7 @@ class BiliDownloadEngine(
         require(initial.startsWith("https://") || initial.startsWith("http://")) {
             "请输入有效的B站视频链接"
         }
-        val initialHost = runCatching { HttpUrl.get(initial).host.lowercase() }.getOrNull()
+        val initialHost = runCatching { initial.toHttpUrl().host.lowercase() }.getOrNull()
             ?: throw IllegalArgumentException("B站链接格式无效")
         val allowed = initialHost == "bilibili.com" || initialHost.endsWith(".bilibili.com") ||
             initialHost == "b23.tv" || initialHost.endsWith(".b23.tv") ||
@@ -147,7 +147,7 @@ class BiliDownloadEngine(
         val json = biliApi.getVideoView(bvid, aid)
         val data = json.optJSONObject("data") ?: throw IllegalStateException("B站接口响应缺少data字段：" + json.optString("message", "未知错误"))
         val pages = data.optJSONArray("pages")
-        val originalUrl = runCatching { HttpUrl.get(initial) }.getOrNull()
+        val originalUrl = runCatching { initial.toHttpUrl() }.getOrNull()
         val requestedPage = resolved.queryParameter("p")?.toIntOrNull()
             ?: originalUrl?.queryParameter("p")?.toIntOrNull()
             ?: 1
