@@ -1,0 +1,7 @@
+package com.sxsbsxs.biliandyt.engine.ytdlp
+data class ParsedYtDlpProgress(val downloadedBytes:Long?,val totalBytes:Long?,val bytesPerSecond:Long?,val etaSeconds:Long?,val percent:Float?)
+object YtDlpProgressParser {
+ private val percent=Regex("""(?i)(\d+(?:\.\d+)?)%""");private val speed=Regex("""(?i)([\d.]+)\s*(KiB|MiB|GiB|KB|MB|GB)/s""");private val eta=Regex("""(?i)ETA\s+(\d{1,2}:\d{2}(?::\d{2})?)""");private val size=Regex("""(?i)([\d.]+)\s*(KiB|MiB|GiB|KB|MB|GB)""")
+ fun parse(line:String):ParsedYtDlpProgress{val pct=percent.find(line)?.groupValues?.get(1)?.toFloatOrNull()?.coerceIn(0f,100f);val sizes=size.findAll(line).mapNotNull{m->m.groupValues[1].toDoubleOrNull()?.let{bytes(it,m.groupValues[2])}}.toList();val sm=speed.find(line);val bps=sm?.let{bytes(it.groupValues[1].toDoubleOrNull()?:0.0,it.groupValues[2])};val etaSec=eta.find(line)?.groupValues?.get(1)?.split(':')?.mapNotNull(String::toLongOrNull)?.let{v->when(v.size){2->v[0]*60+v[1];3->v[0]*3600+v[1]*60+v[2];else->0L}};return ParsedYtDlpProgress(null,sizes.lastOrNull(),bps,etaSec,pct)}
+ private fun bytes(v:Double,u:String):Long{val factor=when{u.startsWith("K",true)->1024.0;u.startsWith("M",true)->1024.0*1024;else->1024.0*1024*1024};return(v*factor).toLong().coerceAtLeast(0)}
+}
