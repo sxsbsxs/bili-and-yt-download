@@ -235,7 +235,7 @@ private fun AppContent(
             if (subPage == SubPage.NONE) {
                 TopAppBar(
                     title = { Text("Bili & YT Download", style = MaterialTheme.typography.titleLarge) },
-                    actions = {
+                    navigationIcon = {
                         IconButton(onClick = { subPage = SubPage.SETTINGS }) {
                             Icon(Icons.Outlined.Settings, contentDescription = "设置")
                         }
