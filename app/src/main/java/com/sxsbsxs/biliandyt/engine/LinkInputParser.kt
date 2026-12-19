@@ -7,7 +7,7 @@ import java.util.Locale
 /** Extracts every HTTP(S) media URL from pasted text and share messages. */
 object LinkInputParser {
     private val schemePattern = Regex("(?i)https?://")
-    private val bareHostPattern = Regex("""(?i)(?:www\.)?(?:bilibili\.com|b23\.tv|bili2233\.(?:cn|ch)|youtube\.com|youtu\.be)/[^\s<>()\[\]{}]+""")
+    private val bareHostPattern = Regex("""(?i)(?:(?:www|m|space)\.)?(?:bilibili\.com|b23\.tv|bili2233\.(?:cn|ch)|youtube\.com|youtu\.be)/[^\s<>()\[\]{}]+""")
     private val bvidPattern = Regex("""(?i)BV[0-9A-Za-z]{10}""")
     private val aidPattern = Regex("""(?i)\bav(\d+)\b""")
     private val trailingPunctuation = setOf(
