@@ -2,6 +2,8 @@ package com.sxsbsxs.biliandyt.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,7 +31,7 @@ fun SettingsScreen(
     var limit by remember { mutableStateOf("不限速") }
     Column(Modifier.fillMaxSize()) {
         Text("设置",Modifier.padding(start=16.dp,top=20.dp,bottom=12.dp),style=MaterialTheme.typography.headlineMedium)
-        Column(Modifier.weight(1f).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             SettingsSection("账号与登录") {
                 SettingRow("Bilibili","登录状态由账号模块提供")
                 SettingRow("YouTube","仅使用应用内 WebView Cookie 登录")
