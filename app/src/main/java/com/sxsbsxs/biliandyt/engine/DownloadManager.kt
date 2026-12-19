@@ -333,8 +333,8 @@ class DownloadManager(
         for (task in repository.getQueuedTasks()) schedule(task.id)
     }
 
-    suspend fun refreshQueuedYoutubeConstraints() {
-        for (task in repository.getQueuedTasks().filter { it.engineType == EngineType.YT_DLP }) {
+    suspend fun refreshQueuedNetworkConstraints() {
+        for (task in repository.getQueuedTasks()) {
             schedule(task.id, ExistingWorkPolicy.REPLACE)
         }
     }
@@ -345,7 +345,7 @@ class DownloadManager(
     ) {
         val task = repository.getTask(taskId) ?: return
         val youtubeSettings = settingsStore.youtubeSettings.first()
-        val networkType = if (youtubeSettings.wifiOnly) {
+        val networkType = if (youtubeSettings.wifiOnly || !youtubeSettings.meteredNetworks) {
             NetworkType.UNMETERED
         } else {
             NetworkType.CONNECTED

@@ -106,8 +106,11 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 scope.launch {
                     runCatching {
                         store.setYoutubeSettings(value)
-                        if (value.wifiOnly != youtubeSettings.wifiOnly) {
-                            manager.refreshQueuedYoutubeConstraints()
+                        if (
+                            value.wifiOnly != youtubeSettings.wifiOnly ||
+                            value.meteredNetworks != youtubeSettings.meteredNetworks
+                        ) {
+                            manager.refreshQueuedNetworkConstraints()
                         }
                     }.onFailure {
                         // Invalid values are blocked at the input surface; keep the last saved state.
