@@ -29,6 +29,20 @@ class YtDlpProbeOptionsTest {
     }
 
     @Test
+    fun defaultYoutubePlayerClientIncludesWebSafariFallback() {
+        val options = YtDlpProbeOptions.build(
+            settings = YoutubeDownloadSettings(),
+            pluginDirectories = emptyList(),
+            url = "https://www.youtube.com/watch?v=abcdefghijk",
+            playlist = false
+        )
+
+        val extractorArgs = options["extractor_args"] as Map<*, *>
+        val youtube = extractorArgs["youtube"] as Map<*, *>
+        assertEquals(listOf("default", "web_safari"), youtube["player_client"])
+    }
+
+    @Test
     fun genericExtractorArgsArePreservedWithoutYoutubePlayerSettings() {
         val options = YtDlpProbeOptions.build(
             settings = YoutubeDownloadSettings(
