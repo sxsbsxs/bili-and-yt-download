@@ -107,7 +107,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                         runAction {
                             manager.enqueue(submitted)
                             url = ""
-                            message = "任务已交给 Android 后台调度器；如果对应引擎尚未接入，任务会明确显示失败原因，不会伪造下载进度。"
+                            message = "已加入后台下载队列，正在解析视频信息。"
                         }
                     },
                     onOpenQueue = { selectedTab = 1 }
@@ -375,7 +375,7 @@ private fun EngineAvailabilityNotice() {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("引擎接入状态", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                "任务已由 WorkManager 持久化调度，进度与状态写入 Room。Bilibili 原生解析和 yt-dlp 执行器尚未注册；未接入时会明确报错，不会无限排队或伪造进度。",
+                "Bilibili 原生引擎支持 BV / av、b23.tv 与 bili2233.cn 分享链接，并可处理 DURL 与 DASH 音视频合并。其他站点由 yt-dlp 处理；下载任务由 WorkManager 持久化调度。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
