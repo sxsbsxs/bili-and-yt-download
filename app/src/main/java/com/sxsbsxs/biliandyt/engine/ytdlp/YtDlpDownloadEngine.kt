@@ -66,6 +66,10 @@ class YtDlpDownloadEngine(
             .setOutputTemplate(File(directory, "${task.id}-${settings.youtubeOutputTemplate}.%(ext)s").absolutePath)
 
         pluginDirectories.forEach { request.addOption("--plugin-dirs", it.absolutePath) }
+        if (task.sourceType == SourceType.YOUTUBE) {
+            val quickJsPath = YtDlpJavaScriptRuntime.quickJsPath(appContext)
+            request.addOption("--js-runtimes", YtDlpJavaScriptRuntime.commandArgument(quickJsPath))
+        }
         if (settings.deArrowEnabled) {
             request.addOption("--use-postprocessor", "DeArrow:when=pre_process")
         }
