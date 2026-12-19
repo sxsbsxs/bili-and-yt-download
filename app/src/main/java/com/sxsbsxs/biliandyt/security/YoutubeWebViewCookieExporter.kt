@@ -19,7 +19,7 @@ object YoutubeWebViewCookieExporter {
                 val value = pair.substring(index + 1).trim()
                 if (name.isBlank() || value.isBlank()) return@row
                 cookies[host to name] = NetscapeCookie(
-                    domain = host, includeSubdomains = false, path = "/", secure = true,
+                    domain = host, includeSubdomains = true, path = "/", secure = true,
                     expiresEpochSeconds = 0L, name = name, value = value
                 )
             }
