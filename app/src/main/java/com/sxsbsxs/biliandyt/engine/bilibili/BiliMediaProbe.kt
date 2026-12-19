@@ -77,7 +77,7 @@ class BiliMediaProbe(
                     .firstOrNull { it.substringBefore("=") == "p" }
                     ?.substringAfter("=", "")?.toIntOrNull() ?: 1
             val pageForProbe = pages.firstOrNull { it.page == currentPage }
-                ?: throw IllegalArgumentException("链接指定的P$currentPage不存在，请检查B站分P编号。")
+                ?: throw IllegalArgumentException("链接指定的P${currentPage}不存在，请检查B站分P编号。")
             // BiliApi owns the only permitted fallback. Do not add a second qn loop here:
             // that would multiply the two-attempt playurl budget for each probe.
             val playInfo = api.getPlayUrl(resolvedAid, pageForProbe.cid, 80).optJSONObject("data")
