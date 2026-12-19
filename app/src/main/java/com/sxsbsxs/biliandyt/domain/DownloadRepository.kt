@@ -13,16 +13,11 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
     suspend fun getTask(id: String) = dao.getById(id)
     suspend fun getQueuedTasks() = dao.getQueued()
 
-    /** Atomically claims a queued task so duplicate schedulers cannot start it twice. */
     suspend fun claimQueuedForDownload(id: String): DownloadTask? = mutex.withLock {
         val claimed = dao.claimQueued(id, System.currentTimeMillis())
         if (claimed == 1) dao.getById(id) else null
     }
 
-    /**
-     * A WorkManager retry may restart the same unique work after process death while Room still
-     * says DOWNLOADING. Reclaiming is safe because unique work is keyed by task ID.
-     */
     suspend fun claimInterruptedForWorker(id: String): DownloadTask? = mutex.withLock {
         val claimed = dao.reclaimInterrupted(id, System.currentTimeMillis())
         if (claimed == 1) dao.getById(id) else null
@@ -53,15 +48,17 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
         id: String,
         downloadedBytes: Long,
         totalBytes: Long?,
-        bytesPerSecond: Long
+        bytesPerSecond: Long,
+        progressPercent: Float? = null
     ) = mutex.withLock {
         require(downloadedBytes >= 0 && (totalBytes == null || totalBytes >= 0))
+        require(progressPercent == null || progressPercent in 0f..100f)
         val current = requireNotNull(dao.getById(id))
         check(current.status == DownloadStatus.DOWNLOADING) {
             "Progress update outside DOWNLOADING state"
         }
         val total = totalBytes?.takeIf { it > 0L }
-        val percent = total?.let {
+        val percent = progressPercent ?: total?.let {
             (downloadedBytes.toDouble() / it * 100.0).coerceIn(0.0, 100.0).toFloat()
         } ?: current.progress
         dao.update(
@@ -84,13 +81,7 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
         val interrupted = dao.getInterrupted()
         interrupted.forEach { task ->
             DownloadStateMachine.transition(task.status, DownloadStatus.QUEUED)
-            dao.update(
-                task.copy(
-                    status = DownloadStatus.QUEUED,
-                    speed = 0L,
-                    updatedAt = System.currentTimeMillis()
-                )
-            )
+            dao.update(task.copy(status = DownloadStatus.QUEUED, speed = 0L, updatedAt = System.currentTimeMillis()))
         }
         interrupted.size
     }

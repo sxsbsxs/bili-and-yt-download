@@ -55,7 +55,8 @@ class DownloadWorker(
                     task.id,
                     progress.downloadedBytes,
                     progress.totalBytes,
-                    progress.bytesPerSecond
+                    progress.bytesPerSecond,
+                    progress.progressPercent
                 )
                 setProgress(
                     workDataOf(
