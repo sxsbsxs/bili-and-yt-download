@@ -79,24 +79,9 @@ class BiliMediaProbe(
                     ?.substringAfter("=", "")?.toIntOrNull() ?: 1
             val pageForProbe = pages.firstOrNull { it.page == currentPage }
                 ?: throw IllegalArgumentException("链接指定的P$currentPage不存在，请检查B站分P编号。")
-            var playInfo: JSONObject? = null
-            var lastPlayUrlFailure: Exception? = null
-            for (requestedQn in listOf(80, 127, 64, 32, 16)) {
-                val candidate = try {
-                    api.getPlayUrl(resolvedAid, pageForProbe.cid, requestedQn).optJSONObject("data")
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    lastPlayUrlFailure = failure
-                    continue
-                } ?: continue
-                val hasQualityList = (candidate.optJSONArray("accept_quality")?.length() ?: 0) > 0 ||
-                    (candidate.optJSONArray("support_formats")?.length() ?: 0) > 0
-                if (hasQualityList) {
-                    playInfo = candidate
-                    break
-                }
-            }
+            // BiliApi owns the only permitted fallback. Do not add a second qn loop here:
+            // that would multiply the two-attempt playurl budget for each probe.
+            val playInfo = api.getPlayUrl(resolvedAid, pageForProbe.cid, 80).optJSONObject("data")
 
             val qualityNames = buildMap {
                 val labels = playInfo?.optJSONArray("accept_description")
