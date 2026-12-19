@@ -85,6 +85,20 @@ class DownloadRepositoryTest {
     }
 
     @Test
+    fun queuedTaskCanOnlyBeClaimedOnce() = runBlocking {
+        val dao = InMemoryDownloadTaskDao()
+        val repository = DownloadRepository(dao)
+        repository.create(task(status = DownloadStatus.QUEUED))
+
+        val first = repository.claimQueuedForDownload("task-1")
+        val second = repository.claimQueuedForDownload("task-1")
+
+        assertNotNull(first)
+        assertEquals(DownloadStatus.DOWNLOADING, first!!.status)
+        assertNull(second)
+    }
+
+    @Test
     fun progressCannotBeWrittenWhenTaskIsPaused() = runBlocking {
         val dao = InMemoryDownloadTaskDao()
         val repository = DownloadRepository(dao)
@@ -129,6 +143,13 @@ class DownloadRepositoryTest {
 
         override suspend fun update(task: DownloadTask) {
             tasks.value = tasks.value.map { if (it.id == task.id) task else it }
+        }
+
+        override suspend fun claimQueued(id: String, updatedAt: Long): Int {
+            val current = getById(id) ?: return 0
+            if (current.status != DownloadStatus.QUEUED) return 0
+            update(current.copy(status = DownloadStatus.DOWNLOADING, speed = 0L, updatedAt = updatedAt))
+            return 1
         }
 
         override suspend fun deleteById(id: String) {

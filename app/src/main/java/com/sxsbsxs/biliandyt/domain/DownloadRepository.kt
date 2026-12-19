@@ -12,6 +12,12 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
     fun observeTasks(): Flow<List<DownloadTask>> = dao.observeAll()
     suspend fun getTask(id: String) = dao.getById(id)
     suspend fun getQueuedTasks() = dao.getQueued()
+
+    /** Atomically claims a queued task so duplicate schedulers cannot start it twice. */
+    suspend fun claimQueuedForDownload(id: String): DownloadTask? = mutex.withLock {
+        val claimed = dao.claimQueued(id, System.currentTimeMillis())
+        if (claimed == 1) dao.getById(id) else null
+    }
     suspend fun create(task: DownloadTask) = mutex.withLock { dao.insert(task) }
 
     suspend fun transition(

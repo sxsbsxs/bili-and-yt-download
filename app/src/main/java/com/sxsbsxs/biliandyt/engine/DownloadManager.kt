@@ -55,10 +55,8 @@ class DownloadManager(private val repository:DownloadRepository,maxConcurrentDow
   val job=scope.launch(start=CoroutineStart.LAZY) {
    slots.withPermit {
     try {
-     val latest=repository.getTask(task.id)?:return@withPermit
-     if(latest.status!=DownloadStatus.QUEUED) return@withPermit
-     repository.transition(task.id,DownloadStatus.DOWNLOADING)
-     val result=engine.download(latest) { p -> repository.updateProgress(task.id,p.downloadedBytes,p.totalBytes,p.bytesPerSecond) }
+     val claimed=repository.claimQueuedForDownload(task.id)?:return@withPermit
+     val result=engine.download(claimed) { p -> repository.updateProgress(task.id,p.downloadedBytes,p.totalBytes,p.bytesPerSecond) }
      val current=repository.getTask(task.id)?:return@withPermit
      if(current.status==DownloadStatus.DOWNLOADING) {
       if(result.requiresMerge) repository.transition(task.id,DownloadStatus.MERGING)

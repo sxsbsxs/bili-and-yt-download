@@ -58,6 +58,16 @@ class AppDatabaseTest {
     }
 
     @Test
+    fun queuedTaskClaimIsAtomicAndChangesStateOnce() = runBlocking {
+        dao.insert(task("claim-once", DownloadStatus.QUEUED))
+
+        assertEquals(1, dao.claimQueued("claim-once", 100L))
+        assertEquals(0, dao.claimQueued("claim-once", 200L))
+        assertEquals(DownloadStatus.DOWNLOADING, dao.getById("claim-once")!!.status)
+        assertEquals(0L, dao.getById("claim-once")!!.speed)
+    }
+
+    @Test
     fun updatesAndDeletesAreReflectedInRoomFlow() = runBlocking {
         val item = task("mutable")
         dao.insert(item)
