@@ -33,7 +33,13 @@ class YtDlpPlaylistProbe(
                 it.substringBefore("=") == "list" && it.substringAfter("=", "").isNotBlank()
             }
         ) { "YouTube 播放列表链接无效" }
-        check(Python.isStarted()) { "yt-dlp Python 运行时尚未初始化，请重新打开应用后重试。" }
+        if (!Python.isStarted()) {
+            val detail = com.sxsbsxs.biliandyt.BiliAndYtApplication.ytDlpInitializationError
+            throw IllegalStateException(
+                detail?.let { "yt-dlp 初始化失败：$it" }
+                    ?: "yt-dlp Python 运行时尚未启动。请检查安装包是否完整，然后重新打开应用。"
+            )
+        }
 
         val settings = settingsStore.youtubeSettings.first()
         val options = linkedMapOf<String, Any>(
