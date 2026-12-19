@@ -5,6 +5,7 @@ import com.sxsbsxs.biliandyt.engine.LinkInputParser
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import com.sxsbsxs.biliandyt.security.CookieVault
 import okhttp3.OkHttpClient
+import org.json.JSONObject
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
@@ -76,10 +77,20 @@ class BiliMediaProbe(
                 ?: originalUri?.rawQuery.orEmpty().split("&")
                     .firstOrNull { it.substringBefore("=") == "p" }
                     ?.substringAfter("=", "")?.toIntOrNull() ?: 1
-            val pageForProbe = pages.firstOrNull { it.page == currentPage } ?: pages.first()
-            val playInfo = runCatching {
-                api.getPlayUrl(resolvedAid, pageForProbe.cid, 127).optJSONObject("data")
-            }.getOrNull()
+            val pageForProbe = pages.firstOrNull { it.page == currentPage }
+                ?: throw IllegalArgumentException("链接指定的P$currentPage不存在，请检查B站分P编号。")
+            var playInfo: JSONObject? = null
+            for (requestedQn in listOf(127, 80, 64, 32, 16)) {
+                val candidate = runCatching {
+                    api.getPlayUrl(resolvedAid, pageForProbe.cid, requestedQn).optJSONObject("data")
+                }.getOrNull() ?: continue
+                val hasQualityList = (candidate.optJSONArray("accept_quality")?.length() ?: 0) > 0 ||
+                    (candidate.optJSONArray("support_formats")?.length() ?: 0) > 0
+                if (hasQualityList) {
+                    playInfo = candidate
+                    break
+                }
+            }
 
             val qualityNames = buildMap {
                 val labels = playInfo?.optJSONArray("accept_description")
