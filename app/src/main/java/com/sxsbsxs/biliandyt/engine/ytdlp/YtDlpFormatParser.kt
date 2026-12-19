@@ -1,0 +1,6 @@
+package com.sxsbsxs.biliandyt.engine.ytdlp
+import com.sxsbsxs.biliandyt.domain.media.*
+import org.json.JSONObject
+object YtDlpFormatParser {
+ fun parse(info:JSONObject):List<FormatInfo>{val a=info.optJSONArray("formats")?:return emptyList();return buildList{for(i in 0 until a.length()){val f=a.optJSONObject(i)?:continue;val v=f.optString("vcodec").takeUnless{it.isBlank()||it=="none"};val ac=f.optString("acodec").takeUnless{it.isBlank()||it=="none"};val kind=when{v!=null&&ac!=null->MediaKind.VIDEO_AUDIO;v!=null->MediaKind.VIDEO_ONLY;ac!=null->MediaKind.AUDIO_ONLY;else->MediaKind.UNKNOWN};val id=f.optString("format_id").takeIf{it.isNotBlank()}?:continue;add(FormatInfo(id,"yt-dlp",f.optString("ext","unknown"),f.optString("container").takeIf{it.isNotBlank()},v,ac,f.optInt("width").takeIf{it>0},f.optInt("height").takeIf{it>0},f.optDouble("fps").takeIf{it>0}?.toFloat(),f.optLong("tbr").takeIf{it>0}?.times(1000),f.optLong("filesize").takeIf{it>0}?:f.optLong("filesize_approx").takeIf{it>0},f.optString("format_note").ifBlank{f.optString("resolution","未知画质")},kind,f.optString("protocol").takeIf{it.isNotBlank()},f.optBoolean("requires_login"),f.optBoolean("has_drm")))}}}
+}
