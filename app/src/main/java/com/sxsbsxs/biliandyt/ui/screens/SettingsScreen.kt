@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
 import java.util.UUID
 import com.sxsbsxs.biliandyt.ui.theme.*
 
@@ -472,11 +473,38 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                                                SettingsGroup("字幕") {
-                            SettingsSwitchRow("保存可用字幕", "保存视频源站提供的手动字幕文件。",
-                                youtubeSettings.writeSubtitles) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(writeSubtitles = it, subtitleLanguages = "all"))
+                        SettingsGroup("字幕") {
+                            SettingsSwitchRow(
+                                "保存手动字幕",
+                                "保存视频源站提供的字幕文件；有些视频没有字幕，或只提供特定语言。",
+                                youtubeSettings.writeSubtitles
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(writeSubtitles = it))
                             }
+                            var manualSubtitleLanguages by remember(youtubeSettings.subtitleLanguages) {
+                                mutableStateOf(youtubeSettings.subtitleLanguages)
+                            }
+                            OutlinedTextField(
+                                value = manualSubtitleLanguages,
+                                onValueChange = { manualSubtitleLanguages = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("手动字幕语言") },
+                                supportingText = {
+                                    Text("填 all 表示全部语言，也可以用逗号指定，例如 zh-Hans,en。")
+                                },
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        YoutubeSettingsValidation.normalizeSubtitleLanguages(manualSubtitleLanguages)
+                                    }.onSuccess {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(subtitleLanguages = it))
+                                        manualSubtitleLanguages = it
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存手动字幕语言") }
                         }
                                                 SettingsGroup("媒体处理") {
                             SettingsSwitchRow("嵌入媒体元数据", "将标题、上传者等信息写入媒体文件。", youtubeSettings.embedMetadata) {
@@ -506,12 +534,26 @@ fun SettingsScreen(
                             SettingsSwitchRow("下载自动生成字幕", "除手动字幕外，也请求自动字幕。", youtubeSettings.writeAutoSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(writeAutoSubtitles = it))
                             }
-                            var subtitleLang by remember(youtubeSettings.subtitleAutoLanguages) { mutableStateOf(youtubeSettings.subtitleAutoLanguages) }
-                            OutlinedTextField(subtitleLang, { subtitleLang = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("字幕语言") }, supportingText = { Text("all 或逗号分隔代码，例如 zh-Hans,en") })
-                            Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(subtitleLang) }
-                                .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it)) } },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存字幕语言") }
+                            var subtitleLang by remember(youtubeSettings.subtitleAutoLanguages) {
+                                mutableStateOf(youtubeSettings.subtitleAutoLanguages)
+                            }
+                            OutlinedTextField(
+                                subtitleLang,
+                                { subtitleLang = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("自动生成字幕语言") },
+                                supportingText = { Text("all 或逗号分隔的语言代码，例如 zh-Hans,en。") }
+                            )
+                            Button(
+                                onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(subtitleLang) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it))
+                                            subtitleLang = it
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存自动字幕语言") }
                         }
                     }
                     SettingsPage.APPEARANCE -> {
@@ -697,6 +739,28 @@ fun SettingsScreen(
                                 SettingsSwitchRow("另存 LRC 文件", "有时间轴时在媒体文件旁生成 .lrc 文件。", youtubeSettings.lyricsSaveLrc) {
                                     onYoutubeSettingsChange(youtubeSettings.copy(lyricsSaveLrc = it))
                                 }
+                                var providerOrder by remember(youtubeSettings.lyricsProviderOrder) {
+                                    mutableStateOf(youtubeSettings.lyricsProviderOrder)
+                                }
+                                OutlinedTextField(
+                                    value = providerOrder,
+                                    onValueChange = { providerOrder = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("歌词来源优先顺序") },
+                                    supportingText = {
+                                        Text("使用 | 分隔，支持 lrclib、lrcred、youtube_music、kugou、netease。前面的来源优先尝试。")
+                                    },
+                                    minLines = 2,
+                                    maxLines = 3
+                                )
+                                Button(
+                                    onClick = {
+                                        val normalized = YoutubeSettingsValidation.normalizeLyricsOrder(providerOrder)
+                                        onYoutubeSettingsChange(youtubeSettings.copy(lyricsProviderOrder = normalized))
+                                        providerOrder = normalized
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("保存歌词来源顺序") }
                             }
                             SettingsSwitchRow("字幕烧录进视频", "下载字幕后通过 FFmpeg 烧录到画面，需要重新编码视频。", youtubeSettings.burnSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(
@@ -752,6 +816,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth()) { Text("打开 GitHub Releases") }
                         }
                         SettingsGroup("yt-dlp 组件") {
+                            InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
                             InfoRow("更新方式", "yt-dlp 与 Python 运行时随安装包提供；独立在线更新及组件包管理尚未接入。")
                             TextButton(onClick = { uriHandler.openUri("https://github.com/yt-dlp/yt-dlp/releases") },
                                 modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") }
