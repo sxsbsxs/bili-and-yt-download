@@ -145,7 +145,7 @@ class BiliDownloadEngine(
         }
 
         val json = biliApi.getVideoView(bvid, aid)
-        val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
+        val data = json.optJSONObject("data") ?: throw IllegalStateException("B站接口响应缺少data字段：" + json.optString("message", "未知错误"))
         val pages = data.optJSONArray("pages")
         val originalUrl = runCatching { HttpUrl.get(initial) }.getOrNull()
         val requestedPage = resolved.queryParameter("p")?.toIntOrNull()
@@ -185,7 +185,7 @@ class BiliDownloadEngine(
             else -> 80
         }
         val json = biliApi.getPlayUrl(aid, cid, qn)
-        val data = json.optJSONObject("data") ?: throw IllegalStateException(apiError(json))
+        val data = json.optJSONObject("data") ?: throw IllegalStateException("B站接口响应缺少data字段：" + json.optString("message", "未知错误"))
         val durl = data.optJSONArray("durl")
         val segments = (0 until (durl?.length() ?: 0)).mapNotNull { index ->
             durl?.optJSONObject(index)?.let { item ->
