@@ -82,7 +82,12 @@ class AppSettingsStoreTest {
                 biliDownloadCover = true,
                 biliDownloadDanmaku = true,
                 biliDownloadSubtitles = true,
-                biliMixedNameTemplate = "{视频标题}-{视频ID}"
+                biliMixedNameTemplate = "{视频标题}-{视频ID}",
+                notifyOnCompletion = false,
+                embedSubtitles = false,
+                writeThumbnail = true,
+                embedChapters = false,
+                mtime = true
             )
         )
         val saved = store.youtubeSettings.first()
@@ -102,6 +107,11 @@ class AppSettingsStoreTest {
         assertTrue(saved.biliDownloadDanmaku)
         assertTrue(saved.biliDownloadSubtitles)
         assertEquals("{视频标题}-{视频ID}", saved.biliMixedNameTemplate)
+        assertFalse(saved.notifyOnCompletion)
+        assertFalse(saved.embedSubtitles)
+        assertTrue(saved.writeThumbnail)
+        assertFalse(saved.embedChapters)
+        assertTrue(saved.mtime)
     }
 
     @Test
