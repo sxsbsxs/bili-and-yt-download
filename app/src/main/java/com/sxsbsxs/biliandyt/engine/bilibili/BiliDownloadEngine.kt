@@ -74,7 +74,6 @@ class BiliDownloadEngine(
         val parts = playUrl.segments.mapIndexed { index, _ ->
             File(directory, task.id + ".durl-" + index + ".part")
         }
-        var completedBytes = parts.sumOf { it.length() }
         playUrl.segments.forEachIndexed { index, segment ->
             resumableDownloader.download(
                 urls = segment.urls,
@@ -85,7 +84,6 @@ class BiliDownloadEngine(
                 totalBytes = total,
                 onProgress = onProgress
             )
-            completedBytes = parts.take(index + 1).sumOf { it.length() }
         }
         val assembled = File(directory, task.id + ".output.part")
         if (assembled.exists()) assembled.delete()

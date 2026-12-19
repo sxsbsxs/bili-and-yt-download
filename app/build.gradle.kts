@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.ytdlp.android)
     implementation(libs.ffmpegkit.full)
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

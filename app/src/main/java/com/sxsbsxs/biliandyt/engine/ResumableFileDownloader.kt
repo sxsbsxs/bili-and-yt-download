@@ -194,6 +194,7 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                                 output.fd.sync()
                             }
                             val finalLength = target.length()
+                            if (finalLength <= 0L) throw EOFException("媒体流没有下载到有效数据")
                             if (expectedBytes > 0L && finalLength != expectedBytes) {
                                 throw EOFException(
                                     "媒体流长度不完整：已下载 $finalLength / $expectedBytes 字节"
