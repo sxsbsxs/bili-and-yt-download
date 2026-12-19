@@ -15,7 +15,7 @@ class BiliAndYtApplication : Application(), Configuration.Provider {
             // Match the app's selectable YouTube task limit (1..8) instead of WorkManager's
             // smaller default worker pool, which would silently cap the setting.
             .setExecutor(Executors.newFixedThreadPool(MAX_DOWNLOAD_WORKERS))
-            .setMaxSchedulerLimit(MAX_DOWNLOAD_WORKERS * 2)
+            .setMaxSchedulerLimit(20)
             .build()
 
     override fun onCreate() {
