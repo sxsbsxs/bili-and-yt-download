@@ -86,8 +86,9 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
             val metadata = readMetadata(target)
             val storedUrlFingerprint = metadata.getProperty(KEY_URL)
             val currentUrlFingerprint = fingerprintUrl(url)
-            if (existing > 0L && storedUrlFingerprint != null &&
-                storedUrlFingerprint != currentUrlFingerprint && storedUrlFingerprint != url
+            if (existing > 0L &&
+                storedUrlFingerprint != currentUrlFingerprint &&
+                storedUrlFingerprint != url
             ) {
                 target.delete()
                 metadataFile(target).delete()
