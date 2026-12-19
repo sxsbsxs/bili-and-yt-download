@@ -10,6 +10,8 @@ import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchProbeResult
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchSelection
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpProbeOptions
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
@@ -89,6 +91,42 @@ class DownloadManager(
             }
         }
         val tasks = links.map { newTask(it, quality, formatSelector, mediaMetadata) }
+        repository.createAll(tasks)
+        for (task in tasks) schedule(task.id)
+        return tasks
+    }
+
+    /**
+     * Enqueues selected multi-link results and seeds task rows with the metadata already fetched.
+     * Bilibili URLs remain on their native engine and are never passed through yt-dlp.
+     */
+    suspend fun enqueueParsedBatch(
+        selectedUrls: List<String>,
+        parsedResults: List<YtDlpBatchProbeResult>,
+        quality: String = "BEST"
+    ): List<DownloadTask> {
+        val urls = selectedUrls.distinct()
+        require(urls.isNotEmpty()) { "请至少选择一条解析成功的链接。" }
+        require(urls.size <= 100) { "一次最多加入 100 条任务，请分批处理。" }
+
+        val successfulResults = YtDlpBatchSelection.successfulFor(urls, parsedResults)
+            .associateBy { it.sourceUrl }
+        val tasks = urls.map { sourceUrl ->
+            if (BiliLinkParser.isBilibiliUrl(sourceUrl)) {
+                newTask(sourceUrl, quality, null, null)
+            } else {
+                require(YtDlpProbeOptions.isSafeHttpUrl(sourceUrl)) {
+                    "批量任务包含无效或不安全的链接。"
+                }
+                val media = successfulResults[sourceUrl]?.media
+                    ?: throw IllegalArgumentException("链接尚未成功解析，不能加入队列：$sourceUrl")
+                require(YtDlpProbeOptions.isSafeHttpUrl(media.webpageUrl)) {
+                    "媒体解析结果中的源地址无效。"
+                }
+                newTask(sourceUrl, quality, null, media)
+            }
+        }
+
         repository.createAll(tasks)
         for (task in tasks) schedule(task.id)
         return tasks

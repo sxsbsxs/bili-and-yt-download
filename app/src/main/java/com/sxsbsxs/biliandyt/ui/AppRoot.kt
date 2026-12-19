@@ -342,10 +342,12 @@ private fun AppContent(
                     onProbeYoutube = { url -> youtubeProbe.probe(url) },
                     onProbeYoutubePlaylist = { url -> youtubePlaylistProbe.probe(url) },
                     onSearchYtDlp = { query -> youtubePlaylistProbe.search(query) },
-                    onProbeYtDlpBatch = { sources -> youtubeProbe.probeBatch(sources) },
-                    onEnqueueBatch = { sources ->
+                    onProbeYtDlpBatch = { sources, onResult ->
+                        youtubeProbe.probeBatch(sources, onResult)
+                    },
+                    onEnqueueBatch = { sources, parsedResults ->
                         runAction {
-                            val added = manager.enqueueAll(sources.joinToString("\n"), "BEST", null, null)
+                            val added = manager.enqueueParsedBatch(sources, parsedResults)
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE

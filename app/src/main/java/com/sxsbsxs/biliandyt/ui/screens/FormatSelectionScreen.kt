@@ -24,6 +24,7 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchProbeResult
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchSelection
 import com.sxsbsxs.biliandyt.ui.components.AppIconButton
 import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
@@ -39,8 +40,11 @@ fun FormatSelectionScreen(
     onProbeYoutube: suspend (String) -> MediaMetadata,
     onProbeYoutubePlaylist: suspend (String) -> YtDlpPlaylistInfo,
     onSearchYtDlp: suspend (String) -> YtDlpPlaylistInfo,
-    onProbeYtDlpBatch: suspend (List<String>) -> List<YtDlpBatchProbeResult>,
-    onEnqueueBatch: (List<String>) -> Unit,
+    onProbeYtDlpBatch: suspend (
+        List<String>,
+        suspend (YtDlpBatchProbeResult) -> Unit
+    ) -> List<YtDlpBatchProbeResult>,
+    onEnqueueBatch: (List<String>, List<YtDlpBatchProbeResult>) -> Unit,
     onEnqueueYoutubePlaylist: (List<YtDlpPlaylistEntry>, String) -> Unit,
     onProbeBilibili: suspend (String) -> BiliMediaInfo,
     onProbeBilibiliCollection: suspend (String) -> BiliCollectionInfo,
@@ -75,6 +79,9 @@ fun FormatSelectionScreen(
         links.filter { isBilibiliUrl(it) && !isBiliCollectionUrl(it) }
     }
     val batchBilibiliCollectionUrls = remember(links) { links.filter(::isBiliCollectionUrl) }
+    val batchQueueableSourceCount = remember(batchYtDlpUrls, batchBilibiliVideoUrls) {
+        batchYtDlpUrls.size + batchBilibiliVideoUrls.size
+    }
 
     var youtubeScope by remember(youtubeUrl) {
         mutableStateOf(
@@ -204,15 +211,20 @@ fun FormatSelectionScreen(
             probingBatch = true
             batchError = null
             batchResults = emptyList()
-            runCatching { onProbeYtDlpBatch(batchYtDlpUrls) }
+            selectedBatchUrls = batchBilibiliVideoUrls.toSet()
+            runCatching {
+                onProbeYtDlpBatch(batchYtDlpUrls) { result ->
+                    batchResults = batchResults.filterNot { it.sourceUrl == result.sourceUrl } + result
+                    if (result.media != null && result.error.isNullOrBlank()) {
+                        selectedBatchUrls = selectedBatchUrls + result.sourceUrl
+                    }
+                }
+            }
                 .onSuccess { results ->
                     batchResults = results
-                    selectedBatchUrls = batchBilibiliVideoUrls.toSet() +
-                        results.filter { it.media != null }.map { it.sourceUrl }
                 }
                 .onFailure { failure ->
                     batchError = failure.message ?: "批量解析失败"
-                    selectedBatchUrls = batchBilibiliVideoUrls.toSet()
                 }
             probingBatch = false
         }
@@ -303,7 +315,7 @@ fun FormatSelectionScreen(
                     Column(Modifier.weight(1f)) {
                         Text("逐条解析结果", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "已选 ${selectedBatchUrls.size} / ${links.size} 条 · 自动最高画质",
+                            "已选 ${selectedBatchUrls.size} / ${batchQueueableSourceCount} 条可批量处理来源 · 自动最高画质",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -311,7 +323,10 @@ fun FormatSelectionScreen(
                     TextButton(
                         onClick = {
                             selectedBatchUrls = batchBilibiliVideoUrls.toSet() +
-                                batchResults.filter { it.media != null }.map { it.sourceUrl }
+                                YtDlpBatchSelection.successfulFor(
+                                    batchResults.map { it.sourceUrl },
+                                    batchResults
+                                ).map { it.sourceUrl }
                         },
                         enabled = !probingBatch
                     ) { Text("全选成功项") }
@@ -325,7 +340,7 @@ fun FormatSelectionScreen(
                 item {
                     ProbeLoadingCard(
                         "正在逐条读取媒体信息",
-                        "每个链接独立解析；单条失败不会中断其他链接。"
+                        "已完成 ${batchResults.size} / ${batchYtDlpUrls.size} 个第三方来源；单条失败不会中断其他链接。"
                     )
                 }
             }
@@ -617,7 +632,12 @@ fun FormatSelectionScreen(
                 )
                 links.size > 1 -> PrimaryButton(
                     "加入 ${selectedBatchUrls.size} 条任务",
-                    { onEnqueueBatch(selectedBatchUrls.toList()) },
+                    {
+                        onEnqueueBatch(
+                            selectedBatchUrls.toList(),
+                            YtDlpBatchSelection.successfulFor(selectedBatchUrls, batchResults)
+                        )
+                    },
                     Modifier.fillMaxWidth(),
                     enabled = !probingBatch && selectedBatchUrls.isNotEmpty()
                 )
@@ -1038,8 +1058,8 @@ private fun FormatSelectionPreview() {
             onProbeYoutube = { error("Preview does not probe network") },
             onProbeYoutubePlaylist = { error("Preview does not probe network") },
             onSearchYtDlp = { error("Preview does not search") },
-            onProbeYtDlpBatch = { emptyList() },
-            onEnqueueBatch = {},
+            onProbeYtDlpBatch = { _, _ -> emptyList() },
+            onEnqueueBatch = { _, _ -> },
             onEnqueueYoutubePlaylist = { _, _ -> },
             onProbeBilibili = { error("Preview does not probe network") },
             onProbeBilibiliCollection = { error("Preview does not probe network") },

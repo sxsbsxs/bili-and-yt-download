@@ -10,6 +10,8 @@ import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -91,13 +93,18 @@ class YtDlpMetadataProbe(
         }
     }
 
-    suspend fun probeBatch(urls: List<String>): List<YtDlpBatchProbeResult> {
+    suspend fun probeBatch(
+        urls: List<String>,
+        onResult: suspend (YtDlpBatchProbeResult) -> Unit = {}
+    ): List<YtDlpBatchProbeResult> {
         val distinctUrls = urls.distinct()
         require(distinctUrls.size <= 100) {
             "一次最多逐条解析 100 个链接，请分批处理。"
         }
-        return distinctUrls.map { sourceUrl ->
-            try {
+        val results = ArrayList<YtDlpBatchProbeResult>(distinctUrls.size)
+        for (sourceUrl in distinctUrls) {
+            currentCoroutineContext().ensureActive()
+            val result = try {
                 YtDlpBatchProbeResult(
                     sourceUrl = sourceUrl,
                     media = probe(sourceUrl),
@@ -111,7 +118,10 @@ class YtDlpMetadataProbe(
                     error = failure.message?.takeIf(String::isNotBlank) ?: "解析失败"
                 )
             }
+            results += result
+            onResult(result)
         }
+        return results
     }
 
     private fun parseInfo(info: JSONObject, fallbackUrl: String): MediaMetadata {
