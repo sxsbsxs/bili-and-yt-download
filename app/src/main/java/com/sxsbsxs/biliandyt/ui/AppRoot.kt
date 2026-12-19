@@ -21,6 +21,8 @@ import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.data.settings.ThemePreference
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadManager
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaProbe
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionProbe
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
@@ -125,6 +127,8 @@ private fun AppContent(
     val youtubePlaylistProbe = remember(context, cookieVault) {
         YtDlpPlaylistProbe(context, cookieVault)
     }
+    val biliMediaProbe = remember(context, cookieVault) { BiliMediaProbe(context, cookieVault) }
+    val biliCollectionProbe = remember(cookieVault) { BiliCollectionProbe(cookieVault) }
     val biliQrLoginService = remember { BiliQrLoginService() }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
     var subPage by remember { mutableStateOf(SubPage.NONE) }
@@ -233,6 +237,28 @@ private fun AppContent(
                             message = "已将 ${added.size} 条播放列表视频加入下载队列。"
                         }
                     },
+                    onProbeBilibili = { source -> biliMediaProbe.probe(source) },
+                    onProbeBilibiliCollection = { source -> biliCollectionProbe.probe(source) },
+                    onDownloadBilibili = { urls, quality, info ->
+                        runAction {
+                            val added = manager.enqueueBilibiliPages(urls, quality, info)
+                            url = ""
+                            pendingInput = ""
+                            subPage = SubPage.NONE
+                            selectedTab = MainTab.QUEUE
+                            message = "已将 ${added.size} 个B站分P加入下载队列。"
+                        }
+                    },
+                    onEnqueueBilibiliCollection = { entries, quality, uploader ->
+                        runAction {
+                            val added = manager.enqueueBilibiliCollection(entries, quality, uploader)
+                            url = ""
+                            pendingInput = ""
+                            subPage = SubPage.NONE
+                            selectedTab = MainTab.QUEUE
+                            message = "已将 ${added.size} 条B站合集视频加入下载队列。"
+                        }
+                    },
                     onDownload = { quality, formatSelector, mediaMetadata ->
                         runAction {
                             val added = manager.enqueueAll(pendingInput, quality, formatSelector, mediaMetadata)
@@ -299,7 +325,7 @@ private fun AppContent(
                         onCancel = { id -> runAction { manager.cancel(id) } },
                         onDelete = { id -> runAction { manager.delete(id, false) } },
                         onPauseAll = {
-                            tasks.filter { it.status == DownloadStatus.DOWNLOADING }
+                            tasks.filter { it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING) }
                                 .forEach { task -> runAction { manager.pause(task.id) } }
                         },
                         onResumeAll = {
