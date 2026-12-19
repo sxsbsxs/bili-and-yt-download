@@ -103,6 +103,9 @@ class DownloadWorker(
                 }
                 repository.updateOutputPath(task.id, result.outputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
+                if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
+                    notifyDownloadCompleted(task.id, task.title)
+                }
                 val downloadDirectory = File(
                     applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
                     "downloads"
@@ -157,6 +160,32 @@ class DownloadWorker(
                 workDataOf(KEY_ERROR_CODE to failure.javaClass.simpleName.take(80))
             )
         }
+    }
+
+    private fun notifyDownloadCompleted(taskId: String, title: String) {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "download_completed"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "下载完成", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "下载任务完成提醒"
+                    setShowBadge(false)
+                }
+            )
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(applicationContext, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(applicationContext)
+        }
+        val notification = builder
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("下载完成")
+            .setContentText(title.take(120).ifBlank { "视频已保存" })
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify(taskId.hashCode(), notification) }
     }
 
     private fun createForegroundInfo(): ForegroundInfo {
