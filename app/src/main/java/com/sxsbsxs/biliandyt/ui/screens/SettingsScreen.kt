@@ -592,11 +592,24 @@ fun SettingsScreen(
                     SettingsPage.ADVANCED -> {
                                                 SettingsGroup("YouTube 高级解析") {
                             Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "自动模式会组合默认客户端和 Web Safari 尝试读取可用格式。只有自动模式反复失败时，才建议手动切换。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             FlowRowCompat {
-                                YoutubeDownloadSettings.playerClients.forEach { client ->
-                                    FilterChip(selected = youtubeSettings.playerClient == client,
+                                listOf(
+                                    "default" to "自动（推荐）",
+                                    "web" to "网页",
+                                    "web_safari" to "Web Safari",
+                                    "android" to "Android",
+                                    "tv" to "电视端"
+                                ).forEach { (client, label) ->
+                                    FilterChip(
+                                        selected = youtubeSettings.playerClient == client,
                                         onClick = { onYoutubeSettingsChange(youtubeSettings.copy(playerClient = client)) },
-                                        label = { Text(client) })
+                                        label = { Text(label) }
+                                    )
                                 }
                             }
                             SettingsSwitchRow("SponsorBlock 章节处理", "请求 yt-dlp SponsorBlock 集成；不保证每个视频均有标记。",
@@ -817,6 +830,10 @@ fun SettingsScreen(
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
+                            InfoRow(
+                                "YouTube JavaScript 验证",
+                                "应用内 WebView 负责 PO Token（BotGuard）请求；这不等于 yt-dlp EJS 所需的独立 JavaScript Runtime，部分视频仍可能因此缺少格式。"
+                            )
                             InfoRow("更新方式", "yt-dlp 与 Python 运行时随安装包提供；独立在线更新及组件包管理尚未接入。")
                             TextButton(onClick = { uriHandler.openUri("https://github.com/yt-dlp/yt-dlp/releases") },
                                 modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") }
