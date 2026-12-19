@@ -216,9 +216,12 @@ class BiliDownloadEngine(
             ?: throw IllegalStateException("B站没有返回可用的DURL或DASH媒体流")
         val videos = dash.optJSONArray("video")
         val audios = dash.optJSONArray("audio")
-        val selectedVideo = (0 until (videos?.length() ?: 0))
+        val videoTracks = (0 until (videos?.length() ?: 0))
             .mapNotNull { videos?.optJSONObject(it) }
-            .maxByOrNull { it.optInt("id") }
+        val actualQuality = data.optInt("quality", qn)
+        val selectedVideo = videoTracks.firstOrNull { it.optInt("id") == actualQuality }
+            ?: videoTracks.filter { it.optInt("id") <= actualQuality }.maxByOrNull { it.optInt("id") }
+            ?: videoTracks.maxByOrNull { it.optInt("id") }
             ?: throw IllegalStateException("B站DASH没有返回视频轨道")
         val selectedAudio = (0 until (audios?.length() ?: 0))
             .mapNotNull { audios?.optJSONObject(it) }
