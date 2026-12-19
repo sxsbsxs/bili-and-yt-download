@@ -36,8 +36,13 @@ object YtDlpProbeOptions {
         val extractorArgs = linkedMapOf<String, Any>()
         if (isYoutubeUrl(url)) {
             val youtube = linkedMapOf<String, Any>()
-            if (settings.playerClient != "default") {
-                youtube["player_client"] = listOf(settings.playerClient)
+            // Keep yt-dlp's normal client set and add web_safari as a secondary
+            // source. Some YouTube videos expose a different format set per client.
+            // Explicit user selections remain authoritative.
+            youtube["player_client"] = if (settings.playerClient == "default") {
+                listOf("default", "web_safari")
+            } else {
+                listOf(settings.playerClient)
             }
             if (settings.fetchPotPolicy != "auto") {
                 youtube["fetch_pot"] = listOf(settings.fetchPotPolicy)
