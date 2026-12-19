@@ -71,11 +71,27 @@ class AppDatabaseTest {
     }
 
     @Test
-    fun databaseSingletonFactoryReturnsUsableDatabase() = runBlocking {
+    fun fileBackedDatabaseRetainsTaskAfterDatabaseReopen() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val singleton = AppDatabase.getInstance(context)
-        assertNotNull(singleton.downloadTaskDao())
-        singleton.close()
+        val databaseName = "room-reopen-test.db"
+        context.deleteDatabase(databaseName)
+        val firstOpen = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        val expected = task("survives-reopen", DownloadStatus.PAUSED)
+            .copy(downloadedBytes = 8192L, progress = 40f)
+        firstOpen.downloadTaskDao().insert(expected)
+        firstOpen.close()
+
+        val secondOpen = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(expected, secondOpen.downloadTaskDao().getById(expected.id))
+        } finally {
+            secondOpen.close()
+            context.deleteDatabase(databaseName)
+        }
     }
 
     private fun task(id: String, status: DownloadStatus) = DownloadTask(
