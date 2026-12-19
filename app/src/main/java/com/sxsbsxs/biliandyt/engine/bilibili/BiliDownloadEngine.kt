@@ -70,9 +70,11 @@ class BiliDownloadEngine(
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
-            return@withContext downloadDashAndMux(
+            val result = downloadDashAndMux(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
+            saveSidecars(video, result.outputPath, directory, settings)
+            return@withContext result
         }
         val output = uniqueOutputFile(
             directory,
@@ -108,6 +110,7 @@ class BiliDownloadEngine(
             throw IllegalStateException("无法覆盖已有文件")
         }
         check(assembled.renameTo(output)) { "无法生成最终视频文件" }
+        saveSidecars(video, output.absolutePath, directory, settings)
         EngineResult(output.absolutePath)
     }
 
@@ -166,7 +169,15 @@ class BiliDownloadEngine(
             aid = data.optLong("aid"),
             cid = cid,
             title = title,
-            referer = "https://www.bilibili.com/video/" + (bvid ?: "av${data.optLong("aid")}")
+            referer = "https://www.bilibili.com/video/" + (bvid ?: "av${data.optLong("aid")}"),
+            coverUrl = data.optString("pic").takeIf { it.startsWith("http") },
+            subtitleUrls = data.optJSONObject("subtitle")?.optJSONArray("list")?.let { list ->
+                (0 until list.length()).mapNotNull { index ->
+                    list.optJSONObject(index)?.optString("subtitle_url")
+                        ?.takeIf(String::isNotBlank)
+                        ?.let { if (it.startsWith("//")) "https:$it" else it }
+                }
+            }.orEmpty()
         )
     }
 
@@ -331,6 +342,43 @@ class BiliDownloadEngine(
         .get()
         .build()
 
+    private fun saveSidecars(
+        video: Video,
+        outputPath: String,
+        directory: File,
+        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+    ) {
+        val output = File(outputPath)
+        val base = output.nameWithoutExtension
+        fun fetchSidecar(url: String, suffix: String, maxBytes: Long) {
+            runCatching {
+                val request = Request.Builder().url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Referer", video.referer)
+                    .get().build()
+                client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "HTTP ${response.code}" }
+                    val body = requireNotNull(response.body)
+                    check(body.contentLength() <= maxBytes || body.contentLength() == -1L) { "附件过大" }
+                    val bytes = body.bytes()
+                    check(bytes.isNotEmpty() && bytes.size.toLong() <= maxBytes) { "附件为空或超过大小限制" }
+                    File(directory, "$base.$suffix").writeBytes(bytes)
+                }
+            }.onFailure { Log.w(TAG, "Unable to save optional Bilibili sidecar: $suffix") }
+        }
+        if (settings.biliDownloadCover) {
+            video.coverUrl?.let { fetchSidecar(it, "cover.jpg", 15L * 1024 * 1024) }
+        }
+        if (settings.biliDownloadDanmaku) {
+            fetchSidecar("https://comment.bilibili.com/${video.cid}.xml", "danmaku.xml", 50L * 1024 * 1024)
+        }
+        if (settings.biliDownloadSubtitles) {
+            video.subtitleUrls.forEachIndexed { index, url ->
+                fetchSidecar(url, "subtitle-${index + 1}.json", 5L * 1024 * 1024)
+            }
+        }
+    }
+
     private fun buildFileName(
         title: String,
         aid: Long,
@@ -359,7 +407,14 @@ class BiliDownloadEngine(
         )
     }
 
-    private data class Video(val aid: Long, val cid: Long, val title: String, val referer: String)
+    private data class Video(
+        val aid: Long,
+        val cid: Long,
+        val title: String,
+        val referer: String,
+        val coverUrl: String? = null,
+        val subtitleUrls: List<String> = emptyList()
+    )
     private data class Segment(val urls: List<String>, val size: Long)
     private data class PlayUrl(
         val segments: List<Segment>,
