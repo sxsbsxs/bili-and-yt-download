@@ -14,6 +14,6 @@ class AppSettingsStore(private val context:Context){
  val defaultQuality:Flow<String> = context.appSettingsDataStore.data.map{it[Keys.DEFAULT_QUALITY]?:"1080P"}
  suspend fun setTheme(value:ThemePreference){context.appSettingsDataStore.edit{it[Keys.THEME]=value.name}}
  suspend fun setDynamicColor(value:Boolean){context.appSettingsDataStore.edit{it[Keys.DYNAMIC_COLOR]=value}}
- suspend fun setDefaultQuality(value:String){val allowed=setOf("自动","8K · 4320P","4K · 2160P","1080P","720P","480P","360P");context.appSettingsDataStore.edit{it[Keys.DEFAULT_QUALITY]=value.takeIf{it in allowed}?: "1080P"}}
+ suspend fun setDefaultQuality(value:String){val allowed=setOf("2160P","1080P","720P","480P","360P");context.appSettingsDataStore.edit{it[Keys.DEFAULT_QUALITY]=value.takeIf{it in allowed}?: "1080P"}}
  private object Keys{val THEME=stringPreferencesKey("theme");val DYNAMIC_COLOR=booleanPreferencesKey("dynamic_color");val DEFAULT_QUALITY=stringPreferencesKey("default_quality")}
 }

@@ -14,7 +14,7 @@ import com.sxsbsxs.biliandyt.engine.LinkInputParser
 import com.sxsbsxs.biliandyt.ui.components.AppIconButton
 import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
-private val qualityOptions=listOf("自动" to "由引擎选择当前可用质量","8K · 4320P" to "最高 4320P；源站提供且账号有权限时可用","4K · 2160P" to "最高 2160P；源站提供且账号有权限时可用","1080P" to "最高 1080P","720P" to "最高 720P","480P" to "最高 480P","360P" to "最高 360P")
+private val qualityOptions=listOf("2160P" to "最高 2160P（4K）；源站提供且账号有权限时可用","1080P" to "最高 1080P","720P" to "最高 720P","480P" to "最高 480P","360P" to "最高 360P")
 @Composable fun FormatSelectionScreen(sourceText:String,defaultQuality:String,onBack:()->Unit,onDownload:(String)->Unit){
  var selected by remember(defaultQuality){mutableStateOf(defaultQuality)}
  val links=remember(sourceText){runCatching{LinkInputParser.extractUrls(sourceText)}.getOrDefault(emptyList())}
