@@ -24,6 +24,7 @@ class AppSettingsStoreTest {
         store.setYoutubeSettings(
             YoutubeDownloadSettings(
                 maxConcurrentDownloads = 5,
+                maxConcurrentConnections = 256,
                 wifiOnly = true,
                 downloadMode = YoutubeDownloadSettings.AUDIO_ONLY,
                 container = "mkv",
@@ -39,6 +40,7 @@ class AppSettingsStoreTest {
         val reopened = AppSettingsStore(context)
         assertEquals(ThemePreference.OLED, reopened.theme.first())
         assertEquals(5, reopened.maxConcurrentDownloads.first())
+        assertEquals(256, reopened.youtubeSettings.first().maxConcurrentConnections)
         assertTrue(reopened.wifiOnly.first())
         assertEquals(YoutubeDownloadSettings.AUDIO_ONLY, reopened.youtubeSettings.first().downloadMode)
         assertEquals("mkv", reopened.youtubeSettings.first().container)
@@ -49,6 +51,14 @@ class AppSettingsStoreTest {
 
         reopened.setWifiOnly(false)
         assertFalse(reopened.wifiOnly.first())
+    }
+
+    @Test
+    fun connectionLimitIsClampedToTheSupportedRange() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        store.setYoutubeSettings(YoutubeDownloadSettings(maxConcurrentConnections = 999))
+        assertEquals(256, store.youtubeSettings.first().maxConcurrentConnections)
     }
 
     @Test
