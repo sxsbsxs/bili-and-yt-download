@@ -85,8 +85,10 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bili-release.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bili-release.jks"
           test -s "$RUNNER_TEMP/bili-release.jks"
+          chmod 600 "$RUNNER_TEMP/bili-release.jks"
       - name: Validate keystore alias and private-key password
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/bili-release.jks
