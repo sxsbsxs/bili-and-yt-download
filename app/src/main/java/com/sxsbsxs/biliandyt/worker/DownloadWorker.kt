@@ -108,6 +108,18 @@ class DownloadWorker(
                     "downloads"
                 )
                 ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
+            } else {
+                // A pause/cancel/delete can race with the final engine callback. Never leave a
+                // completed but untracked file behind when the user action wins that race.
+                val downloadDirectory = File(
+                    applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
+                    "downloads"
+                ).canonicalFile
+                val output = File(result.outputPath).canonicalFile
+                if (output.parentFile == downloadDirectory && output.isFile) {
+                    output.delete()
+                }
+                ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
             }
             Result.success()
         } catch (cancelled: CancellationException) {
