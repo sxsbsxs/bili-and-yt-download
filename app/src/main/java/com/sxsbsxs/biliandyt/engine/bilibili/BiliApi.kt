@@ -8,7 +8,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
-import java.util.concurrent.TimeUnit
 
 enum class BiliApiErrorKind { AUTH_REQUIRED, ACCESS_DENIED, NOT_FOUND, RATE_LIMITED, API_ERROR }
 
@@ -268,42 +267,42 @@ class BiliApi(
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
 
-    internal fun buildPlayUrlParameters(
-        aid: Long,
-        cid: Long,
-        quality: Int,
-        hasSessionCookie: Boolean
-    ): Map<String, String> {
-        require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
-        require(quality > 0) { "B站画质 qn 无效" }
-        return buildMap {
-            put("avid", aid.toString())
-            put("cid", cid.toString())
-            put("qn", quality.toString())
-            put("fnval", "4048")
-            put("fnver", "0")
-            put("fourk", "1")
-            if (!hasSessionCookie) put("try_look", "1")
-        }
-    }
-
-    internal fun buildPlayUrlUrl(
-        parameters: Map<String, String>,
-        mixinKey: String,
-        timestampSeconds: Long
-    ): HttpUrl {
-        val signature = BiliWbiSigner.sign(parameters, mixinKey, timestampSeconds)
-        return HttpUrl.Builder()
-            .scheme("https")
-            .host(API_HOST)
-            .addPathSegments("x/player/wbi/playurl")
-            .apply {
-                signature.parameters.forEach { (key, value) ->
-                    addQueryParameter(key, value)
-                }
+        internal fun buildPlayUrlParameters(
+            aid: Long,
+            cid: Long,
+            quality: Int,
+            hasSessionCookie: Boolean
+        ): Map<String, String> {
+            require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
+            require(quality > 0) { "B站画质 qn 无效" }
+            return buildMap {
+                put("avid", aid.toString())
+                put("cid", cid.toString())
+                put("qn", quality.toString())
+                put("fnval", "4048")
+                put("fnver", "0")
+                put("fourk", "1")
+                if (!hasSessionCookie) put("try_look", "1")
             }
-            .build()
-    }
+        }
+
+        internal fun buildPlayUrlUrl(
+            parameters: Map<String, String>,
+            mixinKey: String,
+            timestampSeconds: Long
+        ): HttpUrl {
+            val signature = BiliWbiSigner.sign(parameters, mixinKey, timestampSeconds)
+            return HttpUrl.Builder()
+                .scheme("https")
+                .host(API_HOST)
+                .addPathSegments("x/player/wbi/playurl")
+                .apply {
+                    signature.parameters.forEach { (key, value) ->
+                        addQueryParameter(key, value)
+                    }
+                }
+                .build()
+        }
 
         internal fun decodeApiResponse(body: String): JSONObject {
             val json = JSONObject(body)
