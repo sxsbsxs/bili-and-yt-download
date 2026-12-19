@@ -17,6 +17,7 @@ enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
 
 data class YoutubeDownloadSettings(
     val maxConcurrentDownloads: Int = 3,
+    val maxConcurrentConnections: Int = 64,
     val wifiOnly: Boolean = false,
     val downloadMode: String = VIDEO,
     val container: String = "mp4",
@@ -80,6 +81,7 @@ class AppSettingsStore(private val context: Context) {
         context.appSettingsDataStore.data.map { preferences ->
             YoutubeDownloadSettings(
                 maxConcurrentDownloads = (preferences[Keys.YT_MAX_CONCURRENT] ?: 3).coerceIn(1, 8),
+                maxConcurrentConnections = (preferences[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
                 wifiOnly = preferences[Keys.YT_WIFI_ONLY] ?: false,
                 downloadMode = preferences[Keys.YT_DOWNLOAD_MODE]
                     ?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) }
@@ -130,6 +132,7 @@ class AppSettingsStore(private val context: Context) {
     suspend fun setYoutubeSettings(value: YoutubeDownloadSettings) {
         val normalized = value.copy(
             maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 8),
+            maxConcurrentConnections = value.maxConcurrentConnections.coerceIn(1, 256),
             downloadMode = value.downloadMode.takeIf {
                 it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY)
             } ?: YoutubeDownloadSettings.VIDEO,
@@ -141,6 +144,7 @@ class AppSettingsStore(private val context: Context) {
         )
         context.appSettingsDataStore.edit { preferences ->
             preferences[Keys.YT_MAX_CONCURRENT] = normalized.maxConcurrentDownloads
+            preferences[Keys.YT_MAX_CONNECTIONS] = normalized.maxConcurrentConnections
             preferences[Keys.YT_WIFI_ONLY] = normalized.wifiOnly
             preferences[Keys.YT_DOWNLOAD_MODE] = normalized.downloadMode
             preferences[Keys.YT_CONTAINER] = normalized.container
@@ -158,6 +162,7 @@ class AppSettingsStore(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val DEFAULT_QUALITY = stringPreferencesKey("default_quality")
         val YT_MAX_CONCURRENT = intPreferencesKey("youtube_max_concurrent")
+        val YT_MAX_CONNECTIONS = intPreferencesKey("youtube_max_connections")
         val YT_WIFI_ONLY = booleanPreferencesKey("youtube_wifi_only")
         val YT_DOWNLOAD_MODE = stringPreferencesKey("youtube_download_mode")
         val YT_CONTAINER = stringPreferencesKey("youtube_container")

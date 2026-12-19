@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.engine.ytdlp
 
 import android.content.Context
+import com.chaquo.python.Python
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
@@ -11,6 +12,7 @@ import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
+import com.sxsbsxs.biliandyt.security.SafeLog
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
 import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
@@ -22,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.ConcurrentLinkedDeque
 
 /** Executes yt-dlp inside the app's embedded Python runtime. */
 class YtDlpDownloadEngine(
@@ -37,6 +40,9 @@ class YtDlpDownloadEngine(
         task: DownloadTask,
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult = withContext(Dispatchers.IO) {
+        check(Python.isStarted()) {
+            "engine_unavailable: yt-dlp Python 运行时尚未初始化，请重启应用或重新安装完整 APK。"
+        }
         val settings = settingsStore.youtubeSettings.first()
         val directory = File(
             appContext.getExternalFilesDir(null) ?: appContext.filesDir,
@@ -47,6 +53,8 @@ class YtDlpDownloadEngine(
             .setOutputTemplate(outputTemplate)
             .addOption("--no-playlist")
             .addOption("--newline")
+            // Applies to HLS/DASH fragment streams; plain HTTP files may not be splittable.
+            .addOption("--concurrent-fragments", settings.maxConcurrentConnections.toString())
 
         configureMediaRequest(request, task, settings)
 
@@ -78,7 +86,17 @@ class YtDlpDownloadEngine(
                     }
                 }
 
+            val recentOutput = ConcurrentLinkedDeque<String>()
             val callback = DownloadProgressCallback { progress, eta, line ->
+                line?.takeIf { it.isNotBlank() }?.let { raw ->
+                    val safeLine = SafeLog.redact(raw)
+                        .replace(Regex("""https?://\S+"""), "[URL]")
+                        .take(240)
+                    if (safeLine.isNotBlank()) {
+                        recentOutput.addLast(safeLine)
+                        while (recentOutput.size > 8) recentOutput.pollFirst()
+                    }
+                }
                 val parsed = YtDlpProgressParser.parse(line.orEmpty())
                 val total = parsed.totalBytes
                 val percent = parsed.percent
@@ -113,7 +131,13 @@ class YtDlpDownloadEngine(
                 throw (failure.cause ?: failure)
             }
             if (!response.isSuccess) {
-                throw IllegalStateException("yt-dlp 下载失败，退出码：${response.exitCode}")
+                val details = recentOutput.toList().takeLast(6).joinToString(" | ")
+                throw IllegalStateException(
+                    buildString {
+                        append("yt-dlp 下载失败，退出码：${response.exitCode}")
+                        if (details.isNotBlank()) append("；引擎输出：").append(details)
+                    }
+                )
             }
 
             val sidecarExtensions = setOf(

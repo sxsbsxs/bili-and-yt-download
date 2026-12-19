@@ -3,9 +3,20 @@ package com.sxsbsxs.biliandyt.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,16 +29,17 @@ import com.sxsbsxs.biliandyt.ui.theme.*
 private enum class SettingsPage(
     val title: String,
     val subtitle: String,
-    val glyph: String
+    val icon: ImageVector
 ) {
-    DOWNLOAD("下载偏好", "默认清晰度与基础行为", "↓"),
-    YOUTUBE("YouTube 下载器", "音视频、字幕、代理、并发和网络", "▶"),
-    APPEARANCE("外观", "主题、动态取色与强调色", "◐"),
-    ACCOUNTS("账号与隐私", "站点登录与本机凭证", "◎"),
-    ADVANCED("高级", "诊断与当前引擎能力", "⌘"),
-    ABOUT("关于", "版本、许可与项目信息", "ⓘ")
+    DOWNLOAD("下载偏好", "默认画质与下载行为", Icons.Outlined.Download),
+    YOUTUBE("YouTube 下载器", "音视频、字幕与网络", Icons.Outlined.VideoLibrary),
+    APPEARANCE("外观", "主题与强调色", Icons.Outlined.Palette),
+    ACCOUNTS("账号与隐私", "站点登录与本机凭证", Icons.Outlined.AccountCircle),
+    ADVANCED("高级", "诊断与引擎能力", Icons.Outlined.Tune),
+    ABOUT("关于", "版本与项目信息", Icons.Outlined.Info)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     taskCount: Int,
@@ -95,10 +107,10 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        entry.glyph,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    Icon(
+                                        entry.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 }
                             }
@@ -113,10 +125,10 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Text(
-                                "›",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Icon(
+                                Icons.Outlined.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -145,29 +157,37 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("输出说明") {
-                            InfoRow("Bilibili", "当前原生引擎输出 MP4")
-                            InfoRow("YouTube 与其他站点", "使用 YouTube 下载器页面中的输出偏好")
+                        SettingsGroup("并发连接") {
+                            Text(
+                                "B站媒体流使用 HTTP Range 分段下载；YouTube 使用 HLS / DASH 并发分片。普通 HTTP 直链能否拆分取决于源站支持情况。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(8, 16, 32, 64, 128, 256).forEach { count ->
+                                    FilterChip(
+                                        selected = youtubeSettings.maxConcurrentConnections == count,
+                                        onClick = {
+                                            onYoutubeSettingsChange(
+                                                youtubeSettings.copy(maxConcurrentConnections = count)
+                                            )
+                                        },
+                                        label = { Text(count.toString()) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "上限 256。实际并发数会受视频大小、CDN 的 Range 支持和服务器限流影响。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 
                     SettingsPage.YOUTUBE -> {
-                        SettingsGroup("默认视频清晰度") {
-                            Text(
-                                "本设置作为视频任务的初始清晰度；下载确认页仍可逐条更改。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("2160P", "1080P", "720P", "480P", "360P").forEach { quality ->
-                                    FilterChip(
-                                        selected = defaultQuality == quality,
-                                        onClick = { onDefaultQualityChange(quality) },
-                                        label = { Text(quality) }
-                                    )
-                                }
-                            }
-                        }
                         SettingsGroup("任务调度") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -355,13 +375,6 @@ fun SettingsScreen(
                             )
                         }
 
-                        SettingsGroup("未开放的参数") {
-                            Text(
-                                "限速、分片重试、自定义 FFmpeg 参数、自动字幕和完整格式探测目前不在嵌入版 yt-dlp Android 封装的参数映射表中。此处不展示无效开关，待扩展封装并验证后再加入。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
 
                     SettingsPage.APPEARANCE -> {
@@ -459,11 +472,6 @@ fun SettingsScreen(
                             InfoRow("任务记录", "${taskCount} 条本地记录")
                             InfoRow("日志", "敏感字段脱敏后记录")
                             InfoRow("命令执行", "不开放任意命令执行入口")
-                        }
-                        SettingsGroup("YouTube 执行参数") {
-                            InfoRow("并发上限", "最多 ${youtubeSettings.maxConcurrentDownloads} 个 yt-dlp 任务")
-                            InfoRow("网络要求", if (youtubeSettings.wifiOnly) "非计费网络" else "任意可用网络")
-                            InfoRow("代理", if (youtubeSettings.proxy.isBlank()) "未启用" else "已配置")
                         }
                     }
 

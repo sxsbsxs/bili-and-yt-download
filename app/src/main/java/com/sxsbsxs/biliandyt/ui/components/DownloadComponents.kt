@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
 import coil.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,7 +80,25 @@ fun AppTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 @Composable
 fun AppIconButton(symbol: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
-    IconButton(onClick, modifier.size(if(compact) 36.dp else 48.dp).semantics { contentDescription = description }) { Text(symbol, style=MaterialTheme.typography.titleLarge, color=MaterialTheme.colorScheme.onSurface, maxLines=1) }
+    val icon = when (symbol) {
+        "Ⅱ" -> Icons.Outlined.Pause
+        "▶" -> Icons.Outlined.PlayArrow
+        "↻" -> Icons.Outlined.Refresh
+        "⋯" -> Icons.Outlined.MoreVert
+        "‹" -> Icons.Outlined.ArrowBack
+        else -> null
+    }
+    IconButton(
+        onClick,
+        modifier.size(if (compact) 40.dp else 48.dp)
+            .semantics { contentDescription = description }
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+        } else {
+            Text(symbol, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
 }
 
 @Composable

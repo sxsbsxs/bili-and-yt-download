@@ -11,6 +11,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,11 +41,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class MainTab(val label: String, val glyph: String) {
-    HOME("首页", "⌂"),
-    QUEUE("队列", "↓"),
-    COMPLETED("已完成", "✓"),
-    SETTINGS("设置", "⚙")
+private enum class MainTab(val label: String, val icon: ImageVector) {
+    HOME("首页", Icons.Outlined.Home),
+    DOWNLOADS("下载", Icons.Outlined.Download),
+    SETTINGS("设置", Icons.Outlined.Settings)
 }
 
 private enum class SubPage { NONE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, PLAYER }
@@ -213,7 +217,7 @@ private fun AppContent(
                             selected = selectedTab == tab,
                             onClick = { selectedTab = tab },
                             icon = {
-                                if (tab == MainTab.QUEUE && pending > 0) {
+                                if (tab == MainTab.DOWNLOADS && pending > 0) {
                                     BadgedBox(
                                         badge = {
                                             Badge {
@@ -221,10 +225,10 @@ private fun AppContent(
                                             }
                                         }
                                     ) {
-                                        Text(tab.glyph, style = MaterialTheme.typography.titleLarge)
+                                        Icon(tab.icon, contentDescription = tab.label)
                                     }
                                 } else {
-                                    Text(tab.glyph, style = MaterialTheme.typography.titleLarge)
+                                    Icon(tab.icon, contentDescription = tab.label)
                                 }
                             },
                             label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) }
@@ -248,7 +252,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 条播放列表视频加入下载队列。"
                         }
                     },
@@ -260,7 +264,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 个B站分P加入下载队列。"
                         }
                     },
@@ -270,7 +274,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 条B站合集视频加入下载队列。"
                         }
                     },
@@ -280,7 +284,7 @@ private fun AppContent(
                             url = ""
                             pendingInput = ""
                             subPage = SubPage.NONE
-                            selectedTab = MainTab.QUEUE
+                            selectedTab = MainTab.DOWNLOADS
                             message = "已将 ${added.size} 条任务按 $quality 清晰度加入队列。"
                         }
                     }
@@ -328,24 +332,14 @@ private fun AppContent(
                     MainTab.HOME -> HomeScreen(
                         url = url,
                         onUrlChange = { url = it },
-                        tasks = tasks,
-                        message = null,
                         onAdd = {
                             pendingInput = url
                             subPage = SubPage.FORMATS
-                        },
-                        onQueue = { selectedTab = MainTab.QUEUE },
-                        onBiliLogin = { subPage = SubPage.BILI_LOGIN },
-                        onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
-                        biliLoginSaved = biliCookieSaved,
-                        youtubeLoginSaved = youtubeCookieSaved
+                        }
                     )
 
-                    MainTab.QUEUE -> QueueScreen(
-                        tasks = tasks.filter {
-                            it.status !in setOf(DownloadStatus.COMPLETED, DownloadStatus.CANCELLED)
-                        },
-                        message = null,
+                    MainTab.DOWNLOADS -> DownloadsScreen(
+                        tasks = tasks,
                         onPause = { id -> runAction { manager.pause(id) } },
                         onResume = { id -> runAction { manager.resume(id) } },
                         onRetry = { id -> runAction { manager.retry(id) } },
@@ -358,11 +352,7 @@ private fun AppContent(
                         onResumeAll = {
                             tasks.filter { it.status == DownloadStatus.PAUSED }
                                 .forEach { task -> runAction { manager.resume(task.id) } }
-                        }
-                    )
-
-                    MainTab.COMPLETED -> CompletedScreen(
-                        tasks.filter { it.status == DownloadStatus.COMPLETED },
+                        },
                         onOpen = { task -> playbackTask = task; subPage = SubPage.PLAYER },
                         onShare = { task -> runAction { shareDownloadedFile(context, task.outputPath) } },
                         onDeleteFile = { id -> runAction { manager.delete(id, true) } },
