@@ -833,6 +833,8 @@ private fun FormatSelectionPreview() {
         FormatSelectionScreen(
             sourceText = "https://www.bilibili.com/video/BV1xx411c7mD",
             defaultQuality = "1080P",
+            downloadSettings = YoutubeDownloadSettings(),
+            onDownloadSettingsChange = {},
             onBack = {},
             onProbeYoutube = { error("Preview does not probe network") },
             onProbeYoutubePlaylist = { error("Preview does not probe network") },
