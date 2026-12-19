@@ -133,16 +133,13 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.DOWNLOAD -> {
-                        SettingsGroup("默认清晰度") {
-                            Text("作为新任务的默认上限，解析后仍可单独选择源站提供的画质。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            listOf("2160P", "1080P", "720P", "480P", "360P").forEach { quality ->
-                                Row(Modifier.fillMaxWidth().clickable { onDefaultQualityChange(quality) }
-                                    .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(defaultQuality == quality, { onDefaultQualityChange(quality) })
-                                    Text(quality, style = MaterialTheme.typography.bodyMedium)
-                                }
+                        SettingsGroup("下载画质") {
+                            SettingsSwitchRow(
+                                "默认最高画质",
+                                "自动选择源站当前账号可获取的最高视频与音频格式；不再提供分档选择。",
+                                defaultQuality == "BEST"
+                            ) {
+                                onDefaultQualityChange(if (it) "BEST" else "1080P")
                             }
                         }
                         SettingsGroup("并发连接") {
