@@ -175,9 +175,9 @@ private fun HomeScreen(
                     )
                     Button(
                         onClick = onAdd,
-                        enabled = url.trim().startsWith("https://") || url.trim().startsWith("http://"),
+                        enabled = url.isNotBlank(),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("加入下载队列") }
+                    ) { Text("解析并加入下载队列") }
                     message?.let { InlineNotice(it) }
                 }
             }

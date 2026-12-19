@@ -10,6 +10,7 @@ import androidx.work.workDataOf
 import com.sxsbsxs.biliandyt.data.model.*
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import java.io.File
 import java.net.URI
 import java.util.UUID
@@ -32,14 +33,13 @@ class DownloadManager(
     }
 
     suspend fun enqueue(url: String): DownloadTask {
-        val normalized = url.trim()
+        val normalized = BiliLinkParser.extractInputUrl(url)
         require(normalized.startsWith("https://") || normalized.startsWith("http://")) {
             "请输入有效的 http/https 视频链接"
         }
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
-            host == "bilibili.com" || host.endsWith(".bilibili.com") ||
-                host == "b23.tv" || host == "bili2233.cn" -> SourceType.BILIBILI
+            BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
             host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be" ->
                 SourceType.YOUTUBE
             else -> SourceType.OTHER
