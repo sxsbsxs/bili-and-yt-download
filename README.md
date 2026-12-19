@@ -85,11 +85,16 @@ The current release workflow is tag-driven (`v*`) and runs only after lint, unit
 
 ## Build and verification
 
-Requires JDK 17 and Android SDK 36.
+Requires JDK 17, Python 3.13, Git and Android SDK 36.
+
+The Android app uses a locally built yt-dlp Android AAR from a pinned upstream source revision. This is intentional: the published Maven AAR can lag behind the yt-dlp extractor source. Before building locally, prepare the runtime:
 
 ```bash
+bash tools/prepare-ytdlp-runtime.sh
 gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 ```
+
+The preparation script builds the pinned upstream library and installs its AAR into Maven Local; the app resolves that local artifact before falling back to Maven Central. GitHub Actions performs this step automatically for both verification and release jobs.
 
 GitHub Actions runs lint, unit tests and a debug APK build. The release workflow additionally runs release lint and creates signed ABI-specific and universal APKs when a `v*` tag is pushed. A downloadable APK should be treated as valid only after its workflow completes successfully.
 
