@@ -9,7 +9,8 @@ object YtDlpProbeOptions {
         settings: YoutubeDownloadSettings,
         pluginDirectories: List<String>,
         url: String,
-        playlist: Boolean
+        playlist: Boolean,
+        quickJsPath: String? = null
     ): LinkedHashMap<String, Any> {
         val options = linkedMapOf<String, Any>(
             "quiet" to true,
@@ -28,6 +29,9 @@ object YtDlpProbeOptions {
             }
         )
         options["plugin_dirs"] = pluginDirectories
+        quickJsPath?.takeIf(String::isNotBlank)?.let { path ->
+            options["js_runtimes"] = YtDlpJavaScriptRuntime.pythonOptions(path)
+        }
         if (playlist) options["playlist_items"] = "1:${YtDlpPlaylistParser.MAX_ENTRIES}"
         if (settings.forceIpv4) options["force_ipv4"] = true
         if (settings.noCheckCertificates) options["nocheckcertificate"] = true
