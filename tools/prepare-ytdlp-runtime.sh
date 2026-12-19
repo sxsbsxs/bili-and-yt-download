@@ -32,6 +32,11 @@ sed -i 's/^[[:space:]]*signAllPublications()[[:space:]]*$/    \/\/ signing disab
 # available for this app build instead of shipping that already superseded pin.
 sed -i 's/yt-dlp==2026.11.23/yt-dlp==2026.12.12/' \
   "$SOURCE_DIR/library/build.gradle"
+# yt-dlp 2026.12.12 declares this exact EJS companion version in its
+# default dependency group. The Android wrapper installs yt-dlp directly,
+# so explicitly add the companion package to keep the EJS solver scripts local.
+sed -i '/install "yt-dlp==2026.12.12"/a\                install "yt-dlp-ejs==0.9.0"' \
+  "$SOURCE_DIR/library/build.gradle"
 chmod +x "$SOURCE_DIR/gradlew"
 
 (
