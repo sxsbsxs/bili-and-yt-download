@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
+import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.data.settings.ThemePreference
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
@@ -42,7 +43,7 @@ private enum class MainTab(val label: String, val glyph: String) {
     SETTINGS("设置", "⚙")
 }
 
-private enum class SubPage { NONE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN }
+private enum class SubPage { NONE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, PLAYER }
 
 @Composable
 fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl: String?) {
@@ -144,6 +145,7 @@ private fun AppContent(
     var subPage by remember { mutableStateOf(SubPage.NONE) }
     var url by remember(sharedUrl) { mutableStateOf(sharedUrl.orEmpty()) }
     var pendingInput by remember { mutableStateOf("") }
+    var playbackTask by remember { mutableStateOf<DownloadTask?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val tasks by repository.observeTasks().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -310,6 +312,15 @@ private fun AppContent(
                     }
                 )
 
+                SubPage.PLAYER -> LocalPlayerScreen(
+                    title = playbackTask?.title ?: "本地媒体",
+                    outputPath = playbackTask?.outputPath,
+                    onBack = {
+                        playbackTask = null
+                        subPage = SubPage.NONE
+                    }
+                )
+
                 SubPage.NONE -> when (selectedTab) {
                     MainTab.HOME -> HomeScreen(
                         url = url,
@@ -349,7 +360,7 @@ private fun AppContent(
 
                     MainTab.COMPLETED -> CompletedScreen(
                         tasks.filter { it.status == DownloadStatus.COMPLETED },
-                        onOpen = { task -> runAction { openDownloadedFile(context, task.outputPath) } },
+                        onOpen = { task -> playbackTask = task; subPage = SubPage.PLAYER },
                         onShare = { task -> runAction { shareDownloadedFile(context, task.outputPath) } },
                         onDeleteFile = { id -> runAction { manager.delete(id, true) } },
                         onRemoveRecord = { id -> runAction { manager.delete(id, false) } }
