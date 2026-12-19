@@ -184,7 +184,7 @@ class BiliDownloadEngine(
     private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean): PlayUrl {
         val requestedQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
             ?: requestedQuality?.filter(Char::isDigit)?.toIntOrNull()
-            ?: 80
+            ?: 127
         val json = biliApi.getPlayUrl(aid, cid, requestedQn, autoRefresh)
         val data = json.optJSONObject("data")
             ?: throw IllegalStateException(
