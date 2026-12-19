@@ -161,6 +161,14 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        SettingsGroup("通用下载行为") {
+                            SettingsSwitchRow("仅在 Wi-Fi 下载", "沿用旧版 BiliDl 默认行为；限制新任务在非 Wi-Fi 网络启动。", youtubeSettings.wifiOnly) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(wifiOnly = it))
+                            }
+                            SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(notifyOnCompletion = it))
+                            }
+                        }
                         SettingsGroup("Bilibili 下载行为") {
                             Text("以下选项保存为默认值；只有引擎已实现的选项才会参与下载，不会把未支持的功能伪装成已生效。",
                                 style = MaterialTheme.typography.bodySmall,
