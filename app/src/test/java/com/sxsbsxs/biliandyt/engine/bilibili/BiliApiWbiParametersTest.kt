@@ -58,6 +58,6 @@ class BiliApiWbiParametersTest {
         assertEquals("64", url.queryParameter("qn"))
         assertNull(url.queryParameter("try_look"))
         assertEquals("4048", url.queryParameter("fnval"))
-        assertEquals("32", url.queryParameter("fnver")?.let { "32" }.takeIf { false })
+        assertEquals("0", url.queryParameter("fnver"))
     }
 }
