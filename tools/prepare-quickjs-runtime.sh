@@ -36,6 +36,10 @@ git -C "$SOURCE_DIR" fetch --depth 1 origin "$UPSTREAM_REV"
 git -C "$SOURCE_DIR" checkout --detach "$UPSTREAM_REV"
 git -C "$SOURCE_DIR" reset --hard "$UPSTREAM_REV"
 
+LICENSE_DIR="$APP_DIR/src/main/assets/licenses"
+mkdir -p "$LICENSE_DIR"
+install -m 0644 "$SOURCE_DIR/LICENSE" "$LICENSE_DIR/quickjs-ng-LICENSE.txt"
+
 for ABI in "${ABIS[@]}"; do
   BUILD_DIR="${RUNNER_TEMP:-/tmp}/quickjs-ng-$ABI"
   OUTPUT_DIR="$APP_DIR/src/main/jniLibs/$ABI"
