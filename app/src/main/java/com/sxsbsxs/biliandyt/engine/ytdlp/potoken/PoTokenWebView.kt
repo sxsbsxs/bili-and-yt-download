@@ -278,7 +278,8 @@ class PoTokenWebView private constructor(
             if (response.code != 200) {
                 throw PoTokenException("Invalid response code: ${response.code}")
             }
-            response.body.string()
+            response.body?.string()
+                ?: throw PoTokenException("BotGuard 响应体为空")
         }
     }
 

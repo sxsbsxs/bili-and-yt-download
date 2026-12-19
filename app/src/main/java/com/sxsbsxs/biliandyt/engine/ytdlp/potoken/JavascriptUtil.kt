@@ -21,8 +21,8 @@ object JavascriptUtil {
             .put(
                 "interpreterJavascript",
                 JSONObject()
-                    .put("privateDoNotAccessOrElseSafeScriptWrappedValue", safeScript)
-                    .put("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue", trustedUrl)
+                    .put("privateDoNotAccessOrElseSafeScriptWrappedValue", safeScript ?: JSONObject.NULL)
+                    .put("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue", trustedUrl ?: JSONObject.NULL)
             )
             .put("interpreterHash", challenge.getString(3))
             .put("program", challenge.getString(4))
@@ -41,7 +41,7 @@ object JavascriptUtil {
 
     fun u8ToBase64(poToken: String): String {
         val bytes = poToken.split(',').map { it.trim().toInt().toByte() }.toByteArray()
-        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP)
     }
 
     private fun firstString(values: JSONArray?): String? {
