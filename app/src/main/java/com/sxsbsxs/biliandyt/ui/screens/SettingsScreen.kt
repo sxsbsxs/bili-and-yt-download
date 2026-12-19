@@ -171,10 +171,10 @@ fun SettingsScreen(
                             SettingsSwitchRow("默认下载封面", "为新任务保存视频封面。", youtubeSettings.biliDownloadCover) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadCover = it))
                             }
-                            SettingsSwitchRow("默认下载弹幕", "保存 Bilibili XML 弹幕文件（引擎支持后执行）。", youtubeSettings.biliDownloadDanmaku) {
+                            SettingsSwitchRow("默认下载弹幕", "下载 Bilibili XML 弹幕文件。", youtubeSettings.biliDownloadDanmaku) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadDanmaku = it))
                             }
-                            SettingsSwitchRow("默认下载字幕", "保存源站提供的字幕文件（引擎支持后执行）。", youtubeSettings.biliDownloadSubtitles) {
+                            SettingsSwitchRow("默认下载字幕", "下载视频信息中提供的字幕文件。", youtubeSettings.biliDownloadSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
                             }
                             Text("优先视频编码", style = MaterialTheme.typography.titleSmall)
@@ -201,19 +201,10 @@ fun SettingsScreen(
                             Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(
                                 biliVideoNameTemplate = videoTemplate, biliAudioNameTemplate = audioTemplate, biliMixedNameTemplate = mixedTemplate
                             )) }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
-                            Text("MP4 / FLV 输出扩展名", style = MaterialTheme.typography.titleSmall)
-                            FlowRowCompat {
-                                listOf("mp4", "mkv").forEach { ext ->
-                                    FilterChip(selected = youtubeSettings.biliMp4Extension == ext,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliMp4Extension = ext)) },
-                                        label = { Text("MP4 流 → ${ext.uppercase()}") })
-                                }
-                                listOf("flv", "mp4").forEach { ext ->
-                                    FilterChip(selected = youtubeSettings.biliFlvExtension == ext,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliFlvExtension = ext)) },
-                                        label = { Text("FLV 流 → ${ext.uppercase()}") })
-                                }
-                            }
+                            Text("容器扩展名", style = MaterialTheme.typography.titleSmall)
+                            Text("由 Bilibili 本次返回的真实媒体容器决定（MP4 / FLV / TS 等）。不提供只改扩展名的伪转换，避免文件后缀与实际封装不一致。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     SettingsPage.YOUTUBE -> {
