@@ -537,6 +537,8 @@ class AppSettingsStore(private val context: Context) {
         val LYRICS_PROVIDER_ORDER = stringPreferencesKey("youtube_lyrics_provider_order")
         val BURN_SUBTITLES = booleanPreferencesKey("youtube_burn_subtitles")
         val BURN_SUBTITLE_PRESET = stringPreferencesKey("youtube_burn_subtitle_preset")
+        val COMMAND_TEMPLATES = stringPreferencesKey("youtube_command_templates")
+        val SELECTED_COMMAND_TEMPLATE = stringPreferencesKey("youtube_selected_command_template")
         val DUPLICATE_POLICY = stringPreferencesKey("download_duplicate_policy"); val PREFERRED_CODEC = stringPreferencesKey("bili_preferred_codec")
         val AUTO_REFRESH_URLS = booleanPreferencesKey("bili_auto_refresh_urls"); val BILI_RETRIES = intPreferencesKey("bili_retry_count")
         val BILI_VIDEO_TEMPLATE = stringPreferencesKey("bili_video_name_template"); val BILI_AUDIO_TEMPLATE = stringPreferencesKey("bili_audio_name_template")

@@ -4,6 +4,7 @@ import android.content.Context
 import com.chaquo.python.Python
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
+import com.sxsbsxs.biliandyt.data.model.SourceType
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
