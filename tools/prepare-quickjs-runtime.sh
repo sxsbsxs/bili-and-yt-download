@@ -9,10 +9,10 @@ readonly UPSTREAM_REV="fd0a0210b7be00957751871e7e01b8291268fc29"
 readonly SOURCE_DIR="${QUICKJS_SOURCE_DIR:-${RUNNER_TEMP:-/tmp}/bili-quickjs-ng-source}"
 readonly APP_DIR="${APP_DIR:-app}"
 readonly MIN_ANDROID_API=24
+readonly NDK_VERSION="${ANDROID_NDK_VERSION:-27.2.12479018}"
 readonly ABIS=("arm64-v8a" "x86_64")
 
 if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
-  NDK_VERSION="${ANDROID_NDK_VERSION:-27.2.12479018}"
   SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
   if [[ -n "$SDK_ROOT" && -d "$SDK_ROOT/ndk/$NDK_VERSION" ]]; then
     ANDROID_NDK_HOME="$SDK_ROOT/ndk/$NDK_VERSION"
