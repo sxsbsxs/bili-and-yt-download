@@ -31,6 +31,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Set up Python 3.13 for yt-dlp runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build pinned yt-dlp runtime into Maven Local
+        run: bash tools/prepare-ytdlp-runtime.sh
       - name: Verify Android project
         run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
       - name: Upload unit test reports
@@ -70,6 +76,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Set up Python 3.13 for yt-dlp runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build pinned yt-dlp runtime into Maven Local
+        run: bash tools/prepare-ytdlp-runtime.sh
       - name: Validate release signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
