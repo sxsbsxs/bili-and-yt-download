@@ -22,9 +22,9 @@ enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
  * become arbitrary yt-dlp arguments.
  */
 data class YoutubeDownloadSettings(
-    val maxConcurrentDownloads: Int = 3,
+    val maxConcurrentDownloads: Int = 7,
     val maxConcurrentConnections: Int = 64,
-    val wifiOnly: Boolean = false,
+    val wifiOnly: Boolean = true,
     val downloadMode: String = VIDEO,
     val container: String = "mp4",
     val audioFormat: String = "mp3",
@@ -65,7 +65,8 @@ data class YoutubeDownloadSettings(
     val biliMp4Extension: String = "mp4",
     val biliFlvExtension: String = "flv",
     val meteredNetworks: Boolean = true,
-    val cleanupPartialFiles: Boolean = false
+    val cleanupPartialFiles: Boolean = false,
+    val notifyOnCompletion: Boolean = true
 ) {
     companion object {
         const val VIDEO = "VIDEO"
@@ -149,9 +150,9 @@ class AppSettingsStore(private val context: Context) {
 
     val youtubeSettings: Flow<YoutubeDownloadSettings> = context.appSettingsDataStore.data.map { p ->
         YoutubeDownloadSettings(
-            maxConcurrentDownloads = (p[Keys.YT_MAX_CONCURRENT] ?: 3).coerceIn(1, 8),
+            maxConcurrentDownloads = (p[Keys.YT_MAX_CONCURRENT] ?: 7).coerceIn(1, 8),
             maxConcurrentConnections = (p[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
-            wifiOnly = p[Keys.YT_WIFI_ONLY] ?: false,
+            wifiOnly = p[Keys.YT_WIFI_ONLY] ?: true,
             downloadMode = p[Keys.YT_DOWNLOAD_MODE]?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
             container = p[Keys.YT_CONTAINER]?.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
             audioFormat = p[Keys.YT_AUDIO_FORMAT]?.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
@@ -192,7 +193,8 @@ class AppSettingsStore(private val context: Context) {
             biliMp4Extension = p[Keys.BILI_MP4_EXT]?.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
             biliFlvExtension = p[Keys.BILI_FLV_EXT]?.takeIf { it in setOf("flv", "mp4") } ?: "flv",
             meteredNetworks = p[Keys.METERED_NETWORKS] ?: true,
-            cleanupPartialFiles = p[Keys.CLEANUP_PARTIAL] ?: false
+            cleanupPartialFiles = p[Keys.CLEANUP_PARTIAL] ?: false,
+            notifyOnCompletion = p[Keys.NOTIFY_COMPLETION] ?: true
         )
     }
 
@@ -277,6 +279,7 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.BILI_DANMAKU] = n.biliDownloadDanmaku; p[Keys.BILI_SUBTITLES] = n.biliDownloadSubtitles
             p[Keys.BILI_MP4_EXT] = n.biliMp4Extension; p[Keys.BILI_FLV_EXT] = n.biliFlvExtension
             p[Keys.METERED_NETWORKS] = n.meteredNetworks; p[Keys.CLEANUP_PARTIAL] = n.cleanupPartialFiles
+            p[Keys.NOTIFY_COMPLETION] = n.notifyOnCompletion
         }
     }
 
@@ -306,5 +309,6 @@ class AppSettingsStore(private val context: Context) {
         val BILI_DANMAKU = booleanPreferencesKey("bili_default_danmaku"); val BILI_SUBTITLES = booleanPreferencesKey("bili_default_subtitles")
         val BILI_MP4_EXT = stringPreferencesKey("bili_mp4_extension"); val BILI_FLV_EXT = stringPreferencesKey("bili_flv_extension")
         val METERED_NETWORKS = booleanPreferencesKey("download_metered_networks"); val CLEANUP_PARTIAL = booleanPreferencesKey("cleanup_partial_files")
+        val NOTIFY_COMPLETION = booleanPreferencesKey("download_notify_completion")
     }
 }
