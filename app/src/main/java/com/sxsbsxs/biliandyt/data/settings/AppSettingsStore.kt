@@ -35,6 +35,10 @@ data class YoutubeDownloadSettings(
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
     }
+
+    private companion object {
+        val ACCENT_KEYS = setOf("bilibili-pink", "bilibili-blue", "indigo")
+    }
 }
 
 object YoutubeSettingsValidation {
@@ -73,6 +77,10 @@ class AppSettingsStore(private val context: Context) {
     val dynamicColor: Flow<Boolean> =
         context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: true }
 
+    val accent: Flow<String?> = context.appSettingsDataStore.data.map { preferences ->
+        preferences[Keys.ACCENT]?.takeIf { it in ACCENT_KEYS }
+    }
+
     val defaultQuality: Flow<String> = context.appSettingsDataStore.data.map {
         it[Keys.DEFAULT_QUALITY] ?: "1080P"
     }
@@ -110,6 +118,14 @@ class AppSettingsStore(private val context: Context) {
 
     suspend fun setDynamicColor(value: Boolean) {
         context.appSettingsDataStore.edit { it[Keys.DYNAMIC_COLOR] = value }
+    }
+
+    suspend fun setAccent(value: String?) {
+        context.appSettingsDataStore.edit { preferences ->
+            val normalized = value?.takeIf { it in ACCENT_KEYS }
+            if (normalized == null) preferences.remove(Keys.ACCENT)
+            else preferences[Keys.ACCENT] = normalized
+        }
     }
 
     suspend fun setDefaultQuality(value: String) {
@@ -159,6 +175,7 @@ class AppSettingsStore(private val context: Context) {
 
     private object Keys {
         val THEME = stringPreferencesKey("theme")
+        val ACCENT = stringPreferencesKey("accent")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val DEFAULT_QUALITY = stringPreferencesKey("default_quality")
         val YT_MAX_CONCURRENT = intPreferencesKey("youtube_max_concurrent")
