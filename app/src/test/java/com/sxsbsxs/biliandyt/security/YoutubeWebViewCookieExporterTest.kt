@@ -12,6 +12,29 @@ class YoutubeWebViewCookieExporterTest {
         assertEquals(".googlevideo.com", YoutubeWebViewCookieExporter.cookieDomainForHost("googlevideo.com"))
     }
 
+    @Test
+    fun preservesSameCookieNameOnDifferentPaths() {
+        val rootCookie = NetscapeCookie(
+            domain = ".youtube.com",
+            includeSubdomains = true,
+            path = "/",
+            secure = true,
+            expiresEpochSeconds = 0L,
+            name = "PREF",
+            value = "root"
+        )
+        val musicCookie = rootCookie.copy(path = "/music", value = "music")
+
+        assertEquals(
+            Triple(".youtube.com", "/", "PREF"),
+            YoutubeWebViewCookieExporter.cookieIdentity(rootCookie)
+        )
+        org.junit.Assert.assertNotEquals(
+            YoutubeWebViewCookieExporter.cookieIdentity(rootCookie),
+            YoutubeWebViewCookieExporter.cookieIdentity(musicCookie)
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUnrelatedHosts() {
         YoutubeWebViewCookieExporter.cookieDomainForHost("example.com")
