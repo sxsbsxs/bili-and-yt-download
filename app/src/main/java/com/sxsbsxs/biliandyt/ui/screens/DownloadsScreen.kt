@@ -45,14 +45,14 @@ fun DownloadsScreen(tasks:List<DownloadTask>,onPause:(String)->Unit,onResume:(St
    FilterChip(selected=section=="已完成",onClick={section="已完成"},label={Text("已完成 · ${completedAll.size}")})
   }}
   if(section=="进行中"){
-   if(active.isEmpty())item{Box(Modifier.fillParentMaxHeight(),contentAlignment=Alignment.Center){
+   if(active.isEmpty())item{Box(Modifier.fillParentMaxHeight(0.68f),contentAlignment=Alignment.Center){
     if(activeAll.isEmpty()&&query.isBlank()&&sourceFilter=="全部")EmptyState("暂无进行中的任务","从首页粘贴视频链接，解析后即可加入下载。","去粘贴链接",onGoHome)
     else EmptyState("没有匹配的任务","试试更换站点分类或搜索关键词。")
    }}else items(active,key={it.id}){task->
     DownloadQueueItem(task,onPause=if(task.status in setOf(DownloadStatus.QUEUED,DownloadStatus.DOWNLOADING))({onPause(task.id)})else null,onResume=if(task.status==DownloadStatus.PAUSED)({onResume(task.id)})else null,onRetry=if(task.status==DownloadStatus.FAILED)({onRetry(task.id)})else null,onCancel=if(task.status !in setOf(DownloadStatus.CANCELLED,DownloadStatus.COMPLETED))({onCancel(task.id)})else null,onDelete={onDelete(task.id)})
    }
   }else{
-   if(completed.isEmpty())item{Box(Modifier.fillParentMaxHeight(),contentAlignment=Alignment.Center){EmptyState(if(completedAll.isEmpty())"还没有已完成的视频" else "没有匹配的任务",if(completedAll.isEmpty())"下载完成的文件会自动归档在这里。" else "试试更换站点分类或搜索关键词。")}}
+   if(completed.isEmpty())item{Box(Modifier.fillParentMaxHeight(0.68f),contentAlignment=Alignment.Center){EmptyState(if(completedAll.isEmpty())"还没有已完成的视频" else "没有匹配的任务",if(completedAll.isEmpty())"下载完成的文件会自动归档在这里。" else "试试更换站点分类或搜索关键词。")}}
    else items(completed,key={it.id}){task->
     var confirm by remember(task.id){mutableStateOf(false)}
     var deleteFile by remember(task.id){mutableStateOf(false)}
