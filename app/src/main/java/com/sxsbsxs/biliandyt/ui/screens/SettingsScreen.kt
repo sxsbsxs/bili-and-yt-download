@@ -488,40 +488,6 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                                                SettingsGroup("Bilibili 文件名模板") {
-                            var mixedTemplate by remember(youtubeSettings.biliMixedNameTemplate) {
-                                mutableStateOf(youtubeSettings.biliMixedNameTemplate)
-                            }
-                            OutlinedTextField(
-                                value = mixedTemplate,
-                                onValueChange = {
-                                    mixedTemplate = it
-                                    runCatching { YoutubeSettingsValidation.normalizeTemplate(it, "{视频标题}-{分P标题}") }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = it)) }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("视频文件名模板") },
-                                supportingText = { Text("当前 Bilibili 引擎对音视频合并任务使用此模板。可用占位符：{视频标题}、{分P标题}。") },
-                                singleLine = true
-                            )
-                            Text("点击片段可追加到模板：", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRowCompat {
-                                listOf("{视频标题}" to "标题", "{分P标题}" to "分P标题", "{视频ID}" to "视频 ID", "{质量}" to "画质").forEach { (token, label) ->
-                                    FilterChip(selected = false, onClick = {
-                                        mixedTemplate += token
-                                        onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = mixedTemplate))
-                                    }, label = { Text(label) })
-                                }
-                            }
-                            Text("效果示例：猫和老鼠名场面-第1P.mp4", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                "合并容器与上方媒体格式共用：Bilibili DASH 分P视频和 YouTube 视频统一使用 MP4 或 MKV。只重新封装，不重新编码；MP4 会启用快速启动。DURL 直连下载沿用源站实际容器。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                                                 SettingsGroup("文件名") {
                             SettingsSwitchRow("限制 YouTube 文件名字符", "将不兼容字符替换为下划线；Bilibili 文件名会由其引擎单独清理。",
                                 youtubeSettings.restrictFilenames) {
@@ -760,6 +726,19 @@ fun SettingsScreen(
                             }
                             SettingsSwitchRow("默认下载字幕", "下载视频信息中提供的字幕文件。", youtubeSettings.biliDownloadSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
+                            }
+                            Text("Bilibili 输出容器", style = MaterialTheme.typography.titleSmall)
+                            Text("DASH 音视频会按此容器封装；DURL 源格式不同时会尝试无损重封装。仅提供引擎可实际生成的格式。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRowCompat {
+                                YoutubeDownloadSettings.biliOutputContainers.forEach { value ->
+                                    FilterChip(
+                                        selected = youtubeSettings.biliOutputContainer == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliOutputContainer = value)) },
+                                        label = { Text(value.uppercase()) }
+                                    )
+                                }
                             }
                             Text("视频编码偏好（B站 / YouTube）", style = MaterialTheme.typography.titleSmall)
                             Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
