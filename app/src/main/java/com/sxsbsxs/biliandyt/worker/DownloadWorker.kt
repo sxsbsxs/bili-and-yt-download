@@ -114,7 +114,7 @@ class DownloadWorker(
                     )
                     // The SAF document is now the canonical task output. Remove the
                     // private staging copy only after the public copy has completed.
-                    check(stagedFile.delete()) { "已保存到所选目录，但无法清理内部临时副本。" }
+                    stagedFile.delete() // Best-effort cleanup; the persisted SAF document is already complete.
                     destinationUri.toString()
                 } else {
                     result.outputPath
