@@ -6,7 +6,8 @@ data class FileNameContext(
     val part: String? = null,
     val quality: String? = null,
     val date: String? = null,
-    val id: String? = null
+    val id: String? = null,
+    val index: String? = null
 )
 
 /**
@@ -15,7 +16,7 @@ data class FileNameContext(
  */
 object FileNameTemplate {
     private val token = Regex(
-        """\{(title|uploader|part|quality|date|id|视频标题|分P标题|UP主|质量|日期|视频ID)\}"""
+        """\{(title|uploader|part|quality|date|id|index|视频标题|分P标题|UP主|质量|日期|视频ID)\}"""
     )
 
     fun render(template: String, context: FileNameContext, extension: String): String {
@@ -31,6 +32,7 @@ object FileNameTemplate {
             "date" to context.date.orEmpty(),
             "日期" to context.date.orEmpty(),
             "id" to context.id.orEmpty(),
+            "index" to context.index.orEmpty(),
             "视频ID" to context.id.orEmpty()
         )
         val rendered = token.replace(template) { values[it.groupValues[1]].orEmpty() }
@@ -46,8 +48,10 @@ object FileNameTemplate {
         .replace("%(title)s", "{title}")
         .replace("%(uploader).80B", "{uploader}")
         .replace("%(uploader)s", "{uploader}")
-        .replace("%(playlist_index)02d", "{part}")
-        .replace("%(playlist_index)s", "{part}")
+        .replace("%(playlist_title).100B", "{part}")
+        .replace("%(playlist_title)s", "{part}")
+        .replace("%(playlist_index)02d", "{index}")
+        .replace("%(playlist_index)s", "{index}")
         .replace("%(height)sp", "{quality}")
         .replace("%(upload_date)s", "{date}")
         .replace("%(id)s", "{id}")
@@ -74,7 +78,8 @@ object FileNameTemplate {
             "视频标题" to "%(title).150B",
             "uploader" to "%(uploader).80B",
             "UP主" to "%(uploader).80B",
-            "part" to "%(playlist_index)02d",
+            "part" to "%(playlist_title).100B",
+            "index" to "%(playlist_index)02d",
             "分P标题" to "%(title).150B",
             "quality" to "%(height)sp",
             "质量" to "%(height)sp",
