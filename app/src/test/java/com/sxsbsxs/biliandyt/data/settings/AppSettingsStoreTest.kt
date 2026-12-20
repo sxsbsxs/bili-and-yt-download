@@ -85,6 +85,19 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun videoClipRangeAcceptsSecondsAndClockFormatsAndRejectsInvalidOrder() {
+        assertEquals("90.5" to "00:02:00", YoutubeSettingsValidation.normalizeClipRange("90.5", "00:02:00"))
+        assertEquals("" to "00:01:00", YoutubeSettingsValidation.normalizeClipRange("", "00:01:00"))
+        assertEquals("00:01:00" to "", YoutubeSettingsValidation.normalizeClipRange("00:01:00", ""))
+        assertTrue(runCatching {
+            YoutubeSettingsValidation.normalizeClipRange("00:02:00", "00:01:00")
+        }.isFailure)
+        assertTrue(runCatching {
+            YoutubeSettingsValidation.normalizeClipTime("not-a-time")
+        }.isFailure)
+    }
+
+    @Test
     fun portableSettingsImportMapsSealAndYtdlnisAliasesAndRoundTrips() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = AppSettingsStore(context)
