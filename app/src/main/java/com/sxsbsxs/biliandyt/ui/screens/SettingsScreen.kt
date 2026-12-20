@@ -471,24 +471,30 @@ fun SettingsScreen(
                         SettingsGroup("下载保存位置") {
                             InfoRow(
                                 "当前保存方式",
-                                if (downloadTreeUri.isNullOrBlank()) "应用专属目录（仅本应用可直接访问）" else "已授权公共目录（下载完成后自动复制）"
+                                if (downloadTreeUri.isNullOrBlank()) {
+                                    if (android.os.Build.VERSION.SDK_INT >= 29) "公共下载目录（MediaStore）" else "应用专属目录（Android 9 及更早版本）"
+                                } else "已授权公共目录（SAF）"
                             )
                             if (downloadTreeUri.isNullOrBlank()) {
-                                InfoRow("默认目录", context.getExternalFilesDir("downloads")?.absolutePath ?: context.filesDir.absolutePath)
+                                InfoRow(
+                                    "默认目录",
+                                    if (android.os.Build.VERSION.SDK_INT >= 29) "Download/BiliAndYtDownload" else
+                                        (context.getExternalFilesDir("downloads")?.absolutePath ?: context.filesDir.absolutePath)
+                                )
                             } else {
                                 InfoRow("所选目录", runCatching {
                                     Uri.parse(downloadTreeUri).lastPathSegment.orEmpty().substringAfterLast(':').ifBlank { "已授权目录" }
                                 }.getOrDefault("已授权目录"))
                             }
                             OutlinedButton(onClick = { folderPicker.launch(downloadTreeUri?.let { Uri.parse(it) }) }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (downloadTreeUri.isNullOrBlank()) "选择公共下载目录" else "更改保存目录")
+                                Text(if (downloadTreeUri.isNullOrBlank()) "选择其他公共目录" else "更改保存目录")
                             }
                             if (!downloadTreeUri.isNullOrBlank()) {
                                 TextButton(onClick = {
                                     scope.launch { settingsStore.setDownloadTreeUri(null) }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("恢复应用专属目录") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("恢复默认下载目录") }
                             }
-                            Text("下载和音视频合并仍在应用内部临时目录完成，成功后自动复制到这里；所选目录权限失效或写入失败时，任务会明确报错，不会静默改存到其他位置。",
+                            Text("下载和音视频合并先在应用内部临时目录完成，再发布到公共下载目录或所选 SAF 目录。所选目录权限失效或写入失败时，任务会明确报错，不会静默改存到其他位置。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
