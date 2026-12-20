@@ -108,9 +108,10 @@ fun SettingsScreen(
     biliAccountFace: String? = null,
     onBiliLogin: () -> Unit,
     onClearBiliCookie: () -> Unit,
-    onCleanupTemporaryFiles: () -> Unit
+    onCleanupTemporaryFiles: () -> Unit,
+    openUpdateOnStart: Boolean = false
 ) {
-    var page by remember { mutableStateOf<SettingsPage?>(null) }
+    var page by remember(openUpdateOnStart) { mutableStateOf<SettingsPage?>(if (openUpdateOnStart) SettingsPage.UPDATING else null) }
     var searchQuery by remember { mutableStateOf("") }
     var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
