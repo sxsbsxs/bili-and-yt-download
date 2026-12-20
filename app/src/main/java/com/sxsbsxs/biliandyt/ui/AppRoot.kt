@@ -414,6 +414,8 @@ private fun AppContent(
                                     cookieVault.clear(CookieAccount.BILIBILI)
                                 }
                                 onBiliCookieSavedChange(false)
+                                biliAccountName = null
+                                biliAccountFace = null
                                 message = "Bilibili 登录凭证已清除。"
                             }
                         },
