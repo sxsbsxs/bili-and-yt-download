@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.engine.bilibili
 
 import android.content.Context
+import android.net.Uri
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.EngineType
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
@@ -10,6 +11,7 @@ import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
+import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import kotlinx.coroutines.Dispatchers
@@ -78,15 +80,15 @@ class BiliDownloadEngine(
             val result = downloadDashAudioOnly(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
-            saveSidecars(video, result.outputPath, directory, settings)
-            return@withContext result
+            val finalPath = saveSidecars(video, result.outputPath, directory, settings, allowBurn = false)
+            return@withContext EngineResult(finalPath)
         }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
             val result = downloadDashAndMux(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
-            saveSidecars(video, result.outputPath, directory, settings)
-            return@withContext result
+            val finalPath = saveSidecars(video, result.outputPath, directory, settings)
+            return@withContext EngineResult(finalPath)
         }
         val outputExtension = settings.biliOutputContainer
             .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
@@ -146,8 +148,8 @@ class BiliDownloadEngine(
             check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效${outputExtension.uppercase()}文件" }
             assembled.delete()
         }
-        saveSidecars(video, output.absolutePath, directory, settings)
-        EngineResult(output.absolutePath)
+        val finalPath = saveSidecars(video, output.absolutePath, directory, settings)
+        EngineResult(finalPath)
     }
 
     private fun extractVideoUrl(input: String): String {
@@ -466,41 +468,176 @@ class BiliDownloadEngine(
         .get()
         .build()
 
-    private fun saveSidecars(
+    private suspend fun saveSidecars(
         video: Video,
         outputPath: String,
         directory: File,
-        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
-    ) {
+        settings: YoutubeDownloadSettings,
+        allowBurn: Boolean = true
+    ): String {
         val output = File(outputPath)
         val base = output.nameWithoutExtension
-        fun fetchSidecar(url: String, suffix: String, maxBytes: Long) {
+        val selectedTree = settingsStore.downloadTreeUri.first()
+            ?.takeIf(String::isNotBlank)
+            ?.let(Uri::parse)
+
+        fun persistSidecar(file: File) {
+            if (selectedTree == null || !file.isFile) return
             runCatching {
-                val request = Request.Builder().url(url)
-                    .header("User-Agent", USER_AGENT)
-                    .header("Referer", video.referer)
-                    .get().build()
-                client.newCall(request).execute().use { response ->
-                    check(response.isSuccessful) { "HTTP ${response.code}" }
-                    val body = requireNotNull(response.body)
-                    check(body.contentLength() <= maxBytes || body.contentLength() == -1L) { "附件过大" }
-                    val bytes = body.bytes()
-                    check(bytes.isNotEmpty() && bytes.size.toLong() <= maxBytes) { "附件为空或超过大小限制" }
-                    File(directory, "$base.$suffix").writeBytes(bytes)
-                }
-            }.onFailure { Log.w(TAG, "Unable to save optional Bilibili sidecar: $suffix") }
-        }
-        if (settings.biliDownloadCover) {
-            video.coverUrl?.let { fetchSidecar(it, "cover.jpg", 15L * 1024 * 1024) }
-        }
-        if (settings.biliDownloadDanmaku) {
-            fetchSidecar("https://comment.bilibili.com/${video.cid}.xml", "danmaku.xml", 50L * 1024 * 1024)
-        }
-        if (settings.biliDownloadSubtitles) {
-            video.subtitleUrls.forEachIndexed { index, url ->
-                fetchSidecar(url, "subtitle-${index + 1}.json", 5L * 1024 * 1024)
+                SafDownloadStorage.copyIntoTree(appContext, selectedTree, file)
+                file.delete()
+            }.onFailure {
+                Log.w(TAG, "Unable to copy Bilibili sidecar to selected folder: ${file.name}", it)
             }
         }
+
+        fun fetchBytes(url: String, maxBytes: Long): ByteArray? = runCatching {
+            val request = Request.Builder().url(url)
+                .header("User-Agent", USER_AGENT)
+                .header("Referer", video.referer)
+                .get().build()
+            client.newCall(request).execute().use { response ->
+                check(response.isSuccessful) { "HTTP ${response.code}" }
+                val body = requireNotNull(response.body)
+                check(body.contentLength() <= maxBytes || body.contentLength() == -1L) { "附件过大" }
+                val bytes = body.bytes()
+                check(bytes.isNotEmpty() && bytes.size.toLong() <= maxBytes) { "附件为空或超过大小限制" }
+                bytes
+            }
+        }.onFailure {
+            Log.w(TAG, "Unable to fetch optional Bilibili sidecar", it)
+        }.getOrNull()
+
+        if (settings.biliDownloadCover) {
+            video.coverUrl?.let { url ->
+                fetchBytes(url, 15L * 1024 * 1024)?.let { bytes ->
+                    File(directory, "$base.cover.jpg").apply { writeBytes(bytes) }.also(::persistSidecar)
+                }
+            }
+        }
+
+        if (settings.biliDownloadDanmaku) {
+            val xml = fetchBytes("https://comment.bilibili.com/${video.cid}.xml", 50L * 1024 * 1024)
+            if (xml != null) {
+                val text = xml.toString(Charsets.UTF_8)
+                if (settings.biliDanmakuFormat == "ass") {
+                    val assFile = runCatching {
+                        File(directory, "$base.danmaku.ass").apply {
+                            writeText(BiliSidecarConverter.danmakuXmlToAss(text), Charsets.UTF_8)
+                        }
+                    }.onFailure {
+                        Log.w(TAG, "Unable to convert Bilibili danmaku to ASS", it)
+                    }.getOrNull()
+                    if (assFile != null) {
+                        var currentOutput = outputPath
+                        if (allowBurn && settings.biliBurnDanmaku) {
+                            currentOutput = burnDanmaku(output, assFile)
+                        }
+                        persistSidecar(assFile)
+                        if (currentOutput != outputPath) return saveRemainingSubtitles(
+                            video, currentOutput, directory, base, settings, selectedTree, ::fetchBytes, ::persistSidecar
+                        )
+                        // Subtitle downloads are processed below; avoid duplicating danmaku.
+                    }
+                } else {
+                    File(directory, "$base.danmaku.xml").apply { writeBytes(xml) }.also(::persistSidecar)
+                }
+            }
+        }
+
+        if (settings.biliDownloadSubtitles) {
+            video.subtitleUrls.forEachIndexed { index, url ->
+                val jsonBytes = fetchBytes(url, 5L * 1024 * 1024) ?: return@forEachIndexed
+                val raw = jsonBytes.toString(Charsets.UTF_8)
+                val format = settings.biliSubtitleFormat
+                val file = runCatching {
+                    val content = when (format) {
+                        "srt" -> BiliSidecarConverter.subtitleJsonToSrt(raw)
+                        "ass" -> BiliSidecarConverter.subtitleJsonToAss(raw)
+                        else -> raw
+                    }
+                    File(directory, "$base.subtitle-${index + 1}.$format").apply {
+                        writeText(content, Charsets.UTF_8)
+                    }
+                }.onFailure {
+                    Log.w(TAG, "Unable to convert Bilibili subtitle ${index + 1}", it)
+                }.getOrNull()
+                file?.let(::persistSidecar)
+            }
+        }
+        return outputPath
+    }
+
+    private suspend fun saveRemainingSubtitles(
+        video: Video,
+        outputPath: String,
+        directory: File,
+        base: String,
+        settings: YoutubeDownloadSettings,
+        selectedTree: Uri?,
+        fetchBytes: (String, Long) -> ByteArray?,
+        persistSidecar: (File) -> Unit
+    ): String {
+        if (settings.biliDownloadSubtitles) {
+            video.subtitleUrls.forEachIndexed { index, url ->
+                val bytes = fetchBytes(url, 5L * 1024 * 1024) ?: return@forEachIndexed
+                val raw = bytes.toString(Charsets.UTF_8)
+                val format = settings.biliSubtitleFormat
+                runCatching {
+                    val content = when (format) {
+                        "srt" -> BiliSidecarConverter.subtitleJsonToSrt(raw)
+                        "ass" -> BiliSidecarConverter.subtitleJsonToAss(raw)
+                        else -> raw
+                    }
+                    File(directory, "$base.subtitle-${index + 1}.$format").apply {
+                        writeText(content, Charsets.UTF_8)
+                    }.also(persistSidecar)
+                }.onFailure { Log.w(TAG, "Unable to convert Bilibili subtitle ${index + 1}", it) }
+            }
+        }
+        return outputPath
+    }
+
+    private suspend fun burnDanmaku(videoFile: File, assFile: File): String {
+        val extension = videoFile.extension.ifBlank { "mp4" }
+        val temporary = File(videoFile.parentFile, videoFile.nameWithoutExtension + ".danmaku-burn." + extension)
+        temporary.delete()
+        val filterPath = assFile.absolutePath
+            .replace("\\", "\\\\")
+            .replace(":", "\\:")
+            .replace("'", "\\'")
+            .replace(",", "\\,")
+        val arguments = buildList {
+            addAll(listOf(
+                "-y", "-i", videoFile.absolutePath,
+                "-vf", "ass='$filterPath'",
+                "-map", "0:v:0", "-map", "0:a?",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                "-pix_fmt", "yuv420p", "-c:a", "copy"
+            ))
+            if (extension == "mp4") addAll(listOf("-movflags", "+faststart"))
+            add(temporary.absolutePath)
+        }.toTypedArray()
+        val session = try {
+            executeFfmpegCancellable(arguments)
+        } catch (cancelled: CancellationException) {
+            temporary.delete()
+            throw cancelled
+        }
+        if (!ReturnCode.isSuccess(session.returnCode) || !temporary.isFile || temporary.length() <= 0L) {
+            temporary.delete()
+            throw IllegalStateException("B站弹幕烧录失败：${session.failStackTrace ?: session.returnCode}")
+        }
+        val backup = File(videoFile.parentFile, videoFile.name + ".before-danmaku")
+        backup.delete()
+        check(videoFile.renameTo(backup)) { "无法备份原视频，已取消弹幕烧录。" }
+        if (!temporary.renameTo(videoFile)) {
+            backup.renameTo(videoFile)
+            temporary.delete()
+            throw IllegalStateException("无法替换为弹幕烧录后的成品，已尝试恢复原视频。")
+        }
+        backup.delete()
+        return videoFile.absolutePath
     }
 
     private fun buildFileName(
