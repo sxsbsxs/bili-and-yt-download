@@ -516,6 +516,15 @@ class AppSettingsStore(private val context: Context) {
     }
     val dynamicColor: Flow<Boolean> = context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: false }
     val accent: Flow<String?> = context.appSettingsDataStore.data.map { it[Keys.ACCENT]?.takeIf { key -> key in ACCENT_KEYS } }
+    val downloadTreeUri: Flow<String?> = context.appSettingsDataStore.data.map { it[Keys.DOWNLOAD_TREE_URI]?.takeIf(String::isNotBlank) }
+
+    suspend fun setDownloadTreeUri(value: String?) {
+        context.appSettingsDataStore.edit { preferences ->
+            val normalized = value?.trim()?.takeIf { it.startsWith("content://") && it.length <= 4096 }
+            if (normalized == null) preferences.remove(Keys.DOWNLOAD_TREE_URI)
+            else preferences[Keys.DOWNLOAD_TREE_URI] = normalized
+        }
+    }
     val defaultQuality: Flow<String> = context.appSettingsDataStore.data.map {
         it[Keys.DEFAULT_QUALITY] ?: "BEST"
     }
@@ -759,6 +768,7 @@ class AppSettingsStore(private val context: Context) {
     private object Keys {
         val THEME = stringPreferencesKey("theme"); val ACCENT = stringPreferencesKey("accent")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val DEFAULT_QUALITY = stringPreferencesKey("default_quality")
+        val DOWNLOAD_TREE_URI = stringPreferencesKey("download_tree_uri")
         val YT_MAX_CONCURRENT = intPreferencesKey("youtube_max_concurrent"); val YT_MAX_CONNECTIONS = intPreferencesKey("youtube_max_connections")
         val YT_WIFI_ONLY = booleanPreferencesKey("youtube_wifi_only"); val YT_DOWNLOAD_MODE = stringPreferencesKey("youtube_download_mode")
         val YT_CONTAINER = stringPreferencesKey("youtube_container"); val YT_AUDIO_FORMAT = stringPreferencesKey("youtube_audio_format")
