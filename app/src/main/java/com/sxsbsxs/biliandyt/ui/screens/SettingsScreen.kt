@@ -531,7 +531,8 @@ fun SettingsScreen(
                             mutableStateOf(
                                 FileNameTemplate.unifiedUserTemplate(
                                     youtubeSettings.biliVideoNameTemplate,
-                                    youtubeSettings.youtubeOutputTemplate
+                                    youtubeSettings.youtubeOutputTemplate,
+                                    youtubeSettings.biliMixedNameTemplate
                                 )
                             )
                         }
