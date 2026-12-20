@@ -80,7 +80,7 @@ object FileNameTemplate {
             "UP主" to "%(uploader).80B",
             "part" to "%(playlist_title).100B",
             "index" to "%(playlist_index)02d",
-            "分P标题" to "%(title).150B",
+            "分P标题" to "%(playlist_title).100B",
             "quality" to "%(height)sp",
             "质量" to "%(height)sp",
             "date" to "%(upload_date)s",
@@ -88,7 +88,7 @@ object FileNameTemplate {
             "id" to "%(id)s",
             "视频ID" to "%(id)s"
         )
-        val placeholders = Regex("""\{(title|uploader|part|quality|date|id|视频标题|分P标题|UP主|质量|日期|视频ID)\}""")
+        val placeholders = Regex("""\{(title|uploader|part|index|quality|date|id|视频标题|分P标题|UP主|质量|日期|视频ID)\}""")
         return placeholders.replace(template) { aliases[it.groupValues[1]].orEmpty() }
     }
 
