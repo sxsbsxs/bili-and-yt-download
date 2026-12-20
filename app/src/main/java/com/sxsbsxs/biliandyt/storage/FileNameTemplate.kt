@@ -53,10 +53,16 @@ object FileNameTemplate {
         .replace("%(id)s", "{id}")
 
     /** Chooses one shared template when migrating the previous per-site editors. */
-    fun unifiedUserTemplate(bilibiliTemplate: String, youtubeTemplate: String): String {
+    fun unifiedUserTemplate(
+        bilibiliTemplate: String,
+        youtubeTemplate: String,
+        bilibiliMixedTemplate: String = ""
+    ): String {
         val bili = bilibiliTemplate.trim()
         val legacyBiliDefault = "视频-{视频标题}-{分P标题}"
         if (bili.isNotBlank() && bili != legacyBiliDefault) return bili
+        val mixed = bilibiliMixedTemplate.trim()
+        if (mixed.isNotBlank() && mixed != "{视频标题}-{分P标题}") return mixed
         val youtube = fromYtDlpTemplate(youtubeTemplate.trim())
         return youtube.takeIf { it.isNotBlank() && it != "%(title).150B" } ?: "{title}"
     }
