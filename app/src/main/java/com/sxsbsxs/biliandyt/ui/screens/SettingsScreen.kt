@@ -607,7 +607,7 @@ fun SettingsScreen(
                             }
                             val youtubeVideoPreview = remember(outputTemplate) {
                                 if (outputTemplate.contains("%(")) {
-                                    "预览：视频标题-上传者-01.mp4（yt-dlp 原生字段由源站提供）"
+                                    "预览：视频标题-上传者-01.mp4"
                                 } else {
                                     "预览：" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
                                         outputTemplate,
@@ -1720,7 +1720,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("yt-dlp 组件") {
-                            InfoRow("内置 yt-dlp 版本", YtDlpRuntimeUpdater.currentVersion(context))
+                            InfoRow("已安装 yt-dlp 版本", YtDlpRuntimeUpdater.currentVersion(context))
                             InfoRow("更新方式", "默认随安装包提供；独立更新优先清华 TUNA 镜像，失败回退官方 PyPI。两路下载均校验 SHA-256，重启应用后生效。")
                             OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
                                 scope.launch {
@@ -1729,7 +1729,7 @@ fun SettingsScreen(
                                     runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("yt-dlp", "yt-dlp") } }
                                         .onSuccess { release ->
                                             latestYtDlpRelease = release
-                                            ytDlpUpdateMessage = if (isVersionNewer(release.tag, YtDlpRuntimeUpdater.currentVersion(context))) "发现新版本：" + release.tag + "。可使用下方按钮安全更新组件。" else "内置组件已是最新或上游尚无更新。"
+                                            ytDlpUpdateMessage = if (isVersionNewer(release.tag, YtDlpRuntimeUpdater.currentVersion(context))) "发现新版本：" + release.tag + "。可使用下方按钮安全更新组件。" else "已安装组件已是最新或上游尚无更新。"
                                         }.onFailure { ytDlpUpdateMessage = "检查失败：" + (it.message ?: "网络请求失败") }
                                     checkingYtDlpUpdate = false
                                 }
