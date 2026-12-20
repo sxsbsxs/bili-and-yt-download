@@ -112,7 +112,8 @@ class BiliDownloadEngine(
                 totalBytes = total,
                 onProgress = onProgress,
                 maxConnections = maxConnections,
-                maxRetries = settings.biliRetryCount
+                maxRetries = settings.biliRetryCount,
+                maxBytesPerSecond = parseRateLimit(settings.rateLimit)
             )
         }
         val assembled = File(directory, task.id + ".output.part")
@@ -315,7 +316,8 @@ class BiliDownloadEngine(
             totalBytes = audioTrack.size.takeIf { it > 0L },
             onProgress = onProgress,
             maxConnections = maxConnections,
-            maxRetries = maxRetries
+            maxRetries = maxRetries,
+            maxBytesPerSecond = parseRateLimit(settings.rateLimit)
         )
         val codec = when (requestedFormat) {
             "mp3" -> "libmp3lame"
@@ -618,6 +620,21 @@ class BiliDownloadEngine(
         }
         backup.delete()
         return videoFile.absolutePath
+    }
+
+    private fun parseRateLimit(value: String): Long {
+        val normalized = value.trim()
+        if (normalized.isBlank()) return 0L
+        val match = Regex("""^([0-9]+(?:\\.[0-9]+)?)([KMGkmg]?)$""")
+            .matchEntire(normalized) ?: return 0L
+        val amount = match.groupValues[1].toDoubleOrNull() ?: return 0L
+        val multiplier = when (match.groupValues[2].uppercase()) {
+            "K" -> 1024.0
+            "M" -> 1024.0 * 1024.0
+            "G" -> 1024.0 * 1024.0 * 1024.0
+            else -> 1.0
+        }
+        return (amount * multiplier).toLong().coerceAtLeast(0L)
     }
 
     private fun buildFileName(
