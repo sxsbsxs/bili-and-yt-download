@@ -673,7 +673,7 @@ private fun resolveDownloadedMedia(context: android.content.Context, path: Strin
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 }
         }.getOrNull()?.takeIf(String::isNotBlank) ?: "download"
-        check(runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrDefault(false)) {
+        check(runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrDefault(false) == true) {
             "无法读取公共目录中的媒体文件，请检查目录授权。"
         }
     } else {
