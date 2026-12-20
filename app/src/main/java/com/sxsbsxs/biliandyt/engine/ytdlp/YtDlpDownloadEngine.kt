@@ -102,7 +102,6 @@ class YtDlpDownloadEngine(
         if (settings.splitByChapters) request.addOption("--split-chapters")
         if (settings.forceKeyframesAtCuts) request.addOption("--force-keyframes-at-cuts")
         if (settings.audioMultiStreams) request.addOption("--audio-multistreams")
-        if (settings.keepSubtitleFiles) request.addOption("--keep-video")
         if (settings.subtitleFormat.isNotBlank() && settings.writeSubtitles) {
             request.addOption("--convert-subs", settings.subtitleFormat)
         }
@@ -320,7 +319,9 @@ class YtDlpDownloadEngine(
     }
 
     private fun addSubtitleOptions(request: YtDlpRequest, settings: YoutubeDownloadSettings) {
-        if (!settings.writeSubtitles) return
+        if (!settings.writeSubtitles && !settings.keepSubtitleFiles) return
+        // yt-dlp keeps an external subtitle file when write-subs and embed-subs are
+        // both requested. --keep-video is unrelated: it preserves intermediate video.
         request.addOption("--write-sub")
         if (settings.subtitleLanguages.isNotBlank()) {
             request.addOption("--sub-lang", settings.subtitleLanguages)
