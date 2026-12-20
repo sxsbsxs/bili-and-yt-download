@@ -67,7 +67,7 @@ class BiliDownloadEngine(
         val video = resolveVideo(sourceUrl)
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
-        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls)
+        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY)
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY && playUrl.dashAudio != null) {
@@ -189,7 +189,7 @@ class BiliDownloadEngine(
         )
     }
 
-    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean): PlayUrl {
+    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean, audioOnly: Boolean = false): PlayUrl {
         val requestedQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
             ?: requestedQuality?.filter(Char::isDigit)?.toIntOrNull()
             ?: 127
@@ -216,6 +216,9 @@ class BiliDownloadEngine(
             val videoTrack = selectedVideo?.toSegment()
             val audioTrack = selectedAudio?.toSegment()
 
+            if (audioOnly && audioTrack != null) {
+                return PlayUrl(emptyList(), dashAudio = audioTrack)
+            }
             if (selectedVideo != null && videoTrack != null && audioTrack != null) {
                 if (selectedVideo.optInt("id") != requestedQn) {
                     Log.w(
@@ -255,9 +258,10 @@ class BiliDownloadEngine(
         onProgress: suspend (EngineProgress) -> Unit
     ): EngineResult {
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val requestedFormat = settings.audioFormat.lowercase().takeIf {
-            it in YoutubeDownloadSettings.audioFormats
-        } ?: "m4a"
+        val requestedFormat = if (!settings.convertAudioFormat) "m4a" else
+            settings.audioFormat.lowercase().takeIf {
+                it in YoutubeDownloadSettings.audioFormats
+            } ?: "m4a"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, requestedFormat, settings, audioOnly = true),
