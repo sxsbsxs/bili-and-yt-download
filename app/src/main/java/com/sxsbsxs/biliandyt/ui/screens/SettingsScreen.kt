@@ -107,6 +107,8 @@ fun SettingsScreen(
     var latestAppRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
     var latestYtDlpRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
     var showComponentDetails by remember { mutableStateOf(false) }
+    var showAdvancedFormatOptions by remember { mutableStateOf(false) }
+    var confirmDisableCertificateCheck by remember { mutableStateOf(false) }
     var showThirdPartyLicenses by remember { mutableStateOf(false) }
     val settingsStore = remember(context) { AppSettingsStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
@@ -594,6 +596,8 @@ fun SettingsScreen(
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
                             }
                             Text("优先视频编码", style = MaterialTheme.typography.titleSmall)
+                            Text("AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 listOf("avc" to "AVC / H.264", "hevc" to "HEVC / H.265", "av1" to "AV1", "any" to "不限制").forEach { (key, label) ->
                                     FilterChip(selected = youtubeSettings.preferredVideoCodec == key,
@@ -601,10 +605,6 @@ fun SettingsScreen(
                                         label = { Text(label) })
                                 }
                             }
-                            Text("重试次数：${youtubeSettings.biliRetryCount}", style = MaterialTheme.typography.bodyMedium)
-                            Slider(value = youtubeSettings.biliRetryCount.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(biliRetryCount = it.toInt())) },
-                                valueRange = 0f..20f, steps = 19)
                         }
                                                 SettingsGroup("媒体格式") {
                             Text("下载类型", style = MaterialTheme.typography.titleSmall)
@@ -673,6 +673,13 @@ fun SettingsScreen(
                                         )
                                     }
                             }
+                            Text("不确定时建议使用 AVC / H.264，兼容性最好。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { showAdvancedFormatOptions = !showAdvancedFormatOptions },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text(if (showAdvancedFormatOptions) "收起高级格式选项" else "高级格式选项")
+                            }
+                            if (showAdvancedFormatOptions) {
                             Text("音频编码偏好", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("any" to "不限", "aac" to "AAC", "opus" to "Opus", "vorbis" to "Vorbis", "mp3" to "MP3", "flac" to "FLAC")
@@ -770,6 +777,7 @@ fun SettingsScreen(
                                             audioSort = it
                                         }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("保存音频排序") }
+                            }
                             }
                         }
                         SettingsGroup("字幕") {
