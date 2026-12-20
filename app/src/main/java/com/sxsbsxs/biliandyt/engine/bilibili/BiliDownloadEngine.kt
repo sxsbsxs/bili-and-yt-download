@@ -479,8 +479,11 @@ class BiliDownloadEngine(
             it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv")
         } ?: "mp4"
         val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-            template = (if (audioOnly) settings.biliAudioNameTemplate else settings.biliMixedNameTemplate)
-                .ifBlank { if (audioOnly) "音频-{视频标题}-{分P标题}" else "{视频标题}-{分P标题}" },
+            template = (if (audioOnly) settings.biliAudioNameTemplate else settings.biliVideoNameTemplate)
+                .ifBlank {
+                    if (audioOnly) "音频-{视频标题}-{分P标题}"
+                    else settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" }
+                },
             context = com.sxsbsxs.biliandyt.storage.FileNameContext(
                 title = title,
                 part = "",
