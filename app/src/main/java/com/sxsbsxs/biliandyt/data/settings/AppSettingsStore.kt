@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.net.URI
 
 private val Context.appSettingsDataStore by preferencesDataStore(name = "app_settings")
-private val ACCENT_KEYS = setOf("bilibili-pink", "bilibili-blue", "indigo")
+private val ACCENT_KEYS = setOf("bilibili-pink", "bilibili-blue", "indigo", "violet", "teal", "forest", "amber", "coral")
 
 enum class ThemePreference { SYSTEM, LIGHT, DARK, OLED }
 
@@ -138,7 +138,7 @@ data class YoutubeDownloadSettings(
         val containers = setOf("mp4", "mkv")
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
-        val playerClients = setOf("default", "android", "web", "web_safari", "tv")
+        val playerClients = setOf("default", "android", "web", "web_safari", "mweb", "ios")
         val youtubeVideoCodecs = setOf("any", "avc", "vp9", "av1", "hevc")
         val youtubeAudioCodecs = setOf("any", "aac", "opus", "vorbis", "mp3", "flac")
         val subtitleFormats = setOf("", "ass", "srt", "vtt")
@@ -924,7 +924,7 @@ class AppSettingsStore(private val context: Context) {
             videoFormatSort = string(current.videoFormatSort, "videoFormatSort", "videoFormatSortOrder"),
             audioFormatSort = string(current.audioFormatSort, "audioFormatSort", "audioFormatSortOrder"),
             writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles", "write_subtitles", "subtitle"),
-            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages", "subs_lang", "subtitle_language"),
+            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages", "subs_lang", "sub_lang", "subtitle_language),
             proxy = when (val proxyValue = value("proxy")) {
                 is String -> proxyValue
                 is Boolean -> if (proxyValue) string(current.proxy, "proxy_url", "proxyUrl") else ""

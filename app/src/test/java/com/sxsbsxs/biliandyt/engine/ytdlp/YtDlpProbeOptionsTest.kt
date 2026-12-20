@@ -41,7 +41,28 @@ class YtDlpProbeOptionsTest {
 
         val extractorArgs = options["extractor_args"] as Map<*, *>
         val youtube = extractorArgs["youtube"] as Map<*, *>
-        assertEquals(listOf("default", "web_safari", "android", "tv", "mweb"), youtube["player_client"])
+        assertEquals(listOf("web_safari", "web", "android", "mweb", "ios"), youtube["player_client"])
+    }
+
+    @Test
+    fun automaticPlayerClientsAvoidTheMissingPlayerUrlTvPath() {
+        val youtube = YtDlpProbeOptions.buildExtractorArgs(
+            YoutubeDownloadSettings(),
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        )["youtube"] as Map<*, *>
+        val clients = youtube["player_client"] as List<*>
+        assertEquals(listOf("web_safari", "web", "android", "mweb", "ios"), clients)
+        assertFalse("default" in clients)
+        assertFalse("tv" in clients)
+    }
+
+    @Test
+    fun customExtractorArgsCannotReintroduceBrokenTvClients() {
+        val youtube = YtDlpProbeOptions.buildExtractorArgs(
+            YoutubeDownloadSettings(extractorArgs = "youtube:player_client=tv,web"),
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        )["youtube"] as Map<*, *>
+        assertEquals(listOf("web"), youtube["player_client"])
     }
 
     @Test
@@ -65,12 +86,12 @@ class YtDlpProbeOptionsTest {
         )
         val watch = YtDlpProbeOptions.buildExtractorArgs(settings, "https://www.youtube.com/watch?v=abcdefghijk")
         val watchArgs = watch["youtube"] as Map<*, *>
-        assertEquals(listOf("default", "web_safari", "android", "tv", "mweb", "web"), watchArgs["player_client"])
+        assertEquals(listOf("web_safari", "web", "android", "mweb", "ios"), watchArgs["player_client"])
         assertEquals(listOf("web.gvs+gvs-token-value-123"), watchArgs["po_token"])
 
         val shorts = YtDlpProbeOptions.buildExtractorArgs(settings, "https://www.youtube.com/shorts/abcdefghijk")
         val shortsArgs = shorts["youtube"] as Map<*, *>
-        assertEquals(listOf("default", "web_safari", "android", "tv", "mweb"), shortsArgs["player_client"])
+        assertEquals(listOf("web_safari", "web", "android", "mweb", "ios"), shortsArgs["player_client"])
         assertEquals(
             listOf("ios.player+player-token-value-456"),
             shortsArgs["po_token"]
@@ -94,7 +115,7 @@ class YtDlpProbeOptionsTest {
             "https://www.youtube.com/watch?v=abcdefghijk"
         )["youtube"] as Map<*, *>
         assertEquals(listOf("web.gvs+gvs-token-value-123"), youtube["po_token"])
-        assertEquals(listOf("default", "web_safari", "android", "tv", "mweb", "web"), youtube["player_client"])
+        assertEquals(listOf("web_safari", "web", "android", "mweb", "ios"), youtube["player_client"])
     }
 
     @Test
@@ -147,7 +168,7 @@ class YtDlpProbeOptionsTest {
         val youtube = extractorArgs["youtube"] as Map<*, *>
         assertEquals(listOf("webpage", "configs"), youtube["player_skip"])
         assertEquals(listOf("en"), youtube["lang"])
-        assertEquals(listOf("android", "web_safari", "tv", "mweb", "ios"), youtube["player_client"])
+        assertEquals(listOf("android", "web_safari", "web", "mweb", "ios"), youtube["player_client"])
         assertEquals(listOf("always"), youtube["fetch_pot"])
     }
 }

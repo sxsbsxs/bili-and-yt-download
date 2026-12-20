@@ -1101,7 +1101,7 @@ fun SettingsScreen(
                                                 SettingsGroup("YouTube 高级解析") {
                             Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "自动模式会组合默认客户端和 Web Safari 尝试读取可用格式。只有自动模式反复失败时，才建议手动切换。",
+                                "自动模式会依次尝试多个兼容客户端，并跳过缺少播放器地址的电视端配置。只有自动模式反复失败时，才建议手动切换。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1111,7 +1111,8 @@ fun SettingsScreen(
                                     "web" to "网页",
                                     "web_safari" to "Web Safari",
                                     "android" to "Android",
-                                    "tv" to "电视端"
+                                    "mweb" to "移动网页",
+                                    "ios" to "iOS"
                                 ).forEach { (client, label) ->
                                     FilterChip(
                                         selected = youtubeSettings.playerClient == client,

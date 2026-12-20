@@ -5,6 +5,11 @@ import java.net.URI
 
 /** Shared options keep playlist and single-media extraction on the same yt-dlp policy. */
 object YtDlpProbeOptions {
+    // yt-dlp 2026.12.12's TV forced-STS branch can call _extract_player_info(None)
+    // before its per-client retry handler. Exclude these clients from auto mode.
+    private val unsafePlayerClients = setOf("default", "tv", "tv_samsung", "tv_downgraded", "visionos")
+    private val safePlayerClientFallbacks = listOf("web_safari", "web", "android", "mweb", "ios")
+
     fun build(
         settings: YoutubeDownloadSettings,
         pluginDirectories: List<String>,
@@ -60,20 +65,13 @@ object YtDlpProbeOptions {
 
         if (isYoutube) {
             val clients = linkedSetOf<String>()
-            if (settings.playerClient == "default") {
-                clients += "default"
-                // YouTube rotates player clients independently. Keep an ordered
-                // fallback set so one missing player URL does not fail extraction.
-                clients += "web_safari"
-                clients += "android"
-                clients += "tv"
-                clients += "mweb"
+            if (settings.playerClient == "default" || settings.playerClient in unsafePlayerClients) {
+                clients += safePlayerClientFallbacks
             } else {
-                // Keep a manually selected client first, but do not make it a
-                // single point of failure. YouTube frequently changes which
-                // clients receive a playable player response.
+                // Keep a manually selected safe client first, then try the
+                // other supported clients without entering the broken TV path.
                 clients += settings.playerClient
-                clients += listOf("web_safari", "android", "tv", "mweb", "ios")
+                clients += safePlayerClientFallbacks
             }
             val poTokens = linkedSetOf<String>()
             settings.playerClientProfiles.filter { profile ->
@@ -84,9 +82,11 @@ object YtDlpProbeOptions {
                         }
                     )
             }.forEach { profile ->
-                if (!profile.useOnlyPoToken) clients += profile.playerClient
-                profile.poTokens.forEach { token ->
-                    poTokens += profile.playerClient + "." + token.context + "+" + token.token
+                if (profile.playerClient !in unsafePlayerClients) {
+                    if (!profile.useOnlyPoToken) clients += profile.playerClient
+                    profile.poTokens.forEach { token ->
+                        poTokens += profile.playerClient + "." + token.context + "+" + token.token
+                    }
                 }
             }
             if (clients.isNotEmpty()) youtube["player_client"] = clients.toList()
@@ -97,6 +97,15 @@ object YtDlpProbeOptions {
         }
 
         parseExtractorArgs(settings.extractorArgs, output, if (isYoutube) youtube else null)
+        if (isYoutube) {
+            val requestedClients = youtube["player_client"] as? Iterable<*>
+            if (requestedClients != null) {
+                val safeClients = requestedClients.mapNotNull { it?.toString() }
+                    .filterNot { it in unsafePlayerClients }
+                    .distinct()
+                youtube["player_client"] = safeClients.ifEmpty { safePlayerClientFallbacks }
+            }
+        }
         if (youtube.isNotEmpty()) output["youtube"] = youtube
         return output
     }

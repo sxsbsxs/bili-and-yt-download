@@ -295,11 +295,17 @@ fun YoutubeCookieLoginScreen(
                 Text("刷新")
             }
             Spacer(Modifier.weight(1f))
-            Text(
-                if (desktopMode) "桌面模式" else "移动模式",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Text(
+                    if (desktopMode) "桌面模式" else "移动模式",
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         AndroidView(
             factory = { viewContext ->
@@ -343,11 +349,6 @@ fun YoutubeCookieLoginScreen(
         ) {
             Text(
                 pageStatus,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                "保存时优先读取 WebView 的 Chromium Cookie 数据库，保留域名、路径、有效期、Secure 和 HttpOnly；不可读取时回退到 CookieManager。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -432,6 +433,12 @@ fun YoutubeCookieProfilesScreen(
         Text(
             "启用的配置会合并后同时用于 YouTube 单视频解析、播放列表解析和下载。Cookie 内容使用 Android Keystore 加密保存。",
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "读取网页登录数据时优先使用 Chromium Cookie 数据库，保留域名、路径、有效期、Secure 和 HttpOnly；不可读取时回退到 CookieManager。",
+            Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

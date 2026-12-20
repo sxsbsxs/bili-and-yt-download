@@ -639,6 +639,11 @@ private fun String?.toAccentColor(): Color? = when (this) {
     "bilibili-pink" -> BilibiliPink
     "bilibili-blue" -> BilibiliBlue
     "indigo" -> AccentIndigo
+    "violet" -> Color(0xFF8B5CF6)
+    "teal" -> Color(0xFF0F9D8A)
+    "forest" -> Color(0xFF2E7D32)
+    "amber" -> Color(0xFFE68A00)
+    "coral" -> Color(0xFFE05252)
     else -> null
 }
 
@@ -646,6 +651,11 @@ private fun Color?.toAccentKey(): String? = when (this) {
     BilibiliPink -> "bilibili-pink"
     BilibiliBlue -> "bilibili-blue"
     AccentIndigo -> "indigo"
+    Color(0xFF8B5CF6) -> "violet"
+    Color(0xFF0F9D8A) -> "teal"
+    Color(0xFF2E7D32) -> "forest"
+    Color(0xFFE68A00) -> "amber"
+    Color(0xFFE05252) -> "coral"
     else -> null
 }
 
