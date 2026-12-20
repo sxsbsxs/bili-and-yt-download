@@ -88,7 +88,8 @@ object YoutubeWebViewCookieExporter {
 
     internal fun cookieDomainForHost(host: String): String = when (host.lowercase()) {
         "www.youtube.com", "youtube.com", "m.youtube.com", "music.youtube.com",
-        "accounts.google.com", "google.com", "www.google.com", "googlevideo.com" -> host.lowercase()
+        "accounts.google.com", "google.com", "www.google.com" -> host.lowercase()
+        "googlevideo.com" -> ".googlevideo.com"
         else -> throw IllegalArgumentException("Unsupported YouTube cookie host")
     }
 

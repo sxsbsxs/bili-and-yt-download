@@ -78,7 +78,7 @@ class YtDlpProbeOptionsTest {
     }
 
     @Test
-    fun disabledCookieSettingSuppressesConfiguredPoTokens() {
+    fun disabledCookieSettingDoesNotSuppressSeparatePoTokens() {
         val settings = YoutubeDownloadSettings(
             useCookies = false,
             playerClientProfiles = listOf(
@@ -93,7 +93,7 @@ class YtDlpProbeOptionsTest {
             settings,
             "https://www.youtube.com/watch?v=abcdefghijk"
         )["youtube"] as Map<*, *>
-        assertFalse(youtube.containsKey("po_token"))
+        assertEquals(listOf("web.gvs+gvs-token-value-123"), youtube["po_token"])
         assertEquals(listOf("default", "web_safari", "web"), youtube["player_client"])
     }
 

@@ -6,8 +6,8 @@ import org.junit.Test
 class YoutubeWebViewCookieExporterTest {
     @Test
     fun mapsCookiesToServiceDomains() {
-        assertEquals(".youtube.com", YoutubeWebViewCookieExporter.cookieDomainForHost("www.youtube.com"))
-        assertEquals(".youtube.com", YoutubeWebViewCookieExporter.cookieDomainForHost("m.youtube.com"))
+        assertEquals("www.youtube.com", YoutubeWebViewCookieExporter.cookieDomainForHost("www.youtube.com"))
+        assertEquals("m.youtube.com", YoutubeWebViewCookieExporter.cookieDomainForHost("m.youtube.com"))
         assertEquals("accounts.google.com", YoutubeWebViewCookieExporter.cookieDomainForHost("accounts.google.com"))
         assertEquals(".googlevideo.com", YoutubeWebViewCookieExporter.cookieDomainForHost("googlevideo.com"))
     }

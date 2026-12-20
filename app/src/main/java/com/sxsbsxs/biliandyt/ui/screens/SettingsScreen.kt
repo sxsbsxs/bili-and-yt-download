@@ -76,11 +76,11 @@ fun SettingsScreen(
     onYoutubeSettingsChange: (YoutubeDownloadSettings) -> Unit,
     youtubeCookieSaved: Boolean,
     onYoutubeLogin: () -> Unit,
+    onManageYoutubeCookies: () -> Unit,
     onClearYoutubeCookie: () -> Unit,
     biliCookieSaved: Boolean,
     onBiliLogin: () -> Unit,
     onClearBiliCookie: () -> Unit,
-    onImportYoutubeCookies: () -> Unit,
     onCleanupTemporaryFiles: () -> Unit
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
@@ -174,14 +174,14 @@ fun SettingsScreen(
                         }
                         SettingsGroup("YouTube") {
                             AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存" else "未登录", youtubeCookieSaved)
-                            Text("在应用内打开 YouTube 登录页面，登录状态加密保存在本机。",
+                            Text("使用内置 WebView 登录 Google / YouTube。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；Cookie 内容使用 Android Keystore 加密。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = onYoutubeLogin, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (youtubeCookieSaved) "重新登录" else "应用内登录")
+                                Text(if (youtubeCookieSaved) "网页登录 / 新建 Cookie 配置" else "应用内登录")
                             }
-                            OutlinedButton(onClick = onImportYoutubeCookies, modifier = Modifier.fillMaxWidth()) {
-                                Text("导入 cookies.txt")
+                            OutlinedButton(onClick = onManageYoutubeCookies, modifier = Modifier.fillMaxWidth()) {
+                                Text("管理 Cookie 配置")
                             }
                             if (youtubeCookieSaved) {
                                 TextButton(onClick = onClearYoutubeCookie, modifier = Modifier.fillMaxWidth()) {

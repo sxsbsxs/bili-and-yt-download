@@ -76,10 +76,8 @@ object YtDlpProbeOptions {
                     )
             }.forEach { profile ->
                 if (!profile.useOnlyPoToken) clients += profile.playerClient
-                if (settings.useCookies) {
-                    profile.poTokens.forEach { token ->
-                        poTokens += profile.playerClient + "." + token.context + "+" + token.token
-                    }
+                profile.poTokens.forEach { token ->
+                    poTokens += profile.playerClient + "." + token.context + "+" + token.token
                 }
             }
             if (clients.isNotEmpty()) youtube["player_client"] = clients.toList()
