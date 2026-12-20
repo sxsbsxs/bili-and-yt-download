@@ -6,7 +6,7 @@ supported app options into the Python YoutubeDL API before each execution.
 import re
 import shlex
 
-APP_YTDLP_RUNNER_PATCH_VERSION = 5
+APP_YTDLP_RUNNER_PATCH_VERSION = 6
 _original_cli_to_opts = _cli_to_opts
 
 
@@ -221,3 +221,34 @@ def _patched_cli_to_opts(cli_flags):
 
 
 _cli_to_opts = _patched_cli_to_opts
+
+# yt-dlp 2026.12.12 can raise "No player URL available" outside its per-client
+# retry handler when a client advertises FORCE_STS_SUFFIX but omits PLAYER_JS_URL.
+# Retry the extraction with the remaining configured clients instead of failing
+# the entire YouTube parse because one client returned incomplete configuration.
+try:
+    from yt_dlp.extractor.youtube._video import YoutubeIE as _YoutubeIE
+    _original_extract_player_responses = _YoutubeIE._extract_player_responses
+
+    def _patched_extract_player_responses(self, clients, *args, **kwargs):
+        candidates = list(clients or [])
+        last_failure = None
+        for end in range(len(candidates), 0, -1):
+            try:
+                return _original_extract_player_responses(self, candidates[:end], *args, **kwargs)
+            except Exception as failure:
+                if "No player URL available" not in str(failure):
+                    raise
+                last_failure = failure
+                self.report_warning(
+                    "A YouTube player client did not provide a player URL; retrying with the remaining clients.",
+                    only_once=True,
+                )
+        if last_failure is not None:
+            raise last_failure
+        return _original_extract_player_responses(self, candidates, *args, **kwargs)
+
+    _YoutubeIE._extract_player_responses = _patched_extract_player_responses
+except (ImportError, AttributeError):
+    # Keep the downloader usable if a future yt-dlp release moves this private hook.
+    pass
