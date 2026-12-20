@@ -43,18 +43,25 @@ object FileNameTemplate {
     }
 
     /** Converts common legacy yt-dlp fields back to the shared user-facing token vocabulary. */
-    fun fromYtDlpTemplate(template: String): String = template
-        .replace("%(title).150B", "{title}")
-        .replace("%(title)s", "{title}")
-        .replace("%(uploader).80B", "{uploader}")
-        .replace("%(uploader)s", "{uploader}")
-        .replace("%(playlist_title).100B", "{part}")
-        .replace("%(playlist_title)s", "{part}")
-        .replace("%(playlist_index)02d", "{index}")
-        .replace("%(playlist_index)s", "{index}")
-        .replace("%(height)sp", "{quality}")
-        .replace("%(upload_date)s", "{date}")
-        .replace("%(id)s", "{id}")
+    fun fromYtDlpTemplate(template: String): String {
+        val fields = listOf(
+            "playlist_title" to "part",
+            "playlist_index" to "index",
+            "upload_date" to "date",
+            "uploader" to "uploader",
+            "title" to "title",
+            "height" to "quality",
+            "id" to "id"
+        )
+        return fields.fold(template) { result, (field, token) ->
+            val format = when (field) {
+                "playlist_index" -> """(?:0?\\d*d)?"""
+                "height" -> """s?p?"""
+                else -> """(?:\\.\\d+B)?"""
+            }
+            Regex("""%\\($field\\)$format""").replace(result, "{$token}")
+        }
+    }
 
     /** Chooses one shared template when migrating the previous per-site editors. */
     fun unifiedUserTemplate(
@@ -64,8 +71,9 @@ object FileNameTemplate {
     ): String {
         val bili = bilibiliTemplate.trim()
         val mixed = bilibiliMixedTemplate.trim()
-        val biliDefaults = setOf("", "{title}", "视频-{视频标题}-{分P标题}")
-        val mixedDefaults = setOf("", "{title}", "{视频标题}-{分P标题}")
+        val legacyYtDlpDefault = "%(uploader).30B_%(title).120B"
+        val biliDefaults = setOf("", "{title}", "视频-{视频标题}-{分P标题}", legacyYtDlpDefault)
+        val mixedDefaults = setOf("", "{title}", "{视频标题}-{分P标题}", legacyYtDlpDefault)
 
         // The current app initializes both site-specific editors to {title}.
         // Treat that value as a default, not as a deliberate Bilibili override,
