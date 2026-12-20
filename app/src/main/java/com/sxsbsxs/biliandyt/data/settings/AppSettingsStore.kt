@@ -475,10 +475,7 @@ object YoutubeSettingsValidation {
     fun normalizeClipRange(start: String, end: String): Pair<String, String> {
         val normalizedStart = normalizeClipTime(start)
         val normalizedEnd = normalizeClipTime(end)
-        require(normalizedStart.isBlank() == normalizedEnd.isBlank()) {
-            "视频裁剪的起点和终点必须同时填写，留空则不裁剪。"
-        }
-        if (normalizedStart.isNotBlank()) {
+        if (normalizedStart.isNotBlank() && normalizedEnd.isNotBlank()) {
             require(clipTimeSeconds(normalizedEnd) > clipTimeSeconds(normalizedStart)) {
                 "裁剪终点必须晚于起点。"
             }
