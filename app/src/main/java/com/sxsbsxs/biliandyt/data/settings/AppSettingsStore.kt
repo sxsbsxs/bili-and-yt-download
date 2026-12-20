@@ -464,7 +464,7 @@ object YoutubeSettingsValidation {
     fun normalizeClipTime(value: String): String {
         val normalized = value.trim()
         if (normalized.isEmpty()) return ""
-        require(normalized.length <= 16 && normalized.matches(Regex("""[0-9]+(?::[0-5]?[0-9]){0,2}(?:\\.[0-9]{1,3})?"""))) {
+        require(normalized.length <= 16 && normalized.matches(Regex("""[0-9]+(?::[0-5]?[0-9]){0,2}(?:\.[0-9]{1,3})?"""))) {
             "裁剪时间格式无效，请使用秒数、MM:SS 或 HH:MM:SS。"
         }
         val seconds = clipTimeSeconds(normalized)
