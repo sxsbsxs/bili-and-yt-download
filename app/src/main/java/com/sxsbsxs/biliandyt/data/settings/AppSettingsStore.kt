@@ -37,9 +37,27 @@ data class YoutubeDownloadSettings(
     val container: String = "mp4",
     val audioFormat: String = "mp3",
     val audioQuality: String = "192",
+    /** Seal-style optional audio remux/transcode; false keeps the source audio container. */
+    val convertAudioFormat: Boolean = true,
+    /** YTDLnis-style preferred format IDs are selectors, not hard-coded format numbers. */
+    val preferredVideoFormatId: String = "",
+    val preferredAudioFormatId: String = "",
+    val preferredYoutubeVideoCodec: String = "any",
+    val preferredYoutubeAudioCodec: String = "any",
+    val formatSortingEnabled: Boolean = false,
+    val videoFormatSort: String = "",
+    val audioFormatSort: String = "",
+    val audioMultiStreams: Boolean = false,
+    val splitByChapters: Boolean = false,
+    val forceKeyframesAtCuts: Boolean = false,
     val writeSubtitles: Boolean = false,
     val subtitleLanguages: String = "all",
+    val subtitleFormat: String = "",
+    val keepSubtitleFiles: Boolean = false,
     val proxy: String = "",
+    val useCookies: Boolean = true,
+    val customUserAgent: String = "",
+    val downloadDelaySeconds: Int = 0,
     val restrictFilenames: Boolean = false,
     val retries: Int = 10,
     val fragmentRetries: Int = 10,
@@ -66,6 +84,10 @@ data class YoutubeDownloadSettings(
     val downloadArchive: Boolean = false,
     val fetchPotPolicy: String = "auto",
     val youtubeOutputTemplate: String = "%(title).150B",
+    val youtubeAudioOutputTemplate: String = "%(title).150B",
+    val splitOutputByExtractor: Boolean = false,
+    val splitOutputByPlaylist: Boolean = false,
+    val downloadArchiveFileName: String = "yt-dlp-download-archive.txt",
     val duplicatePolicy: String = "overwrite",
     val useAria2c: Boolean = false,
     val deArrowEnabled: Boolean = false,
@@ -100,6 +122,9 @@ data class YoutubeDownloadSettings(
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
         val playerClients = setOf("default", "android", "web", "web_safari", "tv")
+        val youtubeVideoCodecs = setOf("any", "avc", "vp9", "av1", "hevc")
+        val youtubeAudioCodecs = setOf("any", "aac", "opus", "vorbis", "mp3", "flac")
+        val subtitleFormats = setOf("", "ass", "srt", "vtt")
         val codecs = setOf("avc", "hevc", "av1", "any")
         val duplicatePolicies = setOf("overwrite", "skip")
         val fetchPotPolicies = setOf("auto", "always", "never")
@@ -234,6 +259,40 @@ object YoutubeSettingsValidation {
             }
         }.toString()
 
+    fun normalizeFormatId(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= 200 && normalized.none { it.isISOControl() } &&
+            normalized.matches(Regex("[A-Za-z0-9_,./+\\[\\]()<>!=:&| -]*"))) {
+            "格式 ID 只能包含 yt-dlp 格式选择器字符，且不能超过 200 个字符。"
+        }
+        return normalized
+    }
+
+    fun normalizeFormatSort(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= 160 && normalized.matches(Regex("[A-Za-z0-9_+.,~:-]*"))) {
+            "格式排序表达式无效。"
+        }
+        return normalized
+    }
+
+    fun normalizeUserAgent(value: String): String {
+        val normalized = value.trim()
+        require(normalized.length <= 256 && normalized.none { it.isISOControl() }) {
+            "User-Agent 最多 256 个字符，不能包含换行或控制字符。"
+        }
+        return normalized
+    }
+
+    fun normalizeArchiveFileName(value: String): String {
+        val normalized = value.trim().ifBlank { "yt-dlp-download-archive.txt" }
+        require(normalized.length <= 100 && normalized.matches(Regex("[A-Za-z0-9._-]+")) &&
+            normalized != "." && normalized != "..") {
+            "归档文件名只能使用字母、数字、点、下划线和连字符。"
+        }
+        return normalized
+    }
+
     fun normalizeProxy(value: String): String {
         val proxy = value.trim()
         if (proxy.isEmpty()) return ""
@@ -337,9 +396,25 @@ class AppSettingsStore(private val context: Context) {
             container = p[Keys.YT_CONTAINER]?.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
             audioFormat = p[Keys.YT_AUDIO_FORMAT]?.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = p[Keys.YT_AUDIO_QUALITY]?.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
+            convertAudioFormat = p[Keys.CONVERT_AUDIO_FORMAT] ?: true,
+            preferredVideoFormatId = runCatching { YoutubeSettingsValidation.normalizeFormatId(p[Keys.PREFERRED_VIDEO_FORMAT_ID] ?: "") }.getOrDefault(""),
+            preferredAudioFormatId = runCatching { YoutubeSettingsValidation.normalizeFormatId(p[Keys.PREFERRED_AUDIO_FORMAT_ID] ?: "") }.getOrDefault(""),
+            preferredYoutubeVideoCodec = p[Keys.YOUTUBE_VIDEO_CODEC]?.takeIf { it in YoutubeDownloadSettings.youtubeVideoCodecs } ?: "any",
+            preferredYoutubeAudioCodec = p[Keys.YOUTUBE_AUDIO_CODEC]?.takeIf { it in YoutubeDownloadSettings.youtubeAudioCodecs } ?: "any",
+            formatSortingEnabled = p[Keys.FORMAT_SORTING_ENABLED] ?: false,
+            videoFormatSort = runCatching { YoutubeSettingsValidation.normalizeFormatSort(p[Keys.VIDEO_FORMAT_SORT] ?: "") }.getOrDefault(""),
+            audioFormatSort = runCatching { YoutubeSettingsValidation.normalizeFormatSort(p[Keys.AUDIO_FORMAT_SORT] ?: "") }.getOrDefault(""),
+            audioMultiStreams = p[Keys.AUDIO_MULTI_STREAMS] ?: false,
+            splitByChapters = p[Keys.SPLIT_BY_CHAPTERS] ?: false,
+            forceKeyframesAtCuts = p[Keys.FORCE_KEYFRAMES] ?: false,
             writeSubtitles = p[Keys.YT_WRITE_SUBTITLES] ?: false,
             subtitleLanguages = runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(p[Keys.YT_SUBTITLE_LANGUAGES] ?: "all") }.getOrDefault("all"),
+            subtitleFormat = p[Keys.SUBTITLE_FORMAT]?.takeIf { it in YoutubeDownloadSettings.subtitleFormats } ?: "",
+            keepSubtitleFiles = p[Keys.KEEP_SUBTITLE_FILES] ?: false,
             proxy = p[Keys.YT_PROXY] ?: "",
+            useCookies = p[Keys.USE_COOKIES] ?: true,
+            customUserAgent = runCatching { YoutubeSettingsValidation.normalizeUserAgent(p[Keys.CUSTOM_USER_AGENT] ?: "") }.getOrDefault(""),
+            downloadDelaySeconds = (p[Keys.DOWNLOAD_DELAY_SECONDS] ?: 0).coerceIn(0, 300),
             restrictFilenames = p[Keys.YT_RESTRICT_FILENAMES] ?: false,
             retries = (p[Keys.RETRIES] ?: 10).coerceIn(0, 100),
             fragmentRetries = (p[Keys.FRAGMENT_RETRIES] ?: 10).coerceIn(0, 100),
@@ -366,6 +441,10 @@ class AppSettingsStore(private val context: Context) {
             downloadArchive = p[Keys.DOWNLOAD_ARCHIVE] ?: false,
             fetchPotPolicy = runCatching { YoutubeSettingsValidation.normalizeFetchPotPolicy(p[Keys.FETCH_POT_POLICY] ?: "auto") }.getOrDefault("auto"),
             youtubeOutputTemplate = runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(p[Keys.YOUTUBE_OUTPUT_TEMPLATE] ?: "%(title).150B") }.getOrDefault("%(title).150B"),
+            youtubeAudioOutputTemplate = runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(p[Keys.YOUTUBE_AUDIO_OUTPUT_TEMPLATE] ?: "%(title).150B") }.getOrDefault("%(title).150B"),
+            splitOutputByExtractor = p[Keys.SPLIT_OUTPUT_BY_EXTRACTOR] ?: false,
+            splitOutputByPlaylist = p[Keys.SPLIT_OUTPUT_BY_PLAYLIST] ?: false,
+            downloadArchiveFileName = runCatching { YoutubeSettingsValidation.normalizeArchiveFileName(p[Keys.DOWNLOAD_ARCHIVE_FILE_NAME] ?: "yt-dlp-download-archive.txt") }.getOrDefault("yt-dlp-download-archive.txt"),
             duplicatePolicy = p[Keys.DUPLICATE_POLICY]?.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
             useAria2c = p[Keys.USE_ARIA2C] ?: false,
             deArrowEnabled = p[Keys.DEARROW_ENABLED] ?: false,
@@ -419,13 +498,24 @@ class AppSettingsStore(private val context: Context) {
 
     suspend fun setYoutubeSettings(value: YoutubeDownloadSettings) {
         val n = value.copy(
-            maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 8),
+            maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 10),
             maxConcurrentConnections = value.maxConcurrentConnections.coerceIn(1, 256),
             downloadMode = value.downloadMode.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
             container = value.container.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
             audioFormat = value.audioFormat.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = value.audioQuality.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
+            preferredVideoFormatId = YoutubeSettingsValidation.normalizeFormatId(value.preferredVideoFormatId),
+            preferredAudioFormatId = YoutubeSettingsValidation.normalizeFormatId(value.preferredAudioFormatId),
+            preferredYoutubeVideoCodec = value.preferredYoutubeVideoCodec.takeIf { it in YoutubeDownloadSettings.youtubeVideoCodecs } ?: "any",
+            preferredYoutubeAudioCodec = value.preferredYoutubeAudioCodec.takeIf { it in YoutubeDownloadSettings.youtubeAudioCodecs } ?: "any",
+            videoFormatSort = YoutubeSettingsValidation.normalizeFormatSort(value.videoFormatSort),
+            audioFormatSort = YoutubeSettingsValidation.normalizeFormatSort(value.audioFormatSort),
             subtitleLanguages = YoutubeSettingsValidation.normalizeSubtitleLanguages(value.subtitleLanguages),
+            subtitleFormat = value.subtitleFormat.takeIf { it in YoutubeDownloadSettings.subtitleFormats } ?: "",
+            customUserAgent = YoutubeSettingsValidation.normalizeUserAgent(value.customUserAgent),
+            downloadDelaySeconds = value.downloadDelaySeconds.coerceIn(0, 300),
+            youtubeAudioOutputTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(value.youtubeAudioOutputTemplate),
+            downloadArchiveFileName = YoutubeSettingsValidation.normalizeArchiveFileName(value.downloadArchiveFileName),
             subtitleAutoLanguages = YoutubeSettingsValidation.normalizeSubtitleLanguages(value.subtitleAutoLanguages),
             proxy = YoutubeSettingsValidation.normalizeProxy(value.proxy),
             retries = value.retries.coerceIn(0, 100),
@@ -435,7 +525,7 @@ class AppSettingsStore(private val context: Context) {
             bufferSize = YoutubeSettingsValidation.normalizeBuffer(value.bufferSize),
             playerClient = value.playerClient.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
             extractorArgs = YoutubeSettingsValidation.normalizeExtractorArgs(value.extractorArgs),
-            formatSort = value.formatSort.trim().take(160),
+            formatSort = YoutubeSettingsValidation.normalizeFormatSort(value.formatSort),
             fetchPotPolicy = YoutubeSettingsValidation.normalizeFetchPotPolicy(value.fetchPotPolicy),
             youtubeOutputTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(value.youtubeOutputTemplate),
             duplicatePolicy = value.duplicatePolicy.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
@@ -465,9 +555,25 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.YT_CONTAINER] = n.container
             p[Keys.YT_AUDIO_FORMAT] = n.audioFormat
             p[Keys.YT_AUDIO_QUALITY] = n.audioQuality
+            p[Keys.CONVERT_AUDIO_FORMAT] = n.convertAudioFormat
+            p[Keys.PREFERRED_VIDEO_FORMAT_ID] = n.preferredVideoFormatId
+            p[Keys.PREFERRED_AUDIO_FORMAT_ID] = n.preferredAudioFormatId
+            p[Keys.YOUTUBE_VIDEO_CODEC] = n.preferredYoutubeVideoCodec
+            p[Keys.YOUTUBE_AUDIO_CODEC] = n.preferredYoutubeAudioCodec
+            p[Keys.FORMAT_SORTING_ENABLED] = n.formatSortingEnabled
+            p[Keys.VIDEO_FORMAT_SORT] = n.videoFormatSort
+            p[Keys.AUDIO_FORMAT_SORT] = n.audioFormatSort
+            p[Keys.AUDIO_MULTI_STREAMS] = n.audioMultiStreams
+            p[Keys.SPLIT_BY_CHAPTERS] = n.splitByChapters
+            p[Keys.FORCE_KEYFRAMES] = n.forceKeyframesAtCuts
             p[Keys.YT_WRITE_SUBTITLES] = n.writeSubtitles
             p[Keys.YT_SUBTITLE_LANGUAGES] = n.subtitleLanguages
+            p[Keys.SUBTITLE_FORMAT] = n.subtitleFormat
+            p[Keys.KEEP_SUBTITLE_FILES] = n.keepSubtitleFiles
             p[Keys.YT_PROXY] = n.proxy
+            p[Keys.USE_COOKIES] = n.useCookies
+            p[Keys.CUSTOM_USER_AGENT] = n.customUserAgent
+            p[Keys.DOWNLOAD_DELAY_SECONDS] = n.downloadDelaySeconds
             p[Keys.YT_RESTRICT_FILENAMES] = n.restrictFilenames
             p[Keys.RETRIES] = n.retries; p[Keys.FRAGMENT_RETRIES] = n.fragmentRetries
             p[Keys.SOCKET_TIMEOUT] = n.socketTimeoutSeconds; p[Keys.RATE_LIMIT] = n.rateLimit
@@ -484,6 +590,10 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.FORMAT_SORT] = n.formatSort; p[Keys.DOWNLOAD_ARCHIVE] = n.downloadArchive
             p[Keys.FETCH_POT_POLICY] = n.fetchPotPolicy
             p[Keys.YOUTUBE_OUTPUT_TEMPLATE] = n.youtubeOutputTemplate
+            p[Keys.YOUTUBE_AUDIO_OUTPUT_TEMPLATE] = n.youtubeAudioOutputTemplate
+            p[Keys.SPLIT_OUTPUT_BY_EXTRACTOR] = n.splitOutputByExtractor
+            p[Keys.SPLIT_OUTPUT_BY_PLAYLIST] = n.splitOutputByPlaylist
+            p[Keys.DOWNLOAD_ARCHIVE_FILE_NAME] = n.downloadArchiveFileName
             p[Keys.DUPLICATE_POLICY] = n.duplicatePolicy
             p[Keys.USE_ARIA2C] = n.useAria2c
             p[Keys.DEARROW_ENABLED] = n.deArrowEnabled
@@ -513,8 +623,26 @@ class AppSettingsStore(private val context: Context) {
         val YT_MAX_CONCURRENT = intPreferencesKey("youtube_max_concurrent"); val YT_MAX_CONNECTIONS = intPreferencesKey("youtube_max_connections")
         val YT_WIFI_ONLY = booleanPreferencesKey("youtube_wifi_only"); val YT_DOWNLOAD_MODE = stringPreferencesKey("youtube_download_mode")
         val YT_CONTAINER = stringPreferencesKey("youtube_container"); val YT_AUDIO_FORMAT = stringPreferencesKey("youtube_audio_format")
-        val YT_AUDIO_QUALITY = stringPreferencesKey("youtube_audio_quality"); val YT_WRITE_SUBTITLES = booleanPreferencesKey("youtube_write_subtitles")
-        val YT_SUBTITLE_LANGUAGES = stringPreferencesKey("youtube_subtitle_languages"); val YT_PROXY = stringPreferencesKey("youtube_proxy")
+        val YT_AUDIO_QUALITY = stringPreferencesKey("youtube_audio_quality")
+        val CONVERT_AUDIO_FORMAT = booleanPreferencesKey("youtube_convert_audio_format")
+        val PREFERRED_VIDEO_FORMAT_ID = stringPreferencesKey("youtube_preferred_video_format_id")
+        val PREFERRED_AUDIO_FORMAT_ID = stringPreferencesKey("youtube_preferred_audio_format_id")
+        val YOUTUBE_VIDEO_CODEC = stringPreferencesKey("youtube_video_codec")
+        val YOUTUBE_AUDIO_CODEC = stringPreferencesKey("youtube_audio_codec")
+        val FORMAT_SORTING_ENABLED = booleanPreferencesKey("youtube_format_sorting_enabled")
+        val VIDEO_FORMAT_SORT = stringPreferencesKey("youtube_video_format_sort")
+        val AUDIO_FORMAT_SORT = stringPreferencesKey("youtube_audio_format_sort")
+        val AUDIO_MULTI_STREAMS = booleanPreferencesKey("youtube_audio_multi_streams")
+        val SPLIT_BY_CHAPTERS = booleanPreferencesKey("youtube_split_by_chapters")
+        val FORCE_KEYFRAMES = booleanPreferencesKey("youtube_force_keyframes")
+        val YT_WRITE_SUBTITLES = booleanPreferencesKey("youtube_write_subtitles")
+        val YT_SUBTITLE_LANGUAGES = stringPreferencesKey("youtube_subtitle_languages")
+        val SUBTITLE_FORMAT = stringPreferencesKey("youtube_subtitle_format")
+        val KEEP_SUBTITLE_FILES = booleanPreferencesKey("youtube_keep_subtitle_files")
+        val YT_PROXY = stringPreferencesKey("youtube_proxy")
+        val USE_COOKIES = booleanPreferencesKey("youtube_use_cookies")
+        val CUSTOM_USER_AGENT = stringPreferencesKey("youtube_custom_user_agent")
+        val DOWNLOAD_DELAY_SECONDS = intPreferencesKey("youtube_download_delay_seconds")
         val YT_RESTRICT_FILENAMES = booleanPreferencesKey("youtube_restrict_filenames")
         val RETRIES = intPreferencesKey("ytdlp_retries"); val FRAGMENT_RETRIES = intPreferencesKey("ytdlp_fragment_retries")
         val SOCKET_TIMEOUT = intPreferencesKey("ytdlp_socket_timeout"); val RATE_LIMIT = stringPreferencesKey("ytdlp_rate_limit")
@@ -530,6 +658,10 @@ class AppSettingsStore(private val context: Context) {
         val FORMAT_SORT = stringPreferencesKey("ytdlp_format_sort"); val DOWNLOAD_ARCHIVE = booleanPreferencesKey("ytdlp_download_archive")
         val FETCH_POT_POLICY = stringPreferencesKey("ytdlp_fetch_pot_policy")
         val YOUTUBE_OUTPUT_TEMPLATE = stringPreferencesKey("youtube_output_template")
+        val YOUTUBE_AUDIO_OUTPUT_TEMPLATE = stringPreferencesKey("youtube_audio_output_template")
+        val SPLIT_OUTPUT_BY_EXTRACTOR = booleanPreferencesKey("youtube_split_output_by_extractor")
+        val SPLIT_OUTPUT_BY_PLAYLIST = booleanPreferencesKey("youtube_split_output_by_playlist")
+        val DOWNLOAD_ARCHIVE_FILE_NAME = stringPreferencesKey("youtube_download_archive_file_name")
         val USE_ARIA2C = booleanPreferencesKey("youtube_use_aria2c")
         val DEARROW_ENABLED = booleanPreferencesKey("youtube_dearrow_enabled")
         val LYRICS_ENABLED = booleanPreferencesKey("youtube_lyrics_enabled")
