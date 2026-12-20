@@ -201,10 +201,12 @@ fun SettingsScreen(
                                 onDefaultQualityChange(if (it) "BEST" else "1080P")
                             }
                         }
-                        SettingsGroup("并发连接") {
-                            Text("默认 64，可按网络和源站支持情况调整。",
+                        SettingsGroup("并发分段数") {
+                            Text(
+                                "默认 64。用于 Bilibili 的 HTTP Range 分段和 YouTube 的 HLS/DASH 分片；普通单文件直链未必能并发。调高不保证更快，过高还可能触发源站限流。",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             FlowRowCompat {
                                 listOf(8, 16, 32, 64, 128, 256).forEach { count ->
                                     FilterChip(
@@ -315,7 +317,7 @@ fun SettingsScreen(
                             )
                         }
                                                 SettingsGroup("文件名") {
-                            SettingsSwitchRow("限制文件名字符", "使用兼容性更好的文件名。",
+                            SettingsSwitchRow("限制 YouTube 文件名字符", "将不兼容字符替换为下划线；Bilibili 文件名会由其引擎单独清理。",
                                 youtubeSettings.restrictFilenames) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
                             }
@@ -385,35 +387,36 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                                                SettingsGroup("传输与重试") {
-                            Text("分片并发：${youtubeSettings.maxConcurrentConnections}", style = MaterialTheme.typography.bodyMedium)
-                            Slider(value = youtubeSettings.maxConcurrentConnections.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = it.toInt().coerceIn(1,256))) },
-                                valueRange = 1f..256f)
-                            Text("下载重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
+                                                SettingsGroup("YouTube 传输与重试") {
+                            Text(
+                                "以下参数控制 YouTube 和其他 yt-dlp 站点；Bilibili 的失败重试次数单独设置。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text("请求重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.retries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
                                 valueRange = 0f..100f, steps = 99)
-                            Text("分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
+                            Text("HLS/DASH 分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.fragmentRetries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
                                 valueRange = 0f..100f, steps = 99)
-                            Text("Socket 超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
+                            Text("连接超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
                                 valueRange = 5f..300f, steps = 58)
-                            SettingsSwitchRow("强制 IPv4", "禁用 IPv6 地址解析尝试。", youtubeSettings.forceIpv4) {
+                            SettingsSwitchRow("YouTube 优先使用 IPv4", "解析和下载时不尝试 IPv6；部分网络环境下可能更稳定。", youtubeSettings.forceIpv4) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
                             }
-                            SettingsSwitchRow("忽略 TLS 证书校验", "降低连接安全性；仅在证书环境异常时启用。", youtubeSettings.noCheckCertificates) {
+                            SettingsSwitchRow("跳过证书校验", "会降低 HTTPS 连接安全性，仅在证书错误排查时临时启用。", youtubeSettings.noCheckCertificates) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = it))
                             }
                             var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
                             var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
                             OutlinedTextField(rate, { rate = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("速度上限") }, placeholder = { Text("例如 2M，留空不限速") }, singleLine = true)
+                                label = { Text("YouTube 下载速度上限") }, placeholder = { Text("例如 2M，留空表示不限速") }, singleLine = true)
                             OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
+                                label = { Text("YouTube 接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
                             Button(onClick = { runCatching {
                                 YoutubeSettingsValidation.normalizeRate(rate)
                                 YoutubeSettingsValidation.normalizeBuffer(buffer)
