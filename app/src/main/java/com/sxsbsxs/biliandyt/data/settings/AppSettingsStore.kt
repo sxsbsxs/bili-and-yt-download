@@ -593,6 +593,8 @@ class AppSettingsStore(private val context: Context) {
             audioMultiStreams = p[Keys.AUDIO_MULTI_STREAMS] ?: false,
             splitByChapters = p[Keys.SPLIT_BY_CHAPTERS] ?: false,
             forceKeyframesAtCuts = p[Keys.FORCE_KEYFRAMES] ?: false,
+            videoClipStart = runCatching { YoutubeSettingsValidation.normalizeClipTime(p[Keys.VIDEO_CLIP_START].orEmpty()) }.getOrDefault(""),
+            videoClipEnd = runCatching { YoutubeSettingsValidation.normalizeClipTime(p[Keys.VIDEO_CLIP_END].orEmpty()) }.getOrDefault(""),
             writeSubtitles = p[Keys.YT_WRITE_SUBTITLES] ?: false,
             subtitleLanguages = runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(p[Keys.YT_SUBTITLE_LANGUAGES] ?: "all") }.getOrDefault("all"),
             subtitleFormat = p[Keys.SUBTITLE_FORMAT]?.takeIf { it in YoutubeDownloadSettings.subtitleFormats } ?: "",
@@ -765,6 +767,8 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.AUDIO_MULTI_STREAMS] = n.audioMultiStreams
             p[Keys.SPLIT_BY_CHAPTERS] = n.splitByChapters
             p[Keys.FORCE_KEYFRAMES] = n.forceKeyframesAtCuts
+            p[Keys.VIDEO_CLIP_START] = n.videoClipStart
+            p[Keys.VIDEO_CLIP_END] = n.videoClipEnd
             p[Keys.YT_WRITE_SUBTITLES] = n.writeSubtitles
             p[Keys.YT_SUBTITLE_LANGUAGES] = n.subtitleLanguages
             p[Keys.SUBTITLE_FORMAT] = n.subtitleFormat
@@ -1086,6 +1090,8 @@ class AppSettingsStore(private val context: Context) {
         val AUDIO_MULTI_STREAMS = booleanPreferencesKey("youtube_audio_multi_streams")
         val SPLIT_BY_CHAPTERS = booleanPreferencesKey("youtube_split_by_chapters")
         val FORCE_KEYFRAMES = booleanPreferencesKey("youtube_force_keyframes")
+        val VIDEO_CLIP_START = stringPreferencesKey("youtube_video_clip_start")
+        val VIDEO_CLIP_END = stringPreferencesKey("youtube_video_clip_end")
         val YT_WRITE_SUBTITLES = booleanPreferencesKey("youtube_write_subtitles")
         val YT_SUBTITLE_LANGUAGES = stringPreferencesKey("youtube_subtitle_languages")
         val SUBTITLE_FORMAT = stringPreferencesKey("youtube_subtitle_format")
