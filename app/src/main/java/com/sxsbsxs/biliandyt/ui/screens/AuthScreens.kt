@@ -78,7 +78,16 @@ fun BiliQrLoginScreen(
             repeat(90) { attempt ->
                 delay(2_000)
                 remainingSeconds = (180 - (attempt + 1) * 2).coerceAtLeast(0)
-                val result = withContext(Dispatchers.IO) { service.poll(next) }
+                val result = try {
+                    withContext(Dispatchers.IO) { service.poll(next) }
+                } catch (failure: Exception) {
+                    if (failure is CancellationException) throw failure
+                    // A transient network failure is not proof that the QR token
+                    // expired. Keep the same challenge alive and retry on the next
+                    // polling interval instead of forcing the user to start over.
+                    status = "网络暂时异常，正在继续检查登录状态…"
+                    return@repeat
+                }
                 status = result.message
                 when (result.state) {
                     BiliQrState.WAITING -> Unit
