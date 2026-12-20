@@ -88,9 +88,11 @@ class BiliDownloadEngine(
             saveSidecars(video, result.outputPath, directory, settings)
             return@withContext result
         }
+        val outputExtension = settings.biliOutputContainer
+            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, playUrl.container, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
+            buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
             task.id
         )
         val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
@@ -121,7 +123,29 @@ class BiliDownloadEngine(
         if (output.exists() && !output.delete()) {
             throw IllegalStateException("无法覆盖已有文件")
         }
-        check(assembled.renameTo(output)) { "无法生成最终视频文件" }
+        if (playUrl.container == outputExtension) {
+            check(assembled.renameTo(output)) { "无法生成最终视频文件" }
+        } else {
+            val remuxArguments = buildList {
+                addAll(listOf("-y", "-i", assembled.absolutePath, "-map", "0", "-c", "copy"))
+                if (outputExtension == "mp4") addAll(listOf("-movflags", "+faststart"))
+                add(output.absolutePath)
+            }.toTypedArray()
+            val remux = try {
+                executeFfmpegCancellable(remuxArguments)
+            } catch (cancelled: CancellationException) {
+                output.delete()
+                throw cancelled
+            }
+            if (!ReturnCode.isSuccess(remux.returnCode)) {
+                output.delete()
+                throw IllegalStateException(
+                    "B站媒体无法封装为 ${outputExtension.uppercase()}：${remux.failStackTrace ?: remux.returnCode}"
+                )
+            }
+            check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效${outputExtension.uppercase()}文件" }
+            assembled.delete()
+        }
         saveSidecars(video, output.absolutePath, directory, settings)
         EngineResult(output.absolutePath)
     }
@@ -336,8 +360,8 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val outputExtension = settings.container
-            .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
+        val outputExtension = settings.biliOutputContainer
+            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
