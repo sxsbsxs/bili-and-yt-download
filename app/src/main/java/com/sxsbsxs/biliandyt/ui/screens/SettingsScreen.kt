@@ -123,6 +123,7 @@ fun SettingsScreen(
     val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    var transferMessage by remember { mutableStateOf("尚未导入或导出") }
     var pendingCookieBackup by remember { mutableStateOf<String?>(null) }
     var importingBackupCookies by remember { mutableStateOf(false) }
     val youtubeBackupCookieLauncher = rememberLauncherForActivityResult(
@@ -141,7 +142,6 @@ fun SettingsScreen(
             }.onFailure { transferMessage = "读取备份失败：" + (it.message ?: "文件格式无效") }
         }
     }
-    var transferMessage by remember { mutableStateOf("尚未导入或导出") }
     val exportSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
