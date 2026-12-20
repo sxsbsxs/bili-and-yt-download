@@ -12,6 +12,7 @@ import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
 import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
+import com.sxsbsxs.biliandyt.storage.MediaStoreDownloadStorage
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import kotlinx.coroutines.Dispatchers
@@ -482,12 +483,17 @@ class BiliDownloadEngine(
             ?.let(Uri::parse)
 
         fun persistSidecar(file: File) {
-            if (selectedTree == null || !file.isFile) return
+            if (!file.isFile) return
+            if (selectedTree == null && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
             runCatching {
-                SafDownloadStorage.copyIntoTree(appContext, selectedTree, file)
+                if (selectedTree != null) {
+                    SafDownloadStorage.copyIntoTree(appContext, selectedTree, file)
+                } else {
+                    MediaStoreDownloadStorage.copyIntoDownloads(appContext, file)
+                }
                 file.delete()
             }.onFailure {
-                Log.w(TAG, "Unable to copy Bilibili sidecar to selected folder: ${file.name}", it)
+                Log.w(TAG, "Unable to publish Bilibili sidecar: ${file.name}", it)
             }
         }
 
