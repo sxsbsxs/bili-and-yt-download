@@ -108,7 +108,7 @@ object YtDlpRuntimeUpdater {
                 .getJSONObject("info")
             val requirements = info.optJSONArray("requires_dist")
                 ?: error("yt-dlp 发布元数据没有声明 EJS 依赖，已拒绝不匹配的运行时更新。")
-            val pattern = Regex("""^yt-dlp-ejs==([^;\\s]+)""", RegexOption.IGNORE_CASE)
+            val pattern = Regex("""^yt-dlp-ejs==([^;\s]+)""", RegexOption.IGNORE_CASE)
             for (index in 0 until requirements.length()) {
                 val requirement = requirements.optString(index).trim()
                 val match = pattern.find(requirement) ?: continue
