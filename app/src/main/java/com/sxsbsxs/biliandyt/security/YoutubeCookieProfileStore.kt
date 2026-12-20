@@ -126,7 +126,7 @@ class YoutubeCookieProfileStore(context: Context) {
         val records = readRecords()
         if (records.isEmpty()) return null
         val now = System.currentTimeMillis() / 1000L
-        val merged = LinkedHashMap<String, NetscapeCookie>()
+        val merged = LinkedHashMap<Triple<String, String, String>, NetscapeCookie>()
         records.filter { it.optBoolean(KEY_ENABLED, true) }.forEach { record ->
             val id = record.getString(KEY_ID)
             val encrypted = record.getString(KEY_ENCRYPTED)
