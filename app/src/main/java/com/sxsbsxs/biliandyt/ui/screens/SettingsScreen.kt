@@ -14,6 +14,7 @@ import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
@@ -100,6 +103,7 @@ fun SettingsScreen(
     var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
     var checkingAppUpdate by remember { mutableStateOf(false) }
     var checkingYtDlpUpdate by remember { mutableStateOf(false) }
     var appUpdateMessage by remember { mutableStateOf("尚未检查") }
@@ -1466,8 +1470,22 @@ fun SettingsScreen(
                     }
                     SettingsPage.ABOUT -> {
                         SettingsGroup("应用信息") {
-                            InfoRow("项目", "Bili & YT Download")
-                            InfoRow("当前版本", com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)
+                            Text(
+                                "Bili & YT Download · " + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME,
+                                modifier = Modifier.fillMaxWidth().combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        clipboard.setText(AnnotatedString(
+                                            "Bili & YT Download\\nversion=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME +
+                                                "\\nversionCode=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_CODE +
+                                                "\\napplicationId=" + com.sxsbsxs.biliandyt.BuildConfig.APPLICATION_ID
+                                        ))
+                                    }
+                                ),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text("长按版本信息可复制构建信息。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             InfoRow("下载引擎", "Bilibili 原生引擎 + yt-dlp")
                             InfoRow("开源许可", "应用 GPL-3.0。")
                             OutlinedButton(onClick = { showThirdPartyLicenses = true }, modifier = Modifier.fillMaxWidth()) { Text("查看第三方组件许可") }
