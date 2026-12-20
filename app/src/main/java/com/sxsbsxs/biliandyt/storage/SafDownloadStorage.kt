@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
+import android.provider.OpenableColumns
 import java.io.File
 
 /**
@@ -16,12 +17,12 @@ object SafDownloadStorage {
         require(source.isFile && source.canRead() && source.length() > 0L) {
             "待保存的媒体文件不存在或为空。"
         }
+        val expectedLength = source.length()
         val resolver = context.contentResolver
         val treeId = DocumentsContract.getTreeDocumentId(treeUri)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId)
-        // Task IDs are part of engine output names. Replacing an older copy from a
-        // retried task keeps deletion deterministic and avoids accumulating "(1)" files.
-        deleteByName(context, treeUri, source.name)
+        // Never delete by display name here: different tasks may legitimately have
+        // identical titles. Each completed task stores its own exact document URI.
         val targetName = source.name
         val extension = source.extension.lowercase()
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
@@ -32,9 +33,18 @@ object SafDownloadStorage {
                 val output = resolver.openOutputStream(targetUri, "w")
                     ?: throw IllegalStateException("无法写入所选目录。")
                 output.use {
-                    input.copyTo(it, DEFAULT_BUFFER_SIZE)
+                    val copied = input.copyTo(it, DEFAULT_BUFFER_SIZE)
                     it.flush()
+                    check(copied == expectedLength) { "媒体文件复制长度不一致。" }
                 }
+            }
+            val reportedLength = runCatching {
+                resolver.query(targetUri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+                }
+            }.getOrNull()
+            check(reportedLength == null || reportedLength == expectedLength) {
+                "目标目录中的文件大小校验失败。"
             }
             return targetUri
         } catch (failure: Exception) {
