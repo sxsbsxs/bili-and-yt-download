@@ -21,7 +21,7 @@ fun DownloadsScreen(tasks:List<DownloadTask>,onPause:(String)->Unit,onResume:(St
  val activeAll=tasks.filter{it.status !in setOf(DownloadStatus.COMPLETED,DownloadStatus.CANCELLED)}
  val completedAll=tasks.filter{it.status==DownloadStatus.COMPLETED}
  val sourceMatches:(DownloadTask)->Boolean={task->when(sourceFilter){"B站"->task.sourceType==SourceType.BILIBILI;"YouTube"->task.sourceType==SourceType.YOUTUBE;else->true}}
- val textMatches:(DownloadTask)->Boolean={task->query.isBlank()||listOfNotNull(task.title,task.sourceUrl,task.errorMessage).any{it.contains(query.trim(),ignoreCase=true)}}
+ val textMatches:(DownloadTask)->Boolean={task->query.isBlank()||listOfNotNull(task.title,task.uploader,task.sourceUrl,task.errorMessage).any{it.contains(query.trim(),ignoreCase=true)}}
  val active=activeAll.filter{sourceMatches(it)&&textMatches(it)}.sortedByDescending{it.updatedAt}
  val completed=completedAll.filter{sourceMatches(it)&&textMatches(it)}.sortedByDescending{it.updatedAt}
  val canPause=activeAll.any{it.status in setOf(DownloadStatus.QUEUED,DownloadStatus.DOWNLOADING)}
