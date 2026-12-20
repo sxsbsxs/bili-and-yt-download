@@ -753,7 +753,7 @@ fun SettingsScreen(
                             )
                             if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall)
-                            Text(if (youtubeSettings.proxy.isBlank()) "当前为直连模式" else "应用内代理已配置：${youtubeSettings.proxy}",
+                            Text(if (youtubeSettings.proxy.isBlank()) "当前为直连模式" else "应用内代理已配置（凭证不会在此处显示）",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
