@@ -76,6 +76,9 @@ object YtDlpRuntimeUpdater {
         File(app.filesDir, "ytdlp-runtime").deleteRecursively()
     }
 
+    /** Returns the latest yt-dlp version from the same trusted PyPI metadata used by update(). */
+    fun latestAvailableVersion(): String = fetchWheelMetadata("yt-dlp").version
+
     fun update(context: Context): YtDlpRuntimeUpdateResult {
         val app = context.applicationContext
         val ytDlp = fetchWheelMetadata("yt-dlp")
