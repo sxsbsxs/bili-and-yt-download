@@ -132,7 +132,7 @@ class YoutubeCookieProfileStore(context: Context) {
             val encrypted = record.getString(KEY_ENCRYPTED)
             NetscapeCookieCodec.parse(decrypt(id, encrypted)).forEach { cookie ->
                 if (cookie.expiresEpochSeconds == 0L || cookie.expiresEpochSeconds > now) {
-                    val key = listOf(cookie.domain, cookie.path, cookie.name).joinToString("|")
+                    val key = Triple(cookie.domain, cookie.path, cookie.name)
                     merged[key] = cookie
                 }
             }
