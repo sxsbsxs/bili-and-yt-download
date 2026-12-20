@@ -76,7 +76,7 @@ class BiliDownloadEngine(
             throw IllegalStateException("当前B站视频没有可用的 DASH 音轨，无法按仅音频模式下载；请切换为视频模式后重试。")
         }
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
-            .apply { check(isDirectory || mkdirs()) }
+            .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         // Restore an original video if the process was interrupted between the
         // danmaku-burn backup rename and the completed-file rename.
         directory.walkTopDown().filter { it.isFile && it.name.endsWith(".before-danmaku") }.forEach { backup ->
