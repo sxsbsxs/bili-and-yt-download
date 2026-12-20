@@ -339,7 +339,7 @@ fun SettingsScreen(
                                     Uri.parse(downloadTreeUri).lastPathSegment.orEmpty().substringAfterLast(':').ifBlank { "已授权目录" }
                                 }.getOrDefault("已授权目录"))
                             }
-                            OutlinedButton(onClick = { folderPicker.launch(downloadTreeUri?.let(Uri::parse)) }, modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { folderPicker.launch(downloadTreeUri?.let { Uri.parse(it) }) }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (downloadTreeUri.isNullOrBlank()) "选择公共下载目录" else "更改保存目录")
                             }
                             if (!downloadTreeUri.isNullOrBlank()) {
