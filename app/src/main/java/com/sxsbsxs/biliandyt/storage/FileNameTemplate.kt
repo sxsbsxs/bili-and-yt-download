@@ -40,6 +40,27 @@ object FileNameTemplate {
         return (safe.ifBlank { "video" }.take(160) + "." + ext).take(180)
     }
 
+    /** Converts common legacy yt-dlp fields back to the shared user-facing token vocabulary. */
+    fun fromYtDlpTemplate(template: String): String = template
+        .replace("%(title).150B", "{title}")
+        .replace("%(title)s", "{title}")
+        .replace("%(uploader).80B", "{uploader}")
+        .replace("%(uploader)s", "{uploader}")
+        .replace("%(playlist_index)02d", "{part}")
+        .replace("%(playlist_index)s", "{part}")
+        .replace("%(height)sp", "{quality}")
+        .replace("%(upload_date)s", "{date}")
+        .replace("%(id)s", "{id}")
+
+    /** Chooses one shared template when migrating the previous per-site editors. */
+    fun unifiedUserTemplate(bilibiliTemplate: String, youtubeTemplate: String): String {
+        val bili = bilibiliTemplate.trim()
+        val legacyBiliDefault = "视频-{视频标题}-{分P标题}"
+        if (bili.isNotBlank() && bili != legacyBiliDefault) return bili
+        val youtube = fromYtDlpTemplate(youtubeTemplate.trim())
+        return youtube.takeIf { it.isNotBlank() && it != "%(title).150B" } ?: "{title}"
+    }
+
     /** Converts the same user-facing token vocabulary to yt-dlp's output-template syntax. */
     fun toYtDlpTemplate(template: String): String {
         val aliases = mapOf(
