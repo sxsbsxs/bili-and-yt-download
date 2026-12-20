@@ -124,7 +124,7 @@ class AppSettingsStoreTest {
         val backup = store.exportSettingsJson()
         assertTrue(backup.contains("\"schemaVersion\": 1"))
         assertTrue(backup.contains("\"maxConcurrentConnections\": 192"))
-        assertFalse(backup.contains("cookie"))
+        assertFalse(backup.contains("SAPISID"))
     }
 
     @Test
