@@ -76,6 +76,16 @@ object YtDlpRuntimeUpdater {
         File(app.filesDir, "ytdlp-runtime").deleteRecursively()
     }
 
+    /** Version currently active after the last successful app restart; falls back to the bundled runtime. */
+    fun currentVersion(context: Context): String {
+        val manifest = File(context.applicationContext.filesDir, "ytdlp-runtime/runtime-versions.json")
+        return runCatching {
+            JSONObject(manifest.readText())
+                .optString("yt_dlp")
+                .takeIf(String::isNotBlank)
+        }.getOrNull() ?: YtDlpRunnerPatcher.runtimeVersion
+    }
+
     /** Returns the latest yt-dlp version from the same trusted PyPI metadata used by update(). */
     fun latestAvailableVersion(): String = fetchWheelMetadata("yt-dlp").version
 
