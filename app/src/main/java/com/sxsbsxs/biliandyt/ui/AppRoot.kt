@@ -141,9 +141,9 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
         val prefs = context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("last_check_ms", 0L) >= 24L * 60L * 60L * 1000L) {
-            prefs.edit().putLong("last_check_ms", now).apply()
             runCatching { withContext(Dispatchers.IO) { fetchLatestAppRelease() } }
                 .onSuccess { release ->
+                    prefs.edit().putLong("last_check_ms", now).apply()
                     latestRelease = release
                     val skipped = prefs.getString("skipped_version", null)
                     showUpdateDialog = isNewerAppVersion(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME) && skipped != release.tag
