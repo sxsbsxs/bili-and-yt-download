@@ -247,7 +247,15 @@ fun SettingsScreen(
                             }
                             OutlinedTextField(
                                 value = archiveName,
-                                onValueChange = { archiveName = it },
+                                onValueChange = {
+                                    archiveName = it
+                                    runCatching { YoutubeSettingsValidation.normalizeArchiveFileName(it) }
+                                        .onSuccess { normalized ->
+                                            if (normalized == it) onYoutubeSettingsChange(
+                                                youtubeSettings.copy(downloadArchiveFileName = normalized)
+                                            )
+                                        }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("归档文件名") },
                                 supportingText = {
@@ -255,21 +263,6 @@ fun SettingsScreen(
                                 },
                                 singleLine = true
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    runCatching {
-                                        YoutubeSettingsValidation.normalizeArchiveFileName(archiveName)
-                                    }.onSuccess { normalized ->
-                                        archiveName = normalized
-                                        onYoutubeSettingsChange(
-                                            youtubeSettings.copy(downloadArchiveFileName = normalized)
-                                        )
-                                    }.onFailure {
-                                        archiveName = archiveName.trim()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存归档文件名") }
                             Text("YouTube 重复任务策略", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("overwrite" to "覆盖", "skip" to "跳过").forEach { (value, label) ->
@@ -440,27 +433,30 @@ fun SettingsScreen(
                             }
                             OutlinedTextField(
                                 value = customUserAgent,
-                                onValueChange = { customUserAgent = it },
+                                onValueChange = {
+                                    customUserAgent = it
+                                    runCatching { YoutubeSettingsValidation.normalizeUserAgent(it) }
+                                        .onSuccess { normalized ->
+                                            onYoutubeSettingsChange(youtubeSettings.copy(customUserAgent = normalized))
+                                        }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("自定义 User-Agent") },
                                 placeholder = { Text("留空使用 yt-dlp 默认值") },
                                 singleLine = true
                             )
-                            Button(
-                                onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeUserAgent(customUserAgent) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(customUserAgent = it))
-                                            customUserAgent = it
-                                        }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存 User-Agent") }
                         }
                                                 SettingsGroup("YouTube 网络连接（应用内代理）") {
                             OutlinedTextField(
                                 value = proxyDraft,
-                                onValueChange = { proxyDraft = it; proxyError = null },
+                                onValueChange = {
+                                    proxyDraft = it
+                                    proxyError = null
+                                    runCatching { YoutubeSettingsValidation.normalizeProxy(it) }
+                                        .onSuccess { normalized ->
+                                            onYoutubeSettingsChange(youtubeSettings.copy(proxy = normalized))
+                                        }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("代理地址") },
                                 placeholder = { Text("http://主机:端口 或 socks5://主机:端口") },
@@ -469,18 +465,6 @@ fun SettingsScreen(
                             )
                             if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall)
-                            Button(
-                                onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeProxy(proxyDraft) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(proxy = it))
-                                            proxyDraft = it
-                                            proxyError = null
-                                        }
-                                        .onFailure { proxyError = it.message ?: "代理地址无效" }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存代理") }
                             Text(if (youtubeSettings.proxy.isBlank()) "当前为直连模式" else "应用内代理已配置：${youtubeSettings.proxy}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -527,11 +511,6 @@ fun SettingsScreen(
                                 label = { Text("YouTube 下载速度上限") }, placeholder = { Text("例如 2M，不限速留空") }, singleLine = true)
                             OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("YouTube 接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
-                            Button(onClick = { runCatching {
-                                YoutubeSettingsValidation.normalizeRate(rate)
-                                YoutubeSettingsValidation.normalizeBuffer(buffer)
-                            }.onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim())) }
-                             .onFailure { /* Invalid values are not persisted. */ } }, modifier = Modifier.fillMaxWidth()) { Text("保存传输参数") }
                         }
                     }
                     SettingsPage.PROCESSING -> {
