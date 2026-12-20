@@ -227,7 +227,7 @@ class AppSettingsStoreTest {
         assertTrue(saved.writeSubtitles)
         assertEquals("en,zh-Hans", saved.subtitleLanguages)
         assertTrue(saved.writeAutoSubtitles)
-        assertEquals("%(title).140B", saved.youtubeOutputTemplate)
+        assertEquals("%(title).150B", saved.youtubeOutputTemplate)
         assertTrue(saved.downloadArchive)
         assertTrue(saved.restrictFilenames)
         assertTrue(saved.sponsorBlock)
