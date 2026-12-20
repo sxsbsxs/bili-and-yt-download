@@ -132,7 +132,7 @@ class YtDlpDownloadEngine(
             request.addOption("--force-keyframes-at-cuts")
         }
         if (settings.audioMultiStreams) request.addOption("--audio-multistreams")
-        if (settings.subtitleFormat.isNotBlank() && settings.writeSubtitles) {
+        if (settings.subtitleFormat.isNotBlank() && (settings.writeSubtitles || settings.embedSubtitles || settings.burnSubtitles)) {
             request.addOption("--convert-subs", settings.subtitleFormat)
         }
         if (settings.useAria2c) {
@@ -351,7 +351,7 @@ class YtDlpDownloadEngine(
     }
 
     private fun addSubtitleOptions(request: YtDlpRequest, settings: YoutubeDownloadSettings) {
-        if (!settings.writeSubtitles) return
+        if (!settings.writeSubtitles && !settings.embedSubtitles) return
         request.addOption("--write-subs")
         if (settings.subtitleLanguages.isNotBlank()) {
             request.addOption("--sub-langs", settings.subtitleLanguages)
