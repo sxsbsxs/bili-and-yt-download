@@ -834,6 +834,13 @@ fun SettingsScreen(
                             SettingsSwitchRow("自动刷新过期播放地址", "播放地址失效时重新请求源站信息。", youtubeSettings.autoRefreshExpiredUrls) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(autoRefreshExpiredUrls = it))
                             }
+                            Text("Bilibili 下载重试次数：${youtubeSettings.biliRetryCount}", style = MaterialTheme.typography.bodyMedium)
+                            Slider(
+                                value = youtubeSettings.biliRetryCount.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(biliRetryCount = it.toInt())) },
+                                valueRange = 0f..20f,
+                                steps = 19
+                            )
                             SettingsSwitchRow("默认下载封面", "为新任务保存视频封面。", youtubeSettings.biliDownloadCover) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadCover = it))
                             }
