@@ -112,6 +112,7 @@ fun SettingsScreen(
     var ytDlpUpdateMessage by remember { mutableStateOf("尚未检查") }
     var latestAppRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
     var latestYtDlpRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+    var showAppUpdatePrompt by remember { mutableStateOf(false) }
     var showComponentDetails by remember { mutableStateOf(false) }
     var showAdvancedFormatOptions by remember { mutableStateOf(false) }
     var developerOptionsExpanded by remember { mutableStateOf(false) }
@@ -119,6 +120,20 @@ fun SettingsScreen(
     var showMoreMediaOptions by remember { mutableStateOf(false) }
     var showAdvancedSubtitleOptions by remember { mutableStateOf(false) }
     var showThirdPartyLicenses by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val prefs = context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastCheck = prefs.getLong("last_check_ms", 0L)
+        if (now - lastCheck >= 24L * 60L * 60L * 1000L) {
+            prefs.edit().putLong("last_check_ms", now).apply()
+            runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("sxsbsxs", "bili-and-yt-download") } }
+                .onSuccess { release ->
+                    latestAppRelease = release
+                    val skipped = prefs.getString("skipped_version", null)
+                    showAppUpdatePrompt = isVersionNewer(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME) && skipped != release.tag
+                }
+        }
+    }
     var selectedLicenseAsset by remember { mutableStateOf("THIRD_PARTY_NOTICES.md") }
     val thirdPartyLicenseChoices = remember {
         listOf(
@@ -214,7 +229,7 @@ fun SettingsScreen(
 
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (page == null) {
                 OutlinedTextField(
@@ -585,7 +600,7 @@ fun SettingsScreen(
                                 singleLine = true
                             )
                         }
-                                                SettingsGroup("YouTube 网络连接（应用内代理）") {
+                                                SettingsGroup("YouTube 网络连接") {
                             OutlinedTextField(
                                 value = proxyDraft,
                                 onValueChange = {
@@ -617,7 +632,7 @@ fun SettingsScreen(
                                 steps = 0
                             )
                             Text(
-                                "限制 YouTube 与其他 yt-dlp 任务的启动频率；单个视频的分段下载不受影响。",
+                                "限制 YouTube 任务的启动频率；对单个视频任务无效。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1137,14 +1152,14 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            SettingsSwitchRow("SponsorBlock 章节处理", "请求 yt-dlp SponsorBlock 集成；不保证每个视频均有标记。",
+                            SettingsSwitchRow("SponsorBlock 章节处理", "标记社区识别的广告、自我推广和片头片尾片段。",
                                 youtubeSettings.sponsorBlock) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
                             }
                             val sponsorCategories = listOf(
-                                "sponsor" to "赞助",
+                                "sponsor" to "广告",
                                 "selfpromo" to "自我推广",
-                                "interaction" to "互动提醒",
+                                "interaction" to "关注引导",
                                 "intro" to "片头",
                                 "outro" to "片尾",
                                 "preview" to "预览",
@@ -1509,7 +1524,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("临时文件管理") {
                             Text(
-                                "只清理失败/取消任务残留的分片，以及七天以上且不属于活动或暂停任务的孤儿临时文件。不会删除已完成媒体或可恢复的断点。",
+                                "只清理失败或取消任务残留的分片，以及七天以上且不属于活动或暂停任务的无主残留文件。不会删除已完成媒体或可恢复的断点。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1609,6 +1624,35 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(20.dp))
             }
+        }
+        if (showAppUpdatePrompt && latestAppRelease != null) {
+            val release = latestAppRelease!!
+            AlertDialog(
+                onDismissRequest = { showAppUpdatePrompt = false },
+                title = { Text("发现应用更新") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("新版本：${release.tag} · 当前版本：${com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME}")
+                        if (release.notes.isNotBlank()) Text(release.notes.take(900), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showAppUpdatePrompt = false
+                        uriHandler.openUri(release.url)
+                    }) { Text("查看更新") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("skipped_version", release.tag).apply()
+                            showAppUpdatePrompt = false
+                        }) { Text("跳过此版本") }
+                        TextButton(onClick = { showAppUpdatePrompt = false }) { Text("稍后") }
+                    }
+                }
+            )
         }
         pendingCookieBackup?.let { backup ->
             AlertDialog(
@@ -1715,7 +1759,7 @@ private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Un
         color = Color.Transparent
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1749,12 +1793,12 @@ private fun SettingsSectionTitle(title: String) {
 
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
+            Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp), content = content)
         }
     }
 }
