@@ -28,13 +28,14 @@ class YoutubeAccountProfileService(
                 domain == "youtube.com" || domain.endsWith(".youtube.com")
             }
             .filter { it.expiresEpochSeconds == 0L || it.expiresEpochSeconds > System.currentTimeMillis() / 1000L }
-        val cookieHeader = cookies.distinctBy { it.name }.joinToString("; ") { it.name + "=" + it.value }
-        if (cookieHeader.isBlank()) return null
+        val homepageUrl = "https://music.youtube.com/".toHttpUrl()
+        val homepageCookieHeader = cookieHeaderFor(cookies, homepageUrl)
+        if (homepageCookieHeader.isBlank()) return null
 
         val homepage = Request.Builder()
-            .url("https://music.youtube.com/")
+            .url(homepageUrl)
             .header("User-Agent", USER_AGENT)
-            .header("Cookie", cookieHeader)
+            .header("Cookie", homepageCookieHeader)
             .get().build()
         val html = client.newCall(homepage).execute().use { response ->
             if (!response.isSuccessful) return null
@@ -46,8 +47,16 @@ class YoutubeAccountProfileService(
             .find(html)?.groupValues?.getOrNull(1) ?: "1.20261201.01.00"
 
         val origin = "https://music.youtube.com"
+        val accountUrl = "$origin/youtubei/v1/account/account_menu?key=$apiKey"
+        val accountHttpUrl = accountUrl.toHttpUrl()
+        val accountCookieHeader = cookieHeaderFor(cookies, accountHttpUrl)
         val sapisid = sequenceOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
-            .mapNotNull { name -> cookies.firstOrNull { it.name == name }?.value }
+            .mapNotNull { name ->
+                cookies.filter { it.name == name }
+                    .filter { cookieMatches(it, accountHttpUrl) }
+                    .maxByOrNull { it.path.length }
+                    ?.value
+            }
             .firstOrNull()
         val authorization = sapisid?.let { value ->
             val timestamp = System.currentTimeMillis() / 1000L
@@ -72,11 +81,11 @@ class YoutubeAccountProfileService(
             ).toString()
             .toRequestBody("application/json; charset=utf-8".toMediaType())
         val request = Request.Builder()
-            .url("$origin/youtubei/v1/account/account_menu?key=$apiKey")
+            .url(accountUrl)
             .header("User-Agent", USER_AGENT)
             .header("Origin", origin)
             .header("Referer", "$origin/")
-            .header("Cookie", cookieHeader)
+            .header("Cookie", accountCookieHeader)
             .header("X-Goog-Api-Key", apiKey)
             .header("X-Goog-AuthUser", "0")
             .header("X-Origin", origin)
@@ -101,6 +110,33 @@ class YoutubeAccountProfileService(
                 ?.takeIf { it.startsWith("https://") }
             YoutubeAccountProfile(name, handle, avatar)
         }
+    }
+
+    private fun cookieHeaderFor(
+        cookies: List<NetscapeCookie>,
+        url: okhttp3.HttpUrl
+    ): String = cookies
+        .filter { cookieMatches(it, url) }
+        .sortedByDescending { it.path.length }
+        .distinctBy { it.name }
+        .joinToString("; ") { it.name + "=" + it.value }
+
+    private fun cookieMatches(cookie: NetscapeCookie, url: okhttp3.HttpUrl): Boolean {
+        val domain = cookie.domain.trimStart('.').lowercase()
+        val host = url.host.lowercase()
+        val domainMatches = if (cookie.includeSubdomains || cookie.domain.startsWith(".")) {
+            host == domain || host.endsWith(".$domain")
+        } else {
+            host == domain
+        }
+        val requestPath = url.encodedPath.ifBlank { "/" }
+        val cookiePath = cookie.path.ifBlank { "/" }
+        val pathMatches = requestPath == cookiePath ||
+            (requestPath.startsWith(cookiePath) &&
+                (cookiePath.endsWith("/") || requestPath.getOrNull(cookiePath.length) == '/'))
+        val notExpired = cookie.expiresEpochSeconds == 0L ||
+            cookie.expiresEpochSeconds > System.currentTimeMillis() / 1000L
+        return domainMatches && pathMatches && (!cookie.secure || url.isHttps) && notExpired
     }
 
     private companion object {
