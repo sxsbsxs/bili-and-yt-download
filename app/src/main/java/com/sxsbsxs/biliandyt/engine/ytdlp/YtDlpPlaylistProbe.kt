@@ -4,11 +4,14 @@ import android.content.Context
 import com.chaquo.python.Python
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
+import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -23,8 +26,6 @@ class YtDlpPlaylistProbe(
     private val appContext = context.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
     private val youtubeCookieProfiles = YoutubeCookieProfileStore(appContext)
-
-    private companion object { const val MAX_FORMAT_PREFETCH = 100 }
 
     suspend fun probe(url: String): YtDlpPlaylistInfo {
         require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
@@ -122,38 +123,44 @@ class YtDlpPlaylistProbe(
             val result = YtDlpPlaylistParser.parse(JSONObject(json), fallbackUrl)
             // Flat playlist entries do not contain format IDs. Probe each item independently
             // before queueing so one unavailable quality on one video cannot break the batch.
-            val enrichedEntries = result.entries.mapIndexed { index, entry ->
-                if (index >= MAX_FORMAT_PREFETCH) return@mapIndexed entry
-                try {
-                    val rawEntry = ydl.callAttr("extract_info", entry.webpageUrl, false) ?: return@mapIndexed entry
-                    val safeEntry = ydl.callAttr("sanitize_info", rawEntry)
-                    val entryJson = python.getModule("json").callAttr("dumps", safeEntry).toString()
-                    val formats = YtDlpFormatParser.parse(JSONObject(entryJson))
-                    val choices = YtDlpFormatChoices.from(formats)
-                    val choice = if (settings.downloadMode == com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings.AUDIO_ONLY) {
-                        choices.firstOrNull {
-                            it.kind == com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
-                        }
+            val enrichedEntries = mutableListOf<YtDlpPlaylistEntry>()
+            for ((_, entry) in result.entries.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                val enrichedEntry = try {
+                    val rawEntry = ydl.callAttr("extract_info", entry.webpageUrl, false)
+                    if (rawEntry == null) {
+                        entry
                     } else {
-                        choices.firstOrNull {
-                            it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
-                        } ?: choices.firstOrNull()
-                    }
-                    if (choice == null) entry else entry.copy(
-                        formatSelector = choice.selector,
-                        formatSummary = choice.displayName,
-                        formatOptions = choices.map {
-                            com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistFormatOption(
-                                selector = it.selector,
-                                label = it.displayName,
-                                detail = it.detail
-                            )
+                        val safeEntry = ydl.callAttr("sanitize_info", rawEntry)
+                        val entryJson = python.getModule("json").callAttr("dumps", safeEntry).toString()
+                        val formats = YtDlpFormatParser.parse(JSONObject(entryJson))
+                        val choices = YtDlpFormatChoices.from(formats)
+                        val choice = if (settings.downloadMode == com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings.AUDIO_ONLY) {
+                            choices.firstOrNull {
+                                it.kind == com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                            }
+                        } else {
+                            choices.firstOrNull {
+                                it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                            } ?: choices.firstOrNull()
                         }
-                    )
+                        if (choice == null) entry else entry.copy(
+                            formatSelector = choice.selector,
+                            formatSummary = choice.displayName,
+                            formatOptions = choices.map {
+                                com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistFormatOption(
+                                    selector = it.selector,
+                                    label = it.displayName,
+                                    detail = it.detail
+                                )
+                            }
+                        )
+                    }
                 } catch (failure: Exception) {
                     if (failure is java.util.concurrent.CancellationException) throw failure
                     entry
                 }
+                enrichedEntries += enrichedEntry
             }
             val enriched = result.copy(entries = enrichedEntries)
             if (searchQuery != null) {
