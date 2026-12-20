@@ -44,7 +44,7 @@ private enum class SettingsPage(val title: String, val subtitle: String, val ico
     PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
     FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Folder),
     ADVANCED("高级解析", "YouTube 客户端、QuickJS/EJS、PO Token 与 Extractor 参数", Icons.Outlined.Tune),
-    APPEARANCE("外观与交互", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
+    APPEARANCE("外观", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
     UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Update),
     ABOUT("关于", "项目、引擎和许可信息", Icons.Outlined.Info)
 }
@@ -158,7 +158,7 @@ fun SettingsScreen(
                 when (page) {
                     SettingsPage.ACCOUNTS -> {
                         SettingsGroup("Bilibili") {
-                            AccountStatusRow("登录状态", if (biliCookieSaved) "已保存" else "未登录", biliCookieSaved)
+                            AccountStatusRow("登录状态", if (biliCookieSaved) "已保存 Cookie" else "未登录", biliCookieSaved)
                             Text("使用手机客户端扫描二维码登录。登录凭证经过 Android Keystore 加密后保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -172,7 +172,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("YouTube") {
-                            AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存" else "未登录", youtubeCookieSaved)
+                            AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存 Cookie" else "未登录", youtubeCookieSaved)
                             Text("使用内置 WebView 登录 Google / YouTube。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；Cookie 内容使用 Android Keystore 加密。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -508,9 +508,25 @@ fun SettingsScreen(
                             }
                             var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
                             var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
-                            OutlinedTextField(rate, { rate = it }, modifier = Modifier.fillMaxWidth(),
+                            OutlinedTextField(rate, {
+                                rate = it
+                                runCatching {
+                                    YoutubeSettingsValidation.normalizeRate(it)
+                                    YoutubeSettingsValidation.normalizeBuffer(buffer)
+                                }.onSuccess {
+                                    onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
+                                }
+                            }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("YouTube 下载速度上限") }, placeholder = { Text("例如 2M，不限速留空") }, singleLine = true)
-                            OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
+                            OutlinedTextField(buffer, {
+                                buffer = it
+                                runCatching {
+                                    YoutubeSettingsValidation.normalizeRate(rate)
+                                    YoutubeSettingsValidation.normalizeBuffer(it)
+                                }.onSuccess {
+                                    onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
+                                }
+                            }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("YouTube 接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
                         }
                     }
