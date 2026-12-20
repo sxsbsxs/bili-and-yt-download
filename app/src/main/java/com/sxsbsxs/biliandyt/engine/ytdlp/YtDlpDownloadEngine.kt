@@ -89,11 +89,7 @@ class YtDlpDownloadEngine(
         } else {
             settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY
         }
-        val configuredTemplate = if (audioOnlyOutput) {
-            settings.youtubeAudioOutputTemplate
-        } else {
-            settings.youtubeOutputTemplate
-        }
+        val configuredTemplate = settings.youtubeOutputTemplate
         val mediaTemplate = com.sxsbsxs.biliandyt.storage.FileNameTemplate
             .toYtDlpTemplate(configuredTemplate)
         val outputSegments = buildList {
