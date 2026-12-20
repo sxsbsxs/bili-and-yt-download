@@ -137,8 +137,10 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
         }
         appUpdateCheckFinished = true
     }
-    LaunchedEffect(context, appUpdateCheckFinished, showUpdateDialog, installingUpdate) {
-        if (!appUpdateCheckFinished || showUpdateDialog || installingUpdate) return@LaunchedEffect
+    LaunchedEffect(context, appUpdateCheckFinished, showUpdateDialog, installingUpdate, latestRelease) {
+        if (!appUpdateCheckFinished || showUpdateDialog || installingUpdate ||
+            (latestRelease != null && isNewerAppVersion(latestRelease.version, BuildConfig.VERSION_NAME))
+        ) return@LaunchedEffect
         val prefs = context.getSharedPreferences("ytdlp_update_check", android.content.Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("last_check_ms", 0L) >= 24L * 60L * 60L * 1000L) {
