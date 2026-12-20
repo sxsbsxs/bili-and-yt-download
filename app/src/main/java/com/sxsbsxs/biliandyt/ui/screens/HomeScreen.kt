@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
@@ -25,7 +26,7 @@ fun HomeScreen(url:String,onUrlChange:(String)->Unit,onAdd:()->Unit,recentTasks:
   item{
    ElevatedCard(shape=MaterialTheme.shapes.large,colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface)){
     Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-     OutlinedTextField(value=url,onValueChange=onUrlChange,modifier=Modifier.fillMaxWidth(),placeholder={Text("粘贴视频链接、分享文案或 BV / av 号")},minLines=2,maxLines=4,textStyle=MaterialTheme.typography.bodyMedium.copy(fontFamily=FontFamily.Monospace),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),shape=MaterialTheme.shapes.medium,trailingIcon={if(url.isNotEmpty())IconButton(onClick={onUrlChange("")}){Icon(Icons.Outlined.Close,contentDescription="清空链接")}})
+     OutlinedTextField(value=url,onValueChange=onUrlChange,modifier=Modifier.fillMaxWidth(),placeholder={Text("粘贴视频链接、分享文案或 BV / av 号")},minLines=2,maxLines=4,textStyle=MaterialTheme.typography.bodyMedium.copy(fontFamily=FontFamily.Monospace,lineBreak=LineBreak.Simple),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),shape=MaterialTheme.shapes.medium,trailingIcon={if(url.isNotEmpty())IconButton(onClick={onUrlChange("")}){Icon(Icons.Outlined.Close,contentDescription="清空链接")}})
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
       OutlinedButton(onClick={clipboard.getText()?.text?.let(onUrlChange)?:Unit},modifier=Modifier.weight(1f).height(48.dp),shape=MaterialTheme.shapes.medium){Text("粘贴链接")}
       PrimaryButton("解析并下载",onAdd,modifier=Modifier.weight(1.35f).height(48.dp),enabled=links.isNotEmpty())
