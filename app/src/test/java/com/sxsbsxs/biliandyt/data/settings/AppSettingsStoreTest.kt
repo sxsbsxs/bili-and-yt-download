@@ -128,6 +128,100 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun importsActualYtdlnisSettingsBackupArray() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        val backup = """{
+            "settings": [
+                {"key":"concurrent_downloads","value":"4","type":"Integer"},
+                {"key":"concurrent_fragments","value":"25","type":"Integer"},
+                {"key":"metered_networks","value":"true","type":"Boolean"},
+                {"key":"use_cookies","value":"false","type":"Boolean"},
+                {"key":"force_ipv4","value":"true","type":"Boolean"},
+                {"key":"proxy","value":"socks5://127.0.0.1:1080","type":"String"},
+                {"key":"aria2","value":"true","type":"Boolean"},
+                {"key":"retries","value":"17","type":"String"},
+                {"key":"fragment_retries","value":"9","type":"String"},
+                {"key":"embed_metadata","value":"false","type":"Boolean"},
+                {"key":"use_sponsorblock","value":"true","type":"Boolean"},
+                {"key":"file_name_template","value":"%(title).120B","type":"String"},
+                {"key":"write_subtitles","value":"true","type":"Boolean"},
+                {"key":"subs_lang","value":"en,zh-Hans","type":"String"}
+            ]
+        }"""
+        val count = store.importSettingsJson(backup)
+        assertEquals(14, count)
+        val saved = store.youtubeSettings.first()
+        assertEquals(4, saved.maxConcurrentDownloads)
+        assertEquals(25, saved.maxConcurrentConnections)
+        assertFalse(saved.wifiOnly)
+        assertFalse(saved.useCookies)
+        assertTrue(saved.forceIpv4)
+        assertEquals("socks5://127.0.0.1:1080", saved.proxy)
+        assertTrue(saved.useAria2c)
+        assertEquals(17, saved.retries)
+        assertEquals(9, saved.fragmentRetries)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.sponsorBlock)
+        assertEquals("%(title).120B", saved.youtubeOutputTemplate)
+        assertTrue(saved.writeSubtitles)
+        assertEquals("en,zh-Hans", saved.subtitleLanguages)
+    }
+
+    @Test
+    fun importsSealStylePreferenceMap() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        store.importSettingsJson(
+            """{
+                "settings": {
+                    "concurrent_fragments": 16,
+                    "extract_audio": true,
+                    "create_thumbnail": true,
+                    "aria2c": true,
+                    "rate_limit": true,
+                    "max_rate": "2M",
+                    "proxy": true,
+                    "proxy_url": "https://127.0.0.1:8443",
+                    "cookies": false,
+                    "force_ipv4": true,
+                    "embed_metadata": false,
+                    "embed_subtitle": true,
+                    "keep_subtitle": true,
+                    "subtitle": true,
+                    "sub_lang": "en,zh-Hans",
+                    "auto_subtitle": true,
+                    "output_template": "%(title).140B",
+                    "download_archive": true,
+                    "restrict_filenames": true,
+                    "sponsorblock": true,
+                    "merge_to_mkv": true
+                }
+            }"""
+        )
+        val saved = store.youtubeSettings.first()
+        assertEquals(16, saved.maxConcurrentConnections)
+        assertEquals(YoutubeDownloadSettings.AUDIO_ONLY, saved.downloadMode)
+        assertTrue(saved.writeThumbnail)
+        assertTrue(saved.useAria2c)
+        assertEquals("2M", saved.rateLimit)
+        assertEquals("https://127.0.0.1:8443", saved.proxy)
+        assertFalse(saved.useCookies)
+        assertTrue(saved.forceIpv4)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.embedSubtitles)
+        assertTrue(saved.keepSubtitleFiles)
+        assertTrue(saved.writeSubtitles)
+        assertEquals("en,zh-Hans", saved.subtitleLanguages)
+        assertTrue(saved.writeAutoSubtitles)
+        assertEquals("%(title).140B", saved.youtubeOutputTemplate)
+        assertTrue(saved.downloadArchive)
+        assertTrue(saved.restrictFilenames)
+        assertTrue(saved.sponsorBlock)
+        assertEquals("mkv", saved.container)
+    }
+
+    @Test
     fun portableBackupDoesNotExportStoredPoTokens() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = AppSettingsStore(context)
