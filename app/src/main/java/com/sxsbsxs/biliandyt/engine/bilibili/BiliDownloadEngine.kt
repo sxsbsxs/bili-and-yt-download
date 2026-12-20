@@ -70,6 +70,13 @@ class BiliDownloadEngine(
         val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls)
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
+        if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY && playUrl.dashAudio != null) {
+            val result = downloadDashAudioOnly(
+                task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
+            )
+            saveSidecars(video, result.outputPath, directory, settings)
+            return@withContext result
+        }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
             val result = downloadDashAndMux(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
@@ -237,6 +244,71 @@ class BiliDownloadEngine(
         throw IllegalStateException("B站没有返回可用的DASH视频+音频轨道或DURL媒体流")
     }
 
+    private suspend fun downloadDashAudioOnly(
+        task: DownloadTask,
+        video: Video,
+        playUrl: PlayUrl,
+        directory: File,
+        maxConnections: Int,
+        maxRetries: Int,
+        settings: YoutubeDownloadSettings,
+        onProgress: suspend (EngineProgress) -> Unit
+    ): EngineResult {
+        val audioTrack = requireNotNull(playUrl.dashAudio)
+        val requestedFormat = settings.audioFormat.lowercase().takeIf {
+            it in YoutubeDownloadSettings.audioFormats
+        } ?: "m4a"
+        val output = uniqueOutputFile(
+            directory,
+            buildFileName(video.title, video.aid, requestedFormat, settings, audioOnly = true),
+            task.id
+        )
+        val source = File(directory, task.id + ".audio-only.m4s.part")
+        resumableDownloader.download(
+            urls = audioTrack.urls,
+            target = source,
+            expectedBytes = audioTrack.size,
+            referer = video.referer,
+            baseOffset = 0L,
+            totalBytes = audioTrack.size.takeIf { it > 0L },
+            onProgress = onProgress,
+            maxConnections = maxConnections,
+            maxRetries = maxRetries
+        )
+        val codec = when (requestedFormat) {
+            "mp3" -> "libmp3lame"
+            "opus" -> "libopus"
+            "wav" -> "pcm_s16le"
+            "flac" -> "flac"
+            else -> "aac"
+        }
+        val arguments = buildList {
+            addAll(listOf("-y", "-i", source.absolutePath, "-vn"))
+            if (settings.convertAudioFormat) {
+                addAll(listOf("-c:a", codec))
+                if (requestedFormat == "mp3") addAll(listOf("-b:a", settings.audioQuality + "k"))
+                if (requestedFormat == "m4a") addAll(listOf("-f", "ipod"))
+            } else {
+                addAll(listOf("-c:a", "copy"))
+            }
+            add(output.absolutePath)
+        }.toTypedArray()
+        onProgress(EngineProgress(source.length(), audioTrack.size.takeIf { it > 0L }, 0L, phase = EnginePhase.MERGING))
+        val session = try {
+            executeFfmpegCancellable(arguments)
+        } catch (cancelled: CancellationException) {
+            output.delete()
+            throw cancelled
+        }
+        if (!ReturnCode.isSuccess(session.returnCode)) {
+            output.delete()
+            throw IllegalStateException("B站音频转换失败：" + (session.failStackTrace ?: session.returnCode))
+        }
+        check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效音频文件" }
+        onProgress(EngineProgress(source.length(), audioTrack.size.takeIf { it > 0L } ?: source.length(), 0L, 100f))
+        return EngineResult(output.absolutePath)
+    }
+
     private suspend fun downloadDashAndMux(
         task: DownloadTask,
         video: Video,
@@ -396,13 +468,15 @@ class BiliDownloadEngine(
         title: String,
         aid: Long,
         extension: String = "mp4",
-        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+        settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings,
+        audioOnly: Boolean = false
     ): String {
         val safeExtension = extension.lowercase().takeIf {
             it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv")
         } ?: "mp4"
         val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-            template = settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" },
+            template = (if (audioOnly) settings.biliAudioNameTemplate else settings.biliMixedNameTemplate)
+                .ifBlank { if (audioOnly) "音频-{视频标题}-{分P标题}" else "{视频标题}-{分P标题}" },
             context = com.sxsbsxs.biliandyt.storage.FileNameContext(
                 title = title,
                 part = "",
