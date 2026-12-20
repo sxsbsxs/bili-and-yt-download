@@ -40,7 +40,8 @@ object YtDlpRuntimeUpdater {
         val current = runCatching {
             JSONObject(installedManifest.readText())
         }.getOrNull()
-        if (current?.optString("yt_dlp") == ytDlp.version &&
+        if (current != null &&
+            current.optString("yt_dlp") == ytDlp.version &&
             current.optString("yt_dlp_ejs") == ejs.version
         ) {
             return YtDlpRuntimeUpdateResult(ytDlp.version, ejs.version, false)
@@ -132,6 +133,9 @@ object YtDlpRuntimeUpdater {
         try {
             check(connection.responseCode in 200..299) {
                 "下载 ${metadata.packageName} 失败：HTTP ${connection.responseCode}"
+            }
+            check(connection.url.toString().startsWith("https://files.pythonhosted.org/")) {
+                "${metadata.packageName} wheel 下载发生了不安全跳转。"
             }
             val length = connection.contentLengthLong
             require(length in 1..MAX_WHEEL_BYTES) { "${metadata.packageName} wheel 大小无效。" }
