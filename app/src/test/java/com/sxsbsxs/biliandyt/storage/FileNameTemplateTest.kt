@@ -51,9 +51,9 @@ class FileNameTemplateTest {
     @Test
     fun convertsLegacyYtDlpTemplateToSharedTokens() {
         assertEquals(
-            "{title}-{uploader}-{part}-{quality}-{date}-{id}",
+            "{title}-{uploader}-{part}-{index}-{quality}-{date}-{id}",
             FileNameTemplate.fromYtDlpTemplate(
-                "%(title).150B-%(uploader).80B-%(playlist_index)02d-%(height)sp-%(upload_date)s-%(id)s"
+                "%(title).150B-%(uploader).80B-%(playlist_title).100B-%(playlist_index)02d-%(height)sp-%(upload_date)s-%(id)s"
             )
         )
     }
