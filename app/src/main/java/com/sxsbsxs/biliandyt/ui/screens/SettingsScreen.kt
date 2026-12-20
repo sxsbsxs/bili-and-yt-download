@@ -96,6 +96,7 @@ fun SettingsScreen(
     onYoutubeCookieImported: () -> Unit,
     onClearYoutubeCookie: () -> Unit,
     biliCookieSaved: Boolean,
+    biliAccountName: String? = null,
     onBiliLogin: () -> Unit,
     onClearBiliCookie: () -> Unit,
     onCleanupTemporaryFiles: () -> Unit
@@ -269,6 +270,10 @@ fun SettingsScreen(
                     SettingsPage.ACCOUNTS -> {
                         SettingsGroup("Bilibili") {
                             AccountStatusRow("登录状态", if (biliCookieSaved) "已保存 Cookie" else "未登录", biliCookieSaved)
+                            if (biliCookieSaved && !biliAccountName.isNullOrBlank()) {
+                                Text("当前账号：$biliAccountName", style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                            }
                             Text("使用手机客户端扫描二维码登录。登录凭证经过 Android Keystore 加密后保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
