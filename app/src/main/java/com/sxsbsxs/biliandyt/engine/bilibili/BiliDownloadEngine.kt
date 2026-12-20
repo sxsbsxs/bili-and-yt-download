@@ -416,6 +416,7 @@ class BiliDownloadEngine(
                         "-map", "0:v:0", "-map", "1:a:0"
                     )
                 )
+                addAll(containerCodecArguments(outputExtension))
                 if (outputExtension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
                 add(output.absolutePath)
             }.toTypedArray()
@@ -596,10 +597,20 @@ class BiliDownloadEngine(
             addAll(listOf(
                 "-y", "-i", videoFile.absolutePath,
                 "-vf", "ass='$filterPath'",
-                "-map", "0:v:0", "-map", "0:a?",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                "-pix_fmt", "yuv420p", "-c:a", "copy"
+                "-map", "0:v:0", "-map", "0:a?"
             ))
+            addAll(
+                when (extension) {
+                    "webm" -> listOf(
+                        "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "4",
+                        "-crf", "32", "-b:v", "0", "-pix_fmt", "yuv420p",
+                        "-c:a", "libopus", "-b:a", "128k"
+                    )
+                    "wmv" -> listOf("-c:v", "wmv2", "-b:v", "2500k", "-pix_fmt", "yuv420p", "-c:a", "wmav2", "-b:a", "160k")
+                    "mpg" -> listOf("-c:v", "mpeg2video", "-q:v", "4", "-pix_fmt", "yuv420p", "-c:a", "mp2", "-b:a", "192k", "-f", "mpeg")
+                    else -> listOf("-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "copy")
+                }
+            )
             if (extension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
             add(temporary.absolutePath)
         }.toTypedArray()
