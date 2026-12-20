@@ -51,6 +51,8 @@ import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRuntimeUpdater
+import com.sxsbsxs.biliandyt.ui.AppUpdateAsset
+import com.sxsbsxs.biliandyt.ui.AppUpdateInstaller
 import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import java.util.UUID
 import com.sxsbsxs.biliandyt.ui.theme.*
@@ -115,6 +117,7 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
     var checkingAppUpdate by remember { mutableStateOf(false) }
+    var installingAppUpdate by remember { mutableStateOf(false) }
     var checkingYtDlpUpdate by remember { mutableStateOf(false) }
     var installingYtDlpUpdate by remember { mutableStateOf(false) }
     var appUpdateMessage by remember { mutableStateOf("尚未检查") }
@@ -1668,8 +1671,39 @@ fun SettingsScreen(
                                 if (isVersionNewer(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)) {
                                     InfoRow("最新版本", release.tag)
                                     if (release.notes.isNotBlank()) Text(release.notes.take(900), style = MaterialTheme.typography.bodySmall)
+                                    if (release.apkAsset != null) {
+                                        OutlinedButton(
+                                            enabled = !installingAppUpdate,
+                                            onClick = {
+                                                scope.launch {
+                                                    installingAppUpdate = true
+                                                    appUpdateMessage = "正在下载并校验 APK…"
+                                                    runCatching {
+                                                        withContext(Dispatchers.IO) {
+                                                            AppUpdateInstaller.downloadVerified(context, release.apkAsset)
+                                                        }
+                                                    }.onSuccess { apk ->
+                                                        runCatching { AppUpdateInstaller.launchInstaller(context, apk) }
+                                                            .onSuccess { launched ->
+                                                                appUpdateMessage = if (launched) "APK 校验通过，已打开 Android 系统安装程序。"
+                                                                    else "请先允许此应用安装未知应用，然后返回并重新点击安装。"
+                                                            }
+                                                            .onFailure { appUpdateMessage = "无法启动系统安装程序：" + (it.message ?: "未知错误") }
+                                                    }.onFailure { appUpdateMessage = "更新失败：" + (it.message ?: "下载或校验失败") }
+                                                    installingAppUpdate = false
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            if (installingAppUpdate) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                            else Text("下载并安装新版本")
+                                        }
+                                    } else {
+                                        Text("此 Release 未提供带 SHA-256 校验值的 APK，已禁用自动安装。", style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
-                                TextButton(onClick = { uriHandler.openUri(release.url) }, modifier = Modifier.fillMaxWidth()) { Text("查看发行说明与 APK") }
+                                TextButton(onClick = { uriHandler.openUri(release.url) }, modifier = Modifier.fillMaxWidth()) { Text("查看发行说明") }
                             }
                         }
                         SettingsGroup("yt-dlp 组件") {
@@ -1947,7 +1981,12 @@ private fun FlowRowCompat(content: @Composable FlowRowScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
-private data class GitHubReleaseInfo(val tag: String, val url: String, val notes: String)
+private data class GitHubReleaseInfo(
+    val tag: String,
+    val url: String,
+    val notes: String,
+    val apkAsset: AppUpdateAsset? = null
+)
 
 private fun fetchLatestGitHubRelease(owner: String, repository: String): GitHubReleaseInfo {
     val endpoint = URL("https://api.github.com/repos/" + owner + "/" + repository + "/releases/latest")
@@ -1965,7 +2004,38 @@ private fun fetchLatestGitHubRelease(owner: String, repository: String): GitHubR
         val tag = json.optString("tag_name").trim()
         val url = json.optString("html_url").trim()
         require(tag.isNotBlank() && url.startsWith("https://github.com/")) { "GitHub 未返回有效的 Release 信息" }
-        return GitHubReleaseInfo(tag, url, json.optString("body").trim())
+        val assets = json.optJSONArray("assets")
+        var apkAsset: AppUpdateAsset? = null
+        if (assets != null) {
+            val apk = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+                .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
+            val manifest = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
+                .firstOrNull { it.optString("name").equals("SHA256SUMS.txt", ignoreCase = true) }
+            if (apk != null && manifest != null) {
+                val manifestUrl = manifest.optString("browser_download_url")
+                val manifestConnection = URL(manifestUrl).openConnection() as HttpURLConnection
+                try {
+                    manifestConnection.connectTimeout = 12_000
+                    manifestConnection.readTimeout = 15_000
+                    manifestConnection.setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+                    if (manifestConnection.responseCode in 200..299) {
+                        val sums = manifestConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val apkName = apk.optString("name")
+                        val digest = sums.lineSequence().mapNotNull { line ->
+                            val match = Regex("^([a-fA-F0-9]{64})\\s+\\*?(.+)$").matchEntire(line.trim())
+                            match?.takeIf { it.groupValues[2] == apkName }?.groupValues?.get(1)
+                        }.firstOrNull()
+                        val downloadUrl = apk.optString("browser_download_url")
+                        if (!digest.isNullOrBlank() && downloadUrl.startsWith("https://github.com/")) {
+                            apkAsset = AppUpdateAsset(downloadUrl, apkName, digest)
+                        }
+                    }
+                } finally {
+                    manifestConnection.disconnect()
+                }
+            }
+        }
+        return GitHubReleaseInfo(tag, url, json.optString("body").trim(), apkAsset)
     } finally { connection.disconnect() }
 }
 
