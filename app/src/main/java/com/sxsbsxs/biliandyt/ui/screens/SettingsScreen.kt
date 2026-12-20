@@ -811,7 +811,7 @@ fun SettingsScreen(
                                     onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
                                 }
                             }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("YouTube 下载速度上限") }, placeholder = { Text("例如 2M，不限速留空") }, singleLine = true)
+                                label = { Text("全局下载速度上限") }, placeholder = { Text("例如 2M；同时限制 Bilibili 和 YouTube；留空不限速") }, singleLine = true)
                             OutlinedTextField(buffer, {
                                 buffer = it
                                 runCatching {
