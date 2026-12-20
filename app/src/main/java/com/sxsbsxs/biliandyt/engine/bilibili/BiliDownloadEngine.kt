@@ -496,11 +496,11 @@ class BiliDownloadEngine(
 
         fun persistSidecar(file: File) {
             if (!file.isFile) return
-            if (selectedTree == null && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
             runCatching {
                 if (selectedTree != null) {
                     SafDownloadStorage.copyIntoTree(appContext, selectedTree, file)
                 } else {
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
                     MediaStoreDownloadStorage.copyIntoDownloads(appContext, file)
                 }
                 file.delete()
