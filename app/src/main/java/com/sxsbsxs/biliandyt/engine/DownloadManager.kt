@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.engine
 
 import android.content.Context
+import android.net.Uri
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -21,6 +22,7 @@ import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliCollectionEntry
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
+import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.net.URI
@@ -358,6 +360,9 @@ class DownloadManager(
             }
             if (file.exists() && (!file.isFile || !file.delete())) {
                 throw IllegalStateException("无法删除下载文件")
+            }
+            settingsStore.downloadTreeUri.first()?.let { treeUri ->
+                SafDownloadStorage.deleteByName(appContext, Uri.parse(treeUri), file.name)
             }
         }
         repository.delete(id)
