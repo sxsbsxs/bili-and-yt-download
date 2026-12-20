@@ -587,7 +587,7 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = sharedTemplate.contains(token),
                                     onClick = {
-                                        if (!sharedTemplate.contains(token)) applySharedTemplate(sharedTemplate + "-$token")
+                                        if (!sharedTemplate.contains(token)) applySharedTemplate(if (sharedTemplate.isBlank()) token else "$sharedTemplate-$token")
                                     },
                                     label = { Text(label) }
                                 )
