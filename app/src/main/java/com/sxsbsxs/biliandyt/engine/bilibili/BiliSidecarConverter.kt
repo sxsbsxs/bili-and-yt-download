@@ -75,13 +75,13 @@ object BiliSidecarConverter {
         val end = start + duration
         val y = 40 + (index % 18) * 52
         val position = when (mode) {
-            1, 2, 3 -> "{\\\\move(1980,$y,-600,$y)}"
-            5 -> "{\\\\an8\\\\pos(960,$y)}"
-            4 -> "{\\\\an2\\\\pos(960,${1080 - y})}"
-            else -> "{\\\\pos(960,$y)}"
+            1, 2, 3 -> "{\\move(1980,$y,-600,$y)}"
+            5 -> "{\\an8\\pos(960,$y)}"
+            4 -> "{\\an2\\pos(960,${1080 - y})}"
+            else -> "{\\pos(960,$y)}"
         }
         val style = "Default,,0,0,0,,"
-        return "Dialogue: 0,${assTime(start)},${assTime(end)},$style{\\\\c$color\\\\fs$fontSize}$position${assText(rawText)}"
+        return "Dialogue: 0,${assTime(start)},${assTime(end)},$style{\\c$color\\fs$fontSize}$position${assText(rawText)}"
     }
 
     private fun assHeader(title: String) = """
