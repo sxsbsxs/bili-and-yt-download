@@ -34,6 +34,17 @@ object YtDlpRuntimeUpdater {
         } else if (runtimeRoot.exists() && backup.exists()) {
             backup.deleteRecursively()
         }
+        val installedVersion = runCatching {
+            JSONObject(File(runtimeRoot, "runtime-versions.json").readText())
+                .optString("yt_dlp")
+                .takeIf(String::isNotBlank)
+        }.getOrNull()
+        if (installedVersion == null ||
+            compareVersions(installedVersion, YtDlpRunnerPatcher.runtimeVersion) < 0
+        ) {
+            runtimeRoot.deleteRecursively()
+            return false
+        }
         val sitePackages = File(runtimeRoot, "site-packages")
         if (!File(sitePackages, "yt_dlp/__init__.py").isFile) return false
         val builtins = python.getModule("builtins")
@@ -79,11 +90,13 @@ object YtDlpRuntimeUpdater {
     /** Version currently active after the last successful app restart; falls back to the bundled runtime. */
     fun currentVersion(context: Context): String {
         val manifest = File(context.applicationContext.filesDir, "ytdlp-runtime/runtime-versions.json")
-        return runCatching {
+        val installed = runCatching {
             JSONObject(manifest.readText())
                 .optString("yt_dlp")
                 .takeIf(String::isNotBlank)
-        }.getOrNull() ?: YtDlpRunnerPatcher.runtimeVersion
+        }.getOrNull()
+        val bundled = YtDlpRunnerPatcher.runtimeVersion
+        return if (installed != null && compareVersions(installed, bundled) >= 0) installed else bundled
     }
 
     /** Returns the latest yt-dlp version from the same trusted PyPI metadata used by update(). */
@@ -326,6 +339,17 @@ object YtDlpRuntimeUpdater {
                 zip.closeEntry()
             }
         }
+    }
+
+    private fun compareVersions(left: String, right: String): Int {
+        val leftParts = Regex("\\d+").findAll(left).map { it.value.toLongOrNull() ?: 0L }.toList()
+        val rightParts = Regex("\\d+").findAll(right).map { it.value.toLongOrNull() ?: 0L }.toList()
+        for (index in 0 until maxOf(leftParts.size, rightParts.size)) {
+            val leftPart = leftParts.getOrElse(index) { 0L }
+            val rightPart = rightParts.getOrElse(index) { 0L }
+            if (leftPart != rightPart) return leftPart.compareTo(rightPart)
+        }
+        return 0
     }
 
     private fun openHttps(value: String): HttpURLConnection {
