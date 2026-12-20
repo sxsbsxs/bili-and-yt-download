@@ -36,7 +36,7 @@ object SafDownloadStorage {
         val targetUri = DocumentsContract.createDocument(resolver, parentUri, mime, targetName)
             ?: throw IllegalStateException("无法在所选目录创建文件，请检查目录权限。")
         try {
-            resolver.openInputStream(Uri.fromFile(source))?.use { input ->
+            source.inputStream().use { input ->
                 resolver.openOutputStream(targetUri, "w")?.use { output ->
                     input.copyTo(output, DEFAULT_BUFFER_SIZE)
                     output.flush()
