@@ -876,7 +876,13 @@ class AppSettingsStore(private val context: Context) {
         val imported = current.copy(
             maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent", "concurrent_downloads"),
             maxConcurrentConnections = int(current.maxConcurrentConnections, "maxConcurrentConnections", "concurrentFragments", "concurrentFragmentsCount", "fragmentConcurrency", "concurrent_fragments"),
-            wifiOnly = bool(current.wifiOnly, "wifiOnly", "onlyOnWifi", "wifi_only"),
+            wifiOnly = when {
+                source.has("wifiOnly") || source.has("onlyOnWifi") || source.has("wifi_only") ->
+                    bool(current.wifiOnly, "wifiOnly", "onlyOnWifi", "wifi_only")
+                source.has("metered_networks") || source.has("cellular_download") ->
+                    !bool(false, "metered_networks", "cellular_download")
+                else -> current.wifiOnly
+            },
             meteredNetworks = bool(current.meteredNetworks, "meteredNetworks", "allowMeteredNetworks", "metered_networks", "cellular_download"),
             downloadMode = string(
                 current.downloadMode,
@@ -905,8 +911,14 @@ class AppSettingsStore(private val context: Context) {
             preferredYoutubeVideoCodec = string(current.preferredYoutubeVideoCodec, "preferredYoutubeVideoCodec", "videoCodec", "video_codec").lowercase(),
             preferredYoutubeAudioCodec = when (val preferred = value("audio_format_preferred")) {
                 is Number -> if (preferred.toInt() == 1) "opus" else if (preferred.toInt() == 2) "aac" else current.preferredYoutubeAudioCodec
-                is String -> if (preferred == "1") "opus" else if (preferred == "2") "aac" else string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec", "audio_codec")
-                else -> string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec", "audio_codec").lowercase()
+                is String -> when (preferred.lowercase()) {
+                    "1" -> "opus"
+                    "2", "m4a" -> "aac"
+                    else -> string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec", "audio_codec").lowercase()
+                }
+                else -> string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec", "audio_codec").lowercase().let {
+                    if (it == "m4a") "aac" else it
+                }
             },
             formatSortingEnabled = bool(current.formatSortingEnabled, "formatSortingEnabled", "sortFormats", "format_sorting", "use_format_sorting"),
             videoFormatSort = string(current.videoFormatSort, "videoFormatSort", "videoFormatSortOrder"),
@@ -936,7 +948,7 @@ class AppSettingsStore(private val context: Context) {
             writeDescription = bool(current.writeDescription, "writeDescription", "write_description"),
             writeInfoJson = bool(current.writeInfoJson, "writeInfoJson", "writeJson", "disable_write_info_json").let { if (source.has("disable_write_info_json")) !it else it },
             embedThumbnail = bool(current.embedThumbnail, "embedThumbnail", "embedCover", "embed_thumbnail", "video_embed_thumbnail"),
-            embedSubtitles = bool(current.embedSubtitles, "embedSubtitles", "embed_subtitle"),
+            embedSubtitles = bool(current.embedSubtitles, "embedSubtitles", "embed_subtitle", "embed_subtitles"),
             keepSubtitleFiles = when {
                 source.has("keep_subtitle") -> bool(current.keepSubtitleFiles, "keep_subtitle")
                 source.has("no_keep_subs") -> !bool(false, "no_keep_subs")
@@ -951,7 +963,7 @@ class AppSettingsStore(private val context: Context) {
             playerClient = string(current.playerClient, "playerClient", "youtubePlayerClient", "yt_player_client").lowercase(),
             autoPoTokenProvider = bool(current.autoPoTokenProvider, "autoPoTokenProvider", "poTokenProviderEnabled"),
             extractorArgs = string(current.extractorArgs, "extractorArgs", "extractorArguments"),
-            formatSort = string(current.formatSort, "formatSort", "formatSortOrder", "sorting_fields"),
+            formatSort = string(current.formatSort, "formatSort", "formatSortOrder"),
             downloadArchive = bool(current.downloadArchive, "downloadArchive", "useDownloadArchive", "download_archive"),
             fetchPotPolicy = string(current.fetchPotPolicy, "fetchPotPolicy", "poTokenPolicy").lowercase(),
             youtubeOutputTemplate = string(current.youtubeOutputTemplate, "youtubeOutputTemplate", "outputTemplate", "filenameTemplate", "file_name_template", "output_template"),
