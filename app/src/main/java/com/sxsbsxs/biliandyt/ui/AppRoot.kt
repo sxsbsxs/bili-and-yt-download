@@ -802,7 +802,7 @@ private fun fetchLatestAppRelease(): AppRelease {
 }
 
 private fun isNewerAppVersion(candidate: String, current: String): Boolean {
-    fun parts(value: String) = Regex("""\\d+""").findAll(value).take(4).mapNotNull { it.value.toIntOrNull() }.toList()
+    fun parts(value: String) = Regex("""\d+""").findAll(value).take(4).mapNotNull { it.value.toIntOrNull() }.toList()
     val left = parts(candidate)
     val right = parts(current)
     if (left.isEmpty() || right.isEmpty()) return false
