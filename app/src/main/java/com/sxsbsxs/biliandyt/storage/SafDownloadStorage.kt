@@ -23,7 +23,7 @@ object SafDownloadStorage {
         var parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId)
         val segments = relativeDirectory.orEmpty().replace('\\', '/')
             .split('/')
-            .filter(String::isNotBlank)
+            .filter { it.isNotBlank() && it != "." }
         segments.forEach { segment ->
             require(segment != "." && segment != ".." && !segment.contains(':')) {
                 "保存目录包含无效路径片段。"
