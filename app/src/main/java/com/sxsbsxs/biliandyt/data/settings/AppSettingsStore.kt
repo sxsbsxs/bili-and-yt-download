@@ -933,7 +933,7 @@ class AppSettingsStore(private val context: Context) {
             useCookies = bool(current.useCookies, "useCookies", "useCookie", "cookiesEnabled", "use_cookies", "cookies"),
             customUserAgent = string(current.customUserAgent, "customUserAgent", "userAgent", "user_agent_string"),
             downloadDelaySeconds = int(current.downloadDelaySeconds, "downloadDelaySeconds", "sleepInterval"),
-            restrictFilenames = bool(current.restrictFilenames, "restrictFilenames"),
+            restrictFilenames = bool(current.restrictFilenames, "restrictFilenames", "restrict_filenames"),
             retries = int(current.retries, "retries", "retryCount"),
             fragmentRetries = int(current.fragmentRetries, "fragmentRetries", "fragmentRetryCount", "fragment_retries"),
             socketTimeoutSeconds = int(current.socketTimeoutSeconds, "socketTimeoutSeconds", "socketTimeout", "socket_timeout"),
