@@ -837,16 +837,16 @@ class AppSettingsStore(private val context: Context) {
             }
             ?: root
         val current = youtubeSettings.first()
-        var recognized = 0
+        val recognizedKeys = linkedSetOf<String>()
         fun value(vararg names: String): Any? {
             for (name in names) {
                 if (source.has(name) && !source.isNull(name)) {
-                    recognized++
+                    recognizedKeys += name
                     return source.opt(name)
                 }
                 val match = source.keys().asSequence().firstOrNull { it.equals(name, true) }
                 if (match != null && !source.isNull(match)) {
-                    recognized++
+                    recognizedKeys += match
                     return source.opt(match)
                 }
             }
@@ -864,10 +864,10 @@ class AppSettingsStore(private val context: Context) {
 
         root.optJSONObject("app")?.let { app ->
             runCatching { ThemePreference.valueOf(app.optString("theme", ThemePreference.SYSTEM.name)) }
-                .getOrNull()?.let { setTheme(it); recognized++ }
-            if (app.has("dynamicColor")) { setDynamicColor(app.optBoolean("dynamicColor", false)); recognized++ }
-            if (app.has("accent")) { setAccent(app.optString("accent").takeIf { it.isNotBlank() }); recognized++ }
-            if (app.has("defaultQuality")) { setDefaultQuality(app.optString("defaultQuality")); recognized++ }
+                .getOrNull()?.let { setTheme(it); recognizedKeys += "app.theme" }
+            if (app.has("dynamicColor")) { setDynamicColor(app.optBoolean("dynamicColor", false)); recognizedKeys += "app.dynamicColor" }
+            if (app.has("accent")) { setAccent(app.optString("accent").takeIf { it.isNotBlank() }); recognizedKeys += "app.accent" }
+            if (app.has("defaultQuality")) { setDefaultQuality(app.optString("defaultQuality")); recognizedKeys += "app.defaultQuality" }
         }
         val imported = current.copy(
             maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent", "concurrent_downloads"),
@@ -888,18 +888,20 @@ class AppSettingsStore(private val context: Context) {
             audioFormat = string(current.audioFormat, "audioFormat", "audio_format").lowercase(),
             audioQuality = string(current.audioQuality, "audioQuality", "audioBitrate", "audio_quality"),
             convertAudioFormat = bool(current.convertAudioFormat, "convertAudioFormat", "convertAudio", "extractAudio"),
-            preferredVideoFormatId = string(current.preferredVideoFormatId, "preferredVideoFormatId", "videoFormatId", "video_format_id"),
-            preferredAudioFormatId = string(current.preferredAudioFormatId, "preferredAudioFormatId", "audioFormatId", "audio_format_id"),
-            preferredYoutubeVideoCodec = string(current.preferredYoutubeVideoCodec, "preferredYoutubeVideoCodec", "videoCodec").lowercase(),
-            preferredYoutubeAudioCodec = string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec").lowercase(),
+            preferredVideoFormatId = string(current.preferredVideoFormatId, "preferredVideoFormatId", "videoFormatId", "video_format_id", "format_id"),
+            preferredAudioFormatId = string(current.preferredAudioFormatId, "preferredAudioFormatId", "audioFormatId", "audio_format_id", "format_id_audio"),
+            preferredYoutubeVideoCodec = string(current.preferredYoutubeVideoCodec, "preferredYoutubeVideoCodec", "videoCodec", "video_codec").lowercase(),
+            preferredYoutubeAudioCodec = string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec", "audio_codec").lowercase(),
             formatSortingEnabled = bool(current.formatSortingEnabled, "formatSortingEnabled", "sortFormats"),
             videoFormatSort = string(current.videoFormatSort, "videoFormatSort", "videoFormatSortOrder"),
             audioFormatSort = string(current.audioFormatSort, "audioFormatSort", "audioFormatSortOrder"),
-            writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles"),
-            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages"),
-            proxy = string(current.proxy, "proxy", "proxyUrl", "proxy_url").takeIf {
-                bool(true, "proxyEnabled", "proxy_enabled", "proxy") || value("proxy_url") != null || value("proxyUrl") != null
-            } ?: current.proxy,
+            writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles", "write_subtitles", "subtitle"),
+            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages", "subs_lang", "subtitle_language"),
+            proxy = when (val proxyValue = value("proxy")) {
+                is String -> proxyValue
+                is Boolean -> if (proxyValue) string(current.proxy, "proxy_url", "proxyUrl") else ""
+                else -> string(current.proxy, "proxyUrl", "proxy_url")
+            },
             useCookies = bool(current.useCookies, "useCookies", "useCookie", "cookiesEnabled"),
             customUserAgent = string(current.customUserAgent, "customUserAgent", "userAgent"),
             downloadDelaySeconds = int(current.downloadDelaySeconds, "downloadDelaySeconds", "sleepInterval"),
@@ -907,19 +909,21 @@ class AppSettingsStore(private val context: Context) {
             retries = int(current.retries, "retries", "retryCount"),
             fragmentRetries = int(current.fragmentRetries, "fragmentRetries", "fragmentRetryCount"),
             socketTimeoutSeconds = int(current.socketTimeoutSeconds, "socketTimeoutSeconds", "socketTimeout"),
-            rateLimit = string(current.rateLimit, "rateLimit", "limitRate", "limit_rate", "max_rate").takeIf {
-                bool(true, "rateLimitEnabled", "rate_limit") || value("limit_rate") != null || value("max_rate") != null
-            } ?: current.rateLimit,
+            rateLimit = when (val limitValue = value("limit_rate")) {
+                is String -> limitValue
+                is Boolean -> if (limitValue) string(current.rateLimit, "max_rate") else ""
+                else -> string(current.rateLimit, "rateLimit", "limitRate", "max_rate")
+            },
             bufferSize = string(current.bufferSize, "bufferSize"),
-            forceIpv4 = bool(current.forceIpv4, "forceIpv4"),
+            forceIpv4 = bool(current.forceIpv4, "forceIpv4", "force_ipv4"),
             embedMetadata = bool(current.embedMetadata, "embedMetadata", "addMetadata", "embed_metadata"),
             writeDescription = bool(current.writeDescription, "writeDescription"),
             writeInfoJson = bool(current.writeInfoJson, "writeInfoJson", "writeJson"),
             embedThumbnail = bool(current.embedThumbnail, "embedThumbnail", "embedCover", "embed_thumbnail", "video_embed_thumbnail"),
-            embedSubtitles = bool(current.embedSubtitles, "embedSubtitles"),
+            embedSubtitles = bool(current.embedSubtitles, "embedSubtitles", "embed_subtitle"),
             writeThumbnail = bool(current.writeThumbnail, "writeThumbnail", "downloadThumbnail", "write_thumbnail", "create_thumbnail"),
             embedChapters = bool(current.embedChapters, "embedChapters", "add_chapters"),
-            writeAutoSubtitles = bool(current.writeAutoSubtitles, "writeAutoSubtitles", "autoSubtitles"),
+            writeAutoSubtitles = bool(current.writeAutoSubtitles, "writeAutoSubtitles", "autoSubtitles", "write_auto_subtitles", "auto_subtitle"),
             subtitleAutoLanguages = string(current.subtitleAutoLanguages, "subtitleAutoLanguages", "autoSubtitleLanguages"),
             sponsorBlock = bool(current.sponsorBlock, "sponsorBlock", "sponsorBlockEnabled", "use_sponsorblock", "sponsorblock"),
             sponsorBlockCategories = string(current.sponsorBlockCategories, "sponsorBlockCategories", "sponsorBlockSegments", "sponsorblock_filters", "sponsorblock_categories"),
@@ -927,7 +931,7 @@ class AppSettingsStore(private val context: Context) {
             autoPoTokenProvider = bool(current.autoPoTokenProvider, "autoPoTokenProvider", "poTokenProviderEnabled"),
             extractorArgs = string(current.extractorArgs, "extractorArgs", "extractorArguments"),
             formatSort = string(current.formatSort, "formatSort", "formatSortOrder"),
-            downloadArchive = bool(current.downloadArchive, "downloadArchive", "useDownloadArchive"),
+            downloadArchive = bool(current.downloadArchive, "downloadArchive", "useDownloadArchive", "download_archive"),
             fetchPotPolicy = string(current.fetchPotPolicy, "fetchPotPolicy", "poTokenPolicy").lowercase(),
             youtubeOutputTemplate = string(current.youtubeOutputTemplate, "youtubeOutputTemplate", "outputTemplate", "filenameTemplate", "file_name_template", "output_template"),
             youtubeAudioOutputTemplate = string(current.youtubeAudioOutputTemplate, "youtubeAudioOutputTemplate", "audioOutputTemplate", "file_name_template_audio"),
@@ -942,7 +946,7 @@ class AppSettingsStore(private val context: Context) {
             lyricsSaveLrc = bool(current.lyricsSaveLrc, "lyricsSaveLrc", "saveLrc", "save_lrc"),
             burnSubtitles = bool(current.burnSubtitles, "burnSubtitles", "burnSubs"),
             burnSubtitlePreset = string(current.burnSubtitlePreset, "burnSubtitlePreset").lowercase(),
-            preferredVideoCodec = string(current.preferredVideoCodec, "preferredVideoCodec", "biliVideoCodec", "video_codec").lowercase(),
+            preferredVideoCodec = string(current.preferredVideoCodec, "preferredVideoCodec", "biliVideoCodec").lowercase(),
             autoRefreshExpiredUrls = bool(current.autoRefreshExpiredUrls, "autoRefreshExpiredUrls", "refreshExpiredUrls"),
             biliRetryCount = int(current.biliRetryCount, "biliRetryCount", "bilibiliRetries"),
             biliVideoNameTemplate = string(current.biliVideoNameTemplate, "biliVideoNameTemplate", "bilibiliVideoTemplate"),
@@ -953,7 +957,7 @@ class AppSettingsStore(private val context: Context) {
             biliDownloadSubtitles = bool(current.biliDownloadSubtitles, "biliDownloadSubtitles", "biliSubtitles")
         )
         setYoutubeSettings(imported)
-        return recognized
+        return recognizedKeys.size
     }
 
     private fun settingsValueToJson(value: Any?): Any = when (value) {
