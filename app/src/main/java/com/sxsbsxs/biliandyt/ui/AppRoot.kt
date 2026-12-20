@@ -85,6 +85,8 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 .getOrDefault(false)
         )
     }
+    var biliAccountName by remember(context) { mutableStateOf<String?>(null) }
+    var biliAccountFace by remember(context) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(cookieVault, youtubeCookieProfileStore) {
         val profiles = withContext(Dispatchers.IO) {
@@ -260,7 +262,14 @@ private fun AppContent(
             }
             if (valid == true) {
                 onBiliCookieSavedChange(true)
+                val profile = withContext(Dispatchers.IO) {
+                    runCatching { biliQrLoginService.getAccountProfile(savedCookie) }.getOrNull()
+                }
+                biliAccountName = profile?.name
+                biliAccountFace = profile?.faceUrl
             } else if (valid == false) {
+                biliAccountName = null
+                biliAccountFace = null
                 withContext(Dispatchers.IO) { cookieVault.clear(CookieAccount.BILIBILI) }
                 onBiliCookieSavedChange(false)
                 message = "Bilibili 登录状态已失效，请重新扫码登录。"
@@ -397,6 +406,7 @@ private fun AppContent(
                             onYoutubeCookieSavedChange(refreshedProfiles.any { it.enabled })
                         },
                         biliCookieSaved = biliCookieSaved,
+                        biliAccountName = biliAccountName,
                         onBiliLogin = { subPage = SubPage.BILI_LOGIN },
                         onClearBiliCookie = {
                             runAction {
@@ -513,6 +523,11 @@ private fun AppContent(
                                 cookieVault.save(CookieAccount.BILIBILI, cookie)
                             }
                             onBiliCookieSavedChange(true)
+                            val profile = withContext(Dispatchers.IO) {
+                                runCatching { biliQrLoginService.getAccountProfile(cookie) }.getOrNull()
+                            }
+                            biliAccountName = profile?.name
+                            biliAccountFace = profile?.faceUrl
                             subPage = SubPage.NONE
                             message = "Bilibili 登录成功，凭证已加密保存在本机。"
                         }
