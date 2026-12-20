@@ -46,6 +46,8 @@ jobs:
         run: bash tools/prepare-quickjs-runtime.sh
       - name: Build pinned yt-dlp runtime into Maven Local
         run: bash tools/prepare-ytdlp-runtime.sh
+      - name: Test yt-dlp extractor argument parsing
+        run: python3 tools/test-ytdlp-runner-patch.py
       - name: Verify Android project
         run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
       - name: Upload unit test reports
@@ -100,6 +102,8 @@ jobs:
         run: bash tools/prepare-quickjs-runtime.sh
       - name: Build pinned yt-dlp runtime into Maven Local
         run: bash tools/prepare-ytdlp-runtime.sh
+      - name: Test yt-dlp extractor argument parsing
+        run: python3 tools/test-ytdlp-runner-patch.py
       - name: Validate release signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
