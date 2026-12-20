@@ -342,6 +342,11 @@ private fun AppContent(
                         youtubeCookieSaved = youtubeCookieSaved,
                         onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
                         onManageYoutubeCookies = { subPage = SubPage.YOUTUBE_COOKIES },
+                        onYoutubeCookieImported = {
+                            val refreshedProfiles = youtubeCookieProfileStore.listProfiles()
+                            onYoutubeCookieProfilesChange(refreshedProfiles)
+                            onYoutubeCookieSavedChange(refreshedProfiles.any { it.enabled })
+                        },
                         biliCookieSaved = biliCookieSaved,
                         onBiliLogin = { subPage = SubPage.BILI_LOGIN },
                         onClearBiliCookie = {
