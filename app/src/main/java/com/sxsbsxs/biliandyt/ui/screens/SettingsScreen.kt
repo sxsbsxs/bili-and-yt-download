@@ -696,13 +696,18 @@ fun SettingsScreen(
                             SettingsSwitchRow("默认下载字幕", "下载视频信息中提供的字幕文件。", youtubeSettings.biliDownloadSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
                             }
-                            Text("Bilibili 视频编码偏好", style = MaterialTheme.typography.titleSmall)
-                            Text("AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
+                            Text("视频编码偏好（B站 / YouTube）", style = MaterialTheme.typography.titleSmall)
+                            Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 listOf("avc" to "AVC / H.264", "hevc" to "HEVC / H.265", "av1" to "AV1", "any" to "不限制").forEach { (key, label) ->
                                     FilterChip(selected = youtubeSettings.preferredVideoCodec == key,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(preferredVideoCodec = key)) },
+                                        onClick = {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(
+                                                preferredVideoCodec = key,
+                                                preferredYoutubeVideoCodec = key
+                                            ))
+                                        },
                                         label = { Text(label) })
                                 }
                             }
@@ -722,6 +727,8 @@ fun SettingsScreen(
                                 )
                             }
                             Text("合并容器（B站 DASH 与 YouTube 视频共用）", style = MaterialTheme.typography.titleSmall)
+                            Text("MP4 兼容性最好；不确定时请选择 MP4。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
@@ -754,19 +761,8 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("YouTube 格式偏好") {
-                            Text("YouTube 视频编码偏好", style = MaterialTheme.typography.titleSmall)
-                            FlowRowCompat {
-                                listOf("any" to "不限", "avc" to "H.264", "vp9" to "VP9", "av1" to "AV1", "hevc" to "HEVC")
-                                    .forEach { (key, label) ->
-                                        FilterChip(
-                                            selected = youtubeSettings.preferredYoutubeVideoCodec == key,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(preferredYoutubeVideoCodec = key)) },
-                                            label = { Text(label) }
-                                        )
-                                    }
-                            }
-                            Text("不确定时建议使用 AVC / H.264，兼容性最好。", style = MaterialTheme.typography.bodySmall,
+                        SettingsGroup("YouTube 音频与高级格式") {
+                            Text("视频编码已与 B站共用上方的「视频编码偏好」。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { showAdvancedFormatOptions = !showAdvancedFormatOptions },
                                 modifier = Modifier.fillMaxWidth()) {
