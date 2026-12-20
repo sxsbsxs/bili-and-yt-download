@@ -36,7 +36,7 @@ interface DownloadTaskDao {
     suspend fun reclaimInterrupted(id: String, updatedAt: Long): Int
 
     @Query(
-        "UPDATE download_tasks SET status = 'COMPLETED', outputPath = :outputPath, speed = 0, " +
+        "UPDATE download_tasks SET status = 'COMPLETED', outputPath = :outputPath, progress = 100, speed = 0, " +
             "errorCode = NULL, errorMessage = NULL, updatedAt = :completedAt, completedAt = :completedAt " +
             "WHERE id = :id AND status IN ('DOWNLOADING', 'MERGING')"
     )
