@@ -67,7 +67,11 @@ class BiliDownloadEngine(
         val video = resolveVideo(sourceUrl)
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
-        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY)
+        val audioOnly = settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY
+        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, audioOnly)
+        if (audioOnly && playUrl.dashAudio == null) {
+            throw IllegalStateException("当前B站视频没有可用的 DASH 音轨，无法按仅音频模式下载；请切换为视频模式后重试。")
+        }
         val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
             .apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY && playUrl.dashAudio != null) {
