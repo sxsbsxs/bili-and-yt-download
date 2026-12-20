@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.ui
 
 import android.webkit.CookieManager
+import android.widget.Toast
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -116,6 +117,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     val uriHandler = LocalUriHandler.current
     var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var installingUpdate by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
         val prefs = context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -193,10 +195,35 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showUpdateDialog = false
-                        uriHandler.openUri(release.url)
-                    }) { Text("查看更新") }
+                    TextButton(
+                        enabled = !installingUpdate,
+                        onClick = {
+                            val asset = release.apkAsset
+                            if (asset == null) {
+                                showUpdateDialog = false
+                                uriHandler.openUri(release.url)
+                            } else {
+                                scope.launch {
+                                    installingUpdate = true
+                                    runCatching {
+                                        val apk = withContext(Dispatchers.IO) {
+                                            AppUpdateInstaller.downloadVerified(context, asset)
+                                        }
+                                        val launched = AppUpdateInstaller.launchInstaller(context, apk)
+                                        if (launched) {
+                                            Toast.makeText(context, "APK 校验通过，已打开系统安装程序。", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            Toast.makeText(context, "请允许此应用安装未知应用，然后返回更新页面再次安装。", Toast.LENGTH_LONG).show()
+                                        }
+                                    }.onFailure {
+                                        Toast.makeText(context, "更新失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+                                    }
+                                    installingUpdate = false
+                                    showUpdateDialog = false
+                                }
+                            }
+                        }
+                    ) { Text(if (installingUpdate) "正在下载并校验…" else if (release.apkAsset != null) "下载并安装" else "查看更新") }
                 },
                 dismissButton = {
                     Row {
@@ -796,7 +823,12 @@ private fun shareDownloadedFile(context: android.content.Context, path: String?)
 }
 
 
-private data class AppRelease(val tag: String, val url: String, val notes: String)
+private data class AppRelease(
+    val tag: String,
+    val url: String,
+    val notes: String,
+    val apkAsset: AppUpdateAsset?
+)
 
 private fun fetchLatestAppRelease(): AppRelease {
     val connection = (URL("https://api.github.com/repos/sxsbsxs/bili-and-yt-download/releases/latest")
@@ -813,7 +845,52 @@ private fun fetchLatestAppRelease(): AppRelease {
         val tag = json.optString("tag_name").trim()
         val url = json.optString("html_url").trim()
         require(tag.isNotBlank() && url.startsWith("https://github.com/")) { "Release 信息无效" }
-        return AppRelease(tag, url, json.optString("body").trim())
+        val assets = json.optJSONArray("assets")
+        val apk = (0 until (assets?.length() ?: 0))
+            .mapNotNull { assets?.optJSONObject(it) }
+            .filter { it.optString("name").endsWith(".apk", true) }
+            .sortedBy { if (it.optString("name").contains("universal", true)) 0 else 1 }
+            .firstOrNull()
+        val verifiedAsset = apk?.let { item ->
+            val assetName = item.optString("name")
+            val assetUrl = item.optString("browser_download_url")
+            var digest = item.optString("digest").removePrefix("sha256:")
+            if (!digest.matches(Regex("[a-fA-F0-9]{64}"))) {
+                val manifest = (0 until (assets?.length() ?: 0))
+                    .mapNotNull { assets?.optJSONObject(it) }
+                    .firstOrNull { it.optString("name") == "SHA256SUMS.txt" }
+                if (manifest != null) {
+                    val manifestUrl = manifest.optString("browser_download_url")
+                    digest = fetchHttpsText(manifestUrl).lineSequence()
+                        .map { it.trim() }
+                        .firstOrNull { line ->
+                            val fields = line.split(Regex("\\s+"), limit = 2)
+                            fields.size == 2 && fields[1].trimStart('*') == assetName
+                        }?.substringBefore(' ')?.trim()?.takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }.orEmpty()
+                }
+            }
+            if (assetUrl.startsWith("https://github.com/") &&
+                digest.matches(Regex("[a-fA-F0-9]{64}"))) {
+                AppUpdateAsset(assetUrl, assetName, digest.lowercase())
+            } else null
+        }
+        return AppRelease(tag, url, json.optString("body").trim(), verifiedAsset)
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun fetchHttpsText(value: String): String {
+    require(value.startsWith("https://github.com/")) { "校验清单地址无效。" }
+    val connection = URL(value).openConnection() as HttpURLConnection
+    try {
+        connection.instanceFollowRedirects = true
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+        check(connection.responseCode in 200..299) { "下载 SHA-256 清单失败：HTTP ${connection.responseCode}" }
+        check(connection.url.toString().startsWith("https://")) { "校验清单发生不安全跳转。" }
+        return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     } finally {
         connection.disconnect()
     }
