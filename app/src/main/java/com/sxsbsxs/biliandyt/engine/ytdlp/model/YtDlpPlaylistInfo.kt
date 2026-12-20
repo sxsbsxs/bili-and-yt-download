@@ -10,6 +10,12 @@ data class YtDlpPlaylistInfo(
     val sourceUrl: String? = null
 )
 
+data class YtDlpPlaylistFormatOption(
+    val selector: String,
+    val label: String,
+    val detail: String
+)
+
 data class YtDlpPlaylistEntry(
     val id: String,
     val webpageUrl: String,
@@ -18,5 +24,6 @@ data class YtDlpPlaylistEntry(
     val durationSeconds: Long?,
     val uploader: String?,
     val formatSelector: String? = null,
-    val formatSummary: String? = null
+    val formatSummary: String? = null,
+    val formatOptions: List<YtDlpPlaylistFormatOption> = emptyList()
 )
