@@ -490,12 +490,18 @@ class BiliDownloadEngine(
         val safeExtension = extension.lowercase().takeIf {
             it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
         } ?: "mp4"
+        val videoTemplate = settings.biliVideoNameTemplate.let { configured ->
+            val legacy = settings.biliMixedNameTemplate
+            if (configured == "视频-{视频标题}-{分P标题}" &&
+                legacy.isNotBlank() && legacy != "{视频标题}-{分P标题}"
+            ) legacy else configured
+        }
+        val selectedTemplate = if (audioOnly) settings.biliAudioNameTemplate else videoTemplate
         val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-            template = (if (audioOnly) settings.biliAudioNameTemplate else settings.biliVideoNameTemplate)
-                .ifBlank {
-                    if (audioOnly) "音频-{视频标题}-{分P标题}"
-                    else settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" }
-                },
+            template = selectedTemplate.ifBlank {
+                if (audioOnly) "音频-{视频标题}-{分P标题}"
+                else settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" }
+            },
             context = com.sxsbsxs.biliandyt.storage.FileNameContext(
                 title = title,
                 uploader = uploader,
