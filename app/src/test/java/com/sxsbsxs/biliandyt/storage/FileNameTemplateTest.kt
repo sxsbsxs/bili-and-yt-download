@@ -75,6 +75,18 @@ class FileNameTemplateTest {
     }
 
     @Test
+    fun preservesLegacyBilibiliMixedTemplateWhenItWasCustomized() {
+        assertEquals(
+            "{title}-{part}-{quality}",
+            FileNameTemplate.unifiedUserTemplate(
+                "视频-{视频标题}-{分P标题}",
+                "%(title).150B",
+                "{title}-{part}-{quality}"
+            )
+        )
+    }
+
+    @Test
     fun blankNameFallback() {
         assertEquals("video.mp4", FileNameTemplate.render("{uploader}", FileNameContext("x"), "mp4"))
     }
