@@ -77,7 +77,7 @@ object EngineErrorMapper {
         EngineErrorCode.GEO_BLOCKED -> "该内容存在地区限制，当前网络环境无法访问。"
         EngineErrorCode.DRM_UNSUPPORTED -> "该媒体受 DRM 保护，本应用不提供绕过或解密。"
         EngineErrorCode.FORMAT_UNAVAILABLE -> "当前账号或视频没有提供所选格式/画质，请重新选择可用格式。"
-        EngineErrorCode.YOUTUBE_PLAYER_URL -> "YouTube 播放器接口没有返回媒体地址。应用会尝试其他播放器客户端；仍失败时请更新应用内 yt-dlp 组件、检查 Cookie/PO Token，并稍后重试。"
+        EngineErrorCode.YOUTUBE_PLAYER_URL -> "YouTube 播放器接口没有返回媒体地址，其他客户端回退也未能取得可用地址。请检查登录 Cookie 与网络，稍后重试；当前版本的 yt-dlp 组件随 APK 更新，暂不支持在应用内单独替换。"
         EngineErrorCode.RATE_LIMITED -> "请求过于频繁或暂时受到限制，请稍后重试。"
         EngineErrorCode.NETWORK -> "网络连接失败或超时，请检查网络后重试。"
         EngineErrorCode.FFMPEG -> "音视频封装失败，请检查媒体流完整性和设备兼容性。"
