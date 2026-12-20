@@ -650,7 +650,8 @@ class AppSettingsStore(private val context: Context) {
             biliVideoNameTemplate = p[Keys.BILI_VIDEO_TEMPLATE] ?: "视频-{视频标题}-{分P标题}",
             biliAudioNameTemplate = p[Keys.BILI_AUDIO_TEMPLATE] ?: "音频-{视频标题}-{分P标题}",
             biliMixedNameTemplate = p[Keys.BILI_MIXED_TEMPLATE] ?: "{视频标题}-{分P标题}",
-            biliOutputContainer = p[Keys.BILI_OUTPUT_CONTAINER]?.takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4",
+            biliOutputContainer = (p[Keys.BILI_OUTPUT_CONTAINER] ?: p[Keys.YT_CONTAINER])
+                ?.takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4",
             biliDownloadCover = p[Keys.BILI_COVER] ?: false,
             biliDownloadDanmaku = p[Keys.BILI_DANMAKU] ?: false,
             biliDownloadSubtitles = p[Keys.BILI_SUBTITLES] ?: false,
