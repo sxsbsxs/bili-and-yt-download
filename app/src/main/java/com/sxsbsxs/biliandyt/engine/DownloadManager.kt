@@ -2,7 +2,6 @@ package com.sxsbsxs.biliandyt.engine
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -355,8 +354,8 @@ class DownloadManager(
             val output = task.outputPath
             if (output.startsWith("content://", ignoreCase = true)) {
                 val uri = Uri.parse(output)
-                check(DocumentsContract.deleteDocument(appContext.contentResolver, uri)) {
-                    "无法删除所选公共目录中的媒体文件，请检查目录权限。"
+                check(appContext.contentResolver.delete(uri, null, null) > 0) {
+                    "无法删除公共媒体库或所选目录中的文件，请检查目录权限。"
                 }
             } else {
                 val downloadDirectory = File(
