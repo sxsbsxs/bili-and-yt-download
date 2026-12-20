@@ -3,9 +3,10 @@
 The upstream runner silently ignores unsupported CLI options. This patch translates
 supported app options into the Python YoutubeDL API before each execution.
 """
+import re
 import shlex
 
-APP_YTDLP_RUNNER_PATCH_VERSION = 1
+APP_YTDLP_RUNNER_PATCH_VERSION = 5
 _original_cli_to_opts = _cli_to_opts
 
 
@@ -16,7 +17,7 @@ def _parse_extractor_args(value):
         if not separator or not extractor:
             continue
         target = result.setdefault(extractor, {})
-        for assignment in values.split(","):
+        for assignment in re.split(r",(?=[A-Za-z0-9_-]+=)", values):
             key, equals, raw = assignment.partition("=")
             if not equals or not key:
                 continue
@@ -33,6 +34,7 @@ def _patched_cli_to_opts(cli_flags):
     external_downloader_args = {}
     postprocessors = []
     extractor_args = {}
+    compatibility_options = []
 
     boolean_flags = {
         "--force-ipv4": "force_ipv4",
@@ -47,6 +49,9 @@ def _patched_cli_to_opts(cli_flags):
         "--mtime": "updatetime",
         "--write-description": "writedescription",
         "--no-overwrites": "nooverwrites",
+        "--audio-multistreams": "allow_multiple_audio_streams",
+        "--split-chapters": "split_chapters",
+        "--force-keyframes-at-cuts": "force_keyframes_at_cuts",
     }
     value_flags = {
         "--retries": "retries",
@@ -58,6 +63,7 @@ def _patched_cli_to_opts(cli_flags):
         "--format-sort": "format_sort",
         "--sub-langs": "subtitleslangs",
         "--download-archive": "download_archive",
+        "--convert-subs": "convertsubtitles",
     }
 
     index = 0
@@ -71,6 +77,39 @@ def _patched_cli_to_opts(cli_flags):
         if flag == "--no-embed-chapters":
             opts["embedchapters"] = False
             index += 1
+            continue
+
+        if flag == "--compat-options":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --compat-options")
+            compatibility_options.extend(
+                value.strip()
+                for value in flags[index + 1].split(",")
+                if value.strip()
+            )
+            index += 2
+            continue
+
+        if flag == "--add-header":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --add-header")
+            name, separator, value = flags[index + 1].partition(":")
+            if not separator or not name.strip() or not value.strip():
+                raise ValueError("Invalid --add-header value")
+            headers = dict(opts.get("http_headers") or {})
+            headers[name.strip()] = value.strip()
+            opts["http_headers"] = headers
+            index += 2
+            continue
+
+        if flag == "--js-runtimes":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --js-runtimes")
+            runtime, separator, runtime_path = flags[index + 1].partition(":")
+            if runtime != "quickjs" or not separator or not runtime_path:
+                raise ValueError("Only an explicit quickjs runtime path is supported")
+            opts["js_runtimes"] = {"quickjs": {"path": runtime_path}}
+            index += 2
             continue
 
         if flag in boolean_flags:
@@ -157,6 +196,10 @@ def _patched_cli_to_opts(cli_flags):
             index += 1
 
     opts.update(_original_cli_to_opts(passthrough))
+
+    if compatibility_options:
+        existing = list(opts.get("compat_opts") or [])
+        opts["compat_opts"] = list(dict.fromkeys(existing + compatibility_options))
 
     if plugin_paths:
         from yt_dlp.globals import all_plugins_loaded, plugin_dirs

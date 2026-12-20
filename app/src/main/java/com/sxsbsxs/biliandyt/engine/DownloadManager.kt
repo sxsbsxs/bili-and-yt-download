@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.engine
 
 import android.content.Context
+import android.net.Uri
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -162,6 +163,7 @@ class DownloadManager(
                 engineType = EngineType.YT_DLP,
                 status = DownloadStatus.QUEUED,
                 quality = quality,
+                format = entry.formatSelector,
                 createdAt = now,
                 updatedAt = now
             )
@@ -348,16 +350,24 @@ class DownloadManager(
             repository.transition(id, DownloadStatus.CANCELLED)
         }
         if (deleteOutputFile && !task.outputPath.isNullOrBlank()) {
-            val downloadDirectory = File(
-                appContext.getExternalFilesDir(null) ?: appContext.filesDir,
-                "downloads"
-            ).canonicalFile
-            val file = File(task.outputPath).canonicalFile
-            require(file.parentFile == downloadDirectory) {
-                "下载文件路径不在应用管理的下载目录内，已拒绝删除。"
-            }
-            if (file.exists() && (!file.isFile || !file.delete())) {
-                throw IllegalStateException("无法删除下载文件")
+            val output = task.outputPath
+            if (output.startsWith("content://", ignoreCase = true)) {
+                val uri = Uri.parse(output)
+                check(appContext.contentResolver.delete(uri, null, null) > 0) {
+                    "无法删除公共媒体库或所选目录中的文件，请检查目录权限。"
+                }
+            } else {
+                val downloadDirectory = File(
+                    appContext.getExternalFilesDir(null) ?: appContext.filesDir,
+                    "downloads"
+                ).canonicalFile
+                val file = File(output).canonicalFile
+                require(file.path.startsWith(downloadDirectory.path + File.separator)) {
+                    "下载文件路径不在应用管理的下载目录内，已拒绝删除。"
+                }
+                if (file.exists() && (!file.isFile || !file.delete())) {
+                    throw IllegalStateException("无法删除下载文件")
+                }
             }
         }
         repository.delete(id)

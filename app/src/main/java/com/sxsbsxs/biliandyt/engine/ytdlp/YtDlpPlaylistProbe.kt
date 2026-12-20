@@ -7,6 +7,7 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
+import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -21,6 +22,9 @@ class YtDlpPlaylistProbe(
 ) {
     private val appContext = context.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
+    private val youtubeCookieProfiles = YoutubeCookieProfileStore(appContext)
+
+    private companion object { const val MAX_FORMAT_PREFETCH = 100 }
 
     suspend fun probe(url: String): YtDlpPlaylistInfo {
         require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
@@ -65,34 +69,43 @@ class YtDlpPlaylistProbe(
 
         val settings = settingsStore.youtubeSettings.first()
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
+        val quickJsPath = if (YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
+            YtDlpJavaScriptRuntime.quickJsPath(appContext)
+        } else {
+            null
+        }
         val options = YtDlpProbeOptions.build(
             settings = settings,
             pluginDirectories = pluginDirectories.map { it.absolutePath },
             url = policyUrl,
-            playlist = true
+            playlist = true,
+            quickJsPath = quickJsPath
         )
 
+        val poTokenLease = if (settings.autoPoTokenProvider && YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
+            YtdlpPoTokenServer.acquire(appContext, Python.getInstance())
+        } else null
         var cookieFile: File? = null
         try {
-            if (YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
-                cookieVault.read(CookieAccount.YOUTUBE)
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { cookie ->
-                        if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
-                            val prefix = if (searchQuery == null) "youtube-playlist" else "youtube-search"
-                            cookieFile = File(
-                                appContext.cacheDir,
-                                "$prefix-${UUID.randomUUID()}.cookies.txt"
-                            ).apply {
-                                writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
-                                setReadable(false, false)
-                                setReadable(true, true)
-                            }
-                            options["cookiefile"] = cookieFile!!.absolutePath
-                        } else {
-                            options["http_headers"] = mapOf("Cookie" to cookie)
+            if (settings.useCookies && YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
+                val profileCookies = youtubeCookieProfiles.readEnabledCookieText()
+                val cookieText = profileCookies ?: cookieVault.read(CookieAccount.YOUTUBE)
+                cookieText?.takeIf(String::isNotBlank)?.let { cookie ->
+                    if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
+                        cookieFile = File(
+                            appContext.cacheDir,
+                            "youtube-playlist-" + UUID.randomUUID() + ".cookies.txt"
+                        ).apply {
+                            writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
+                            setReadable(false, false)
+                            setReadable(true, true)
                         }
+                        options["cookiefile"] = cookieFile!!.absolutePath
+                    } else {
+                        val headers = (options["http_headers"] as? Map<String, String>).orEmpty()
+                        options["http_headers"] = headers + ("Cookie" to cookie)
                     }
+                }
             }
 
             val python = Python.getInstance()
@@ -107,13 +120,49 @@ class YtDlpPlaylistProbe(
             val safeInfo = ydl.callAttr("sanitize_info", rawInfo)
             val json = python.getModule("json").callAttr("dumps", safeInfo).toString()
             val result = YtDlpPlaylistParser.parse(JSONObject(json), fallbackUrl)
+            // Flat playlist entries do not contain format IDs. Probe each item independently
+            // before queueing so one unavailable quality on one video cannot break the batch.
+            val enrichedEntries = result.entries.mapIndexed { index, entry ->
+                if (index >= MAX_FORMAT_PREFETCH) return@mapIndexed entry
+                try {
+                    val rawEntry = ydl.callAttr("extract_info", entry.webpageUrl, false) ?: return@mapIndexed entry
+                    val safeEntry = ydl.callAttr("sanitize_info", rawEntry)
+                    val entryJson = python.getModule("json").callAttr("dumps", safeEntry).toString()
+                    val formats = YtDlpFormatParser.parse(JSONObject(entryJson))
+                    val choices = YtDlpFormatChoices.from(formats)
+                    val choice = if (settings.downloadMode == com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings.AUDIO_ONLY) {
+                        choices.firstOrNull {
+                            it.kind == com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                        }
+                    } else {
+                        choices.firstOrNull {
+                            it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                        } ?: choices.firstOrNull()
+                    }
+                    if (choice == null) entry else entry.copy(
+                        formatSelector = choice.selector,
+                        formatSummary = choice.displayName,
+                        formatOptions = choices.map {
+                            com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistFormatOption(
+                                selector = it.selector,
+                                label = it.displayName,
+                                detail = it.detail
+                            )
+                        }
+                    )
+                } catch (failure: Exception) {
+                    if (failure is java.util.concurrent.CancellationException) throw failure
+                    entry
+                }
+            }
+            val enriched = result.copy(entries = enrichedEntries)
             if (searchQuery != null) {
-                result.copy(
+                enriched.copy(
                     title = "搜索结果：$searchQuery",
                     sourceUrl = fallbackUrl
                 )
             } else {
-                result
+                enriched
             }
         } catch (error: Exception) {
             if (error is YtDlpNotPlaylistException && searchQuery == null) throw error
@@ -124,6 +173,7 @@ class YtDlpPlaylistProbe(
             )
         } finally {
             cookieFile?.delete()
+            poTokenLease?.close()
         }
     }
 }

@@ -28,6 +28,7 @@ class AppSettingsStoreTest {
                 wifiOnly = true,
                 downloadMode = YoutubeDownloadSettings.AUDIO_ONLY,
                 container = "mkv",
+                biliMp4Extension = "mkv",
                 audioFormat = "opus",
                 audioQuality = "256",
                 writeSubtitles = true,
@@ -47,7 +48,8 @@ class AppSettingsStoreTest {
                 commandTemplates = listOf(
                     YoutubeCommandTemplate("template-0001", "稳定网络", "--retries 20 --force-ipv4")
                 ),
-                selectedCommandTemplateId = "template-0001"
+                selectedCommandTemplateId = "template-0001",
+                autoPoTokenProvider = false
             )
         )
 
@@ -58,6 +60,7 @@ class AppSettingsStoreTest {
         assertTrue(reopened.wifiOnly.first())
         assertEquals(YoutubeDownloadSettings.AUDIO_ONLY, reopened.youtubeSettings.first().downloadMode)
         assertEquals("mkv", reopened.youtubeSettings.first().container)
+        assertEquals("mkv", reopened.youtubeSettings.first().biliMp4Extension)
         assertEquals("opus", reopened.youtubeSettings.first().audioFormat)
         assertEquals("all", reopened.youtubeSettings.first().subtitleLanguages)
         assertTrue(reopened.youtubeSettings.first().writeSubtitles)
@@ -75,9 +78,169 @@ class AppSettingsStoreTest {
         assertEquals("template-0001", reopened.youtubeSettings.first().commandTemplates.single().id)
         assertEquals("稳定网络", reopened.youtubeSettings.first().commandTemplates.single().name)
         assertEquals("template-0001", reopened.youtubeSettings.first().selectedCommandTemplateId)
+        assertFalse(reopened.youtubeSettings.first().autoPoTokenProvider)
 
         reopened.setWifiOnly(false)
         assertFalse(reopened.wifiOnly.first())
+    }
+
+    @Test
+    fun portableSettingsImportMapsSealAndYtdlnisAliasesAndRoundTrips() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        val imported = store.importSettingsJson(
+            """{
+                "settings": {
+                    "concurrentFragments": 192,
+                    "maxConcurrentDownloads": 4,
+                    "onlyOnWifi": false,
+                    "audioFormat": "opus",
+                    "audioBitrate": "256",
+                    "writeSubtitles": true,
+                    "subtitleLanguages": "zh-Hans,en",
+                    "embedMetadata": false,
+                    "sponsorBlockEnabled": true,
+                    "playerClient": "android",
+                    "retryCount": 17,
+                    "socketTimeout": 75
+                }
+            }"""
+        )
+        assertEquals(12, imported)
+        val saved = store.youtubeSettings.first()
+        assertEquals(192, saved.maxConcurrentConnections)
+        assertEquals(4, saved.maxConcurrentDownloads)
+        assertFalse(saved.wifiOnly)
+        assertEquals("opus", saved.audioFormat)
+        assertEquals("256", saved.audioQuality)
+        assertTrue(saved.writeSubtitles)
+        assertEquals("zh-Hans,en", saved.subtitleLanguages)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.sponsorBlock)
+        assertEquals("android", saved.playerClient)
+        assertEquals(17, saved.retries)
+        assertEquals(75, saved.socketTimeoutSeconds)
+
+        val backup = store.exportSettingsJson()
+        assertTrue(backup.contains("\"schemaVersion\": 1"))
+        assertTrue(backup.contains("\"maxConcurrentConnections\": 192"))
+        assertFalse(backup.contains("SAPISID"))
+    }
+
+    @Test
+    fun importsActualYtdlnisSettingsBackupArray() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        val backup = """{
+            "settings": [
+                {"key":"concurrent_downloads","value":"4","type":"Integer"},
+                {"key":"concurrent_fragments","value":"25","type":"Integer"},
+                {"key":"metered_networks","value":"true","type":"Boolean"},
+                {"key":"use_cookies","value":"false","type":"Boolean"},
+                {"key":"force_ipv4","value":"true","type":"Boolean"},
+                {"key":"proxy","value":"socks5://127.0.0.1:1080","type":"String"},
+                {"key":"aria2","value":"true","type":"Boolean"},
+                {"key":"retries","value":"17","type":"String"},
+                {"key":"fragment_retries","value":"9","type":"String"},
+                {"key":"embed_metadata","value":"false","type":"Boolean"},
+                {"key":"use_sponsorblock","value":"true","type":"Boolean"},
+                {"key":"file_name_template","value":"%(title).120B","type":"String"},
+                {"key":"write_subtitles","value":"true","type":"Boolean"},
+                {"key":"subs_lang","value":"en,zh-Hans","type":"String"}
+            ]
+        }"""
+        val count = store.importSettingsJson(backup)
+        assertEquals(14, count)
+        val saved = store.youtubeSettings.first()
+        assertEquals(4, saved.maxConcurrentDownloads)
+        assertEquals(25, saved.maxConcurrentConnections)
+        assertFalse(saved.wifiOnly)
+        assertFalse(saved.useCookies)
+        assertTrue(saved.forceIpv4)
+        assertEquals("socks5://127.0.0.1:1080", saved.proxy)
+        assertTrue(saved.useAria2c)
+        assertEquals(17, saved.retries)
+        assertEquals(9, saved.fragmentRetries)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.sponsorBlock)
+        assertEquals("%(title).120B", saved.youtubeOutputTemplate)
+        assertTrue(saved.writeSubtitles)
+        assertEquals("en,zh-Hans", saved.subtitleLanguages)
+    }
+
+    @Test
+    fun importsSealStylePreferenceMap() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        store.importSettingsJson(
+            """{
+                "settings": {
+                    "concurrent_fragments": 16,
+                    "extract_audio": true,
+                    "create_thumbnail": true,
+                    "aria2c": true,
+                    "rate_limit": true,
+                    "max_rate": "2M",
+                    "proxy": true,
+                    "proxy_url": "https://127.0.0.1:8443",
+                    "cookies": false,
+                    "force_ipv4": true,
+                    "embed_metadata": false,
+                    "embed_subtitle": true,
+                    "keep_subtitle": true,
+                    "subtitle": true,
+                    "sub_lang": "en,zh-Hans",
+                    "auto_subtitle": true,
+                    "output_template": "%(title).140B",
+                    "download_archive": true,
+                    "restrict_filenames": true,
+                    "sponsorblock": true,
+                    "merge_to_mkv": true
+                }
+            }"""
+        )
+        val saved = store.youtubeSettings.first()
+        assertEquals(16, saved.maxConcurrentConnections)
+        assertEquals(YoutubeDownloadSettings.AUDIO_ONLY, saved.downloadMode)
+        assertTrue(saved.writeThumbnail)
+        assertTrue(saved.useAria2c)
+        assertEquals("2M", saved.rateLimit)
+        assertEquals("https://127.0.0.1:8443", saved.proxy)
+        assertFalse(saved.useCookies)
+        assertTrue(saved.forceIpv4)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.embedSubtitles)
+        assertTrue(saved.keepSubtitleFiles)
+        assertTrue(saved.writeSubtitles)
+        assertEquals("en,zh-Hans", saved.subtitleLanguages)
+        assertTrue(saved.writeAutoSubtitles)
+        assertEquals("%(title).140B", saved.youtubeOutputTemplate)
+        assertTrue(saved.downloadArchive)
+        assertTrue(saved.restrictFilenames)
+        assertTrue(saved.sponsorBlock)
+        assertEquals("mkv", saved.container)
+    }
+
+    @Test
+    fun portableBackupDoesNotExportStoredPoTokens() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        store.setYoutubeSettings(
+            YoutubeDownloadSettings(
+                playerClientProfiles = listOf(
+                    YoutubePlayerClientProfile(
+                        id = "profile-web-001",
+                        playerClient = "web",
+                        poTokens = listOf(YoutubePoTokenEntry("gvs", "secret-gvs-token-123"))
+                    )
+                ),
+                extractorArgs = "youtube:po_token=web.gvs+secret-inline-token"
+            )
+        )
+        val backup = store.exportSettingsJson()
+        assertFalse(backup.contains("secret-gvs-token-123"))
+        assertFalse(backup.contains("secret-inline-token"))
+        assertTrue(backup.contains("[REDACTED]"))
     }
 
     @Test
@@ -141,6 +304,30 @@ class AppSettingsStoreTest {
         assertTrue(saved.writeThumbnail)
         assertFalse(saved.embedChapters)
         assertTrue(saved.mtime)
+    }
+
+    @Test
+    fun playerClientProfilesPersistAndNormalize() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        val profile = YoutubePlayerClientProfile(
+            id = "profile-web-001",
+            playerClient = "web",
+            poTokens = listOf(YoutubePoTokenEntry("gvs", "gvs-token-value-123")),
+            enabled = true,
+            useOnlyPoToken = false,
+            urlRegex = listOf("https://www\\.youtube\\.com/watch\\?v=.*")
+        )
+        store.setYoutubeSettings(YoutubeDownloadSettings(playerClientProfiles = listOf(profile)))
+        val saved = store.youtubeSettings.first().playerClientProfiles.single()
+        assertEquals(profile, saved)
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizePlayerClientProfiles(
+                listOf(profile.copy(poTokens = listOf(YoutubePoTokenEntry("unknown", "gvs-token-value-123"))))
+            )
+        }
+        Unit
     }
 
     @Test

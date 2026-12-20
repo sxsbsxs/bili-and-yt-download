@@ -23,6 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -43,9 +44,11 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         totalBytes: Long?,
         onProgress: suspend (EngineProgress) -> Unit,
         maxConnections: Int = 1,
-        maxRetries: Int = 3
+        maxRetries: Int = 3,
+        maxBytesPerSecond: Long = 0L
     ) {
         require(urls.isNotEmpty()) { "媒体流没有可用下载地址" }
+        val rateLimiter = maxBytesPerSecond.takeIf { it > 0L }?.let(::DownloadRateLimiter)
         target.parentFile?.let { check(it.isDirectory || it.mkdirs()) { "无法创建临时下载目录" } }
         if (expectedBytes > 0L && target.length() == expectedBytes) {
             onProgress(
@@ -68,7 +71,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                     baseOffset = baseOffset,
                     totalBytes = totalBytes,
                     maxConnections = maxConnections.coerceIn(1, MAX_CONNECTIONS),
-                    onProgress = onProgress
+                    onProgress = onProgress,
+                    rateLimiter = rateLimiter
                 )
                 return
             } catch (cancelled: CancellationException) {
@@ -84,7 +88,7 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         repeat(maxRetries.coerceIn(0, 20) + 1) {
             for (url in urls.distinct()) {
                 try {
-                    downloadFromUrl(url, target, expectedBytes, referer, baseOffset, totalBytes, onProgress)
+                    downloadFromUrl(url, target, expectedBytes, referer, baseOffset, totalBytes, onProgress, rateLimiter)
                     return
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -104,7 +108,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         baseOffset: Long,
         totalBytes: Long?,
         maxConnections: Int,
-        onProgress: suspend (EngineProgress) -> Unit
+        onProgress: suspend (EngineProgress) -> Unit,
+        rateLimiter: DownloadRateLimiter?
     ) = coroutineScope {
         val primaryUrl = urls.first()
         val metadata = readMetadata(target)
@@ -168,7 +173,16 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                                         val body = response.body
                                             ?: throw IOException("分段响应为空")
                                         FileOutputStream(temporary, false).use { output ->
-                                            body.byteStream().use { input -> input.copyTo(output) }
+                                            body.byteStream().use { input ->
+                                                val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
+                                                while (true) {
+                                                    currentCoroutineContext().ensureActive()
+                                                    val count = input.read(buffer)
+                                                    if (count < 0) break
+                                                    rateLimiter?.throttle(count)
+                                                    output.write(buffer, 0, count)
+                                                }
+                                            }
                                             output.fd.sync()
                                         }
                                         val actualChunkBytes = temporary.length()
@@ -247,6 +261,25 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         metadataFile(target).delete()
     }
 
+    private class DownloadRateLimiter(private val bytesPerSecond: Long) {
+        private var nextAvailableAtNanos = 0L
+
+        @Synchronized
+        private fun reserve(bytes: Int): Long {
+            val now = System.nanoTime()
+            val start = maxOf(now, nextAvailableAtNanos)
+            val duration = (bytes.toLong() * 1_000_000_000L / bytesPerSecond).coerceAtLeast(1L)
+            nextAvailableAtNanos = start + duration
+            return (start - now).coerceAtLeast(0L)
+        }
+
+        suspend fun throttle(bytes: Int) {
+            if (bytes <= 0) return
+            val waitNanos = reserve(bytes)
+            if (waitNanos > 0L) delay((waitNanos + 999_999L) / 1_000_000L)
+        }
+    }
+
     private class RangeUnsupportedException(message: String) : IOException(message)
 
     private suspend fun downloadFromUrl(
@@ -256,7 +289,8 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
         referer: String,
         baseOffset: Long,
         totalBytes: Long?,
-        onProgress: suspend (EngineProgress) -> Unit
+        onProgress: suspend (EngineProgress) -> Unit,
+        rateLimiter: DownloadRateLimiter?
     ) {
         var restartedFromZero = false
         while (true) {
@@ -372,6 +406,7 @@ internal class ResumableFileDownloader(private val client: OkHttpClient) {
                                         currentCoroutineContext().ensureActive()
                                         val count = input.read(buffer)
                                         if (count < 0) break
+                                        rateLimiter?.throttle(count)
                                         output.write(buffer, 0, count)
                                         written += count
                                         if (written - lastReported >= PROGRESS_CHUNK) {

@@ -9,6 +9,7 @@ import com.sxsbsxs.biliandyt.domain.media.SubtitleTrack
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
+import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -28,6 +29,7 @@ class YtDlpMetadataProbe(
 ) {
     private val appContext = context.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
+    private val youtubeCookieProfiles = YoutubeCookieProfileStore(appContext)
 
     suspend fun probe(url: String): MediaMetadata = withContext(Dispatchers.IO) {
         require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
@@ -43,33 +45,43 @@ class YtDlpMetadataProbe(
 
         val settings = settingsStore.youtubeSettings.first()
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
+        val quickJsPath = if (YtDlpProbeOptions.isYoutubeUrl(url)) {
+            YtDlpJavaScriptRuntime.quickJsPath(appContext)
+        } else {
+            null
+        }
         val options = YtDlpProbeOptions.build(
             settings = settings,
             pluginDirectories = pluginDirectories.map { it.absolutePath },
             url = url,
-            playlist = false
+            playlist = false,
+            quickJsPath = quickJsPath
         )
 
+        val poTokenLease = if (settings.autoPoTokenProvider && YtDlpProbeOptions.isYoutubeUrl(url)) {
+            YtdlpPoTokenServer.acquire(appContext, Python.getInstance())
+        } else null
         var cookieFile: File? = null
         try {
-            if (YtDlpProbeOptions.isYoutubeUrl(url)) {
-                cookieVault.read(CookieAccount.YOUTUBE)
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { cookie ->
-                        if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
-                            cookieFile = File(
-                                appContext.cacheDir,
-                                "youtube-probe-${UUID.randomUUID()}.cookies.txt"
-                            ).apply {
-                                writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
-                                setReadable(false, false)
-                                setReadable(true, true)
-                            }
-                            options["cookiefile"] = cookieFile!!.absolutePath
-                        } else {
-                            options["http_headers"] = mapOf("Cookie" to cookie)
+            if (settings.useCookies && YtDlpProbeOptions.isYoutubeUrl(url)) {
+                val profileCookies = youtubeCookieProfiles.readEnabledCookieText()
+                val cookieText = profileCookies ?: cookieVault.read(CookieAccount.YOUTUBE)
+                cookieText?.takeIf(String::isNotBlank)?.let { cookie ->
+                    if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
+                        cookieFile = File(
+                            appContext.cacheDir,
+                            "youtube-probe-" + UUID.randomUUID() + ".cookies.txt"
+                        ).apply {
+                            writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
+                            setReadable(false, false)
+                            setReadable(true, true)
                         }
+                        options["cookiefile"] = cookieFile!!.absolutePath
+                    } else {
+                        val headers = (options["http_headers"] as? Map<String, String>).orEmpty()
+                        options["http_headers"] = headers + ("Cookie" to cookie)
                     }
+                }
             }
 
             val python = Python.getInstance()
@@ -90,6 +102,7 @@ class YtDlpMetadataProbe(
             )
         } finally {
             cookieFile?.delete()
+            poTokenLease?.close()
         }
     }
 

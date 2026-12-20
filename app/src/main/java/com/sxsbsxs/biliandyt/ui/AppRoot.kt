@@ -1,7 +1,12 @@
 package com.sxsbsxs.biliandyt.ui
 
 import android.webkit.CookieManager
+import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import android.webkit.MimeTypeMap
 import java.io.File
@@ -20,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
@@ -31,6 +37,8 @@ import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaProbe
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionProbe
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
+import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
+import com.sxsbsxs.biliandyt.security.YoutubeAccountProfileService
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
@@ -49,13 +57,18 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
     DOWNLOADS("下载", Icons.Outlined.Download),
 }
 
-private enum class SubPage { NONE, SETTINGS, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, PLAYER }
+private enum class SubPage { NONE, SETTINGS, SETTINGS_UPDATE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, YOUTUBE_COOKIES, PLAYER }
 
 @Composable
 fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl: String?) {
     val context = LocalContext.current
     val store = remember(context) { AppSettingsStore(context) }
     val cookieVault = remember(context) { CookieVault(context) }
+    val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
+    var youtubeCookieProfiles by remember(context) {
+        mutableStateOf(youtubeCookieProfileStore.listProfiles())
+    }
+
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val dynamicColor by store.dynamicColor.collectAsState(initial = false)
     val accentPreference by store.accent.collectAsState(initial = null)
@@ -75,8 +88,48 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 .getOrDefault(false)
         )
     }
+    LaunchedEffect(cookieVault, youtubeCookieProfileStore) {
+        val profiles = withContext(Dispatchers.IO) {
+            if (!youtubeCookieProfileStore.hasProfiles()) {
+                val legacyCookie = runCatching { cookieVault.read(CookieAccount.YOUTUBE) }.getOrNull()
+                if (!legacyCookie.isNullOrBlank() && NetscapeCookieCodec.parse(legacyCookie).isNotEmpty()) {
+                    youtubeCookieProfileStore.saveProfile(
+                        name = "旧版 YouTube Cookie",
+                        sourceUrl = "https://www.youtube.com/",
+                        cookieText = legacyCookie,
+                        enabled = true
+                    )
+                    // Remove the legacy fallback after migration; otherwise deleting the
+                    // last profile could silently reactivate the old credential.
+                    cookieVault.clear(CookieAccount.YOUTUBE)
+                }
+            }
+            youtubeCookieProfileStore.listProfiles()
+        }
+        youtubeCookieProfiles = profiles
+        youtubeCookieSaved = profiles.any { it.enabled } ||
+            (!youtubeCookieProfileStore.hasProfiles() &&
+                runCatching { !cookieVault.read(CookieAccount.YOUTUBE).isNullOrBlank() }.getOrDefault(false))
+    }
 
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var installingUpdate by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val prefs = context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_check_ms", 0L) >= 24L * 60L * 60L * 1000L) {
+            runCatching { withContext(Dispatchers.IO) { fetchLatestAppRelease() } }
+                .onSuccess { release ->
+                    prefs.edit().putLong("last_check_ms", now).apply()
+                    latestRelease = release
+                    val skipped = prefs.getString("skipped_version", null)
+                    showUpdateDialog = isNewerAppVersion(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME) && skipped != release.tag
+                }
+        }
+    }
     var themeMode by remember { mutableStateOf(storedTheme.toAppThemeMode()) }
     var accent by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(storedTheme) { themeMode = storedTheme.toAppThemeMode() }
@@ -121,8 +174,69 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
             onYoutubeCookieSavedChange = { youtubeCookieSaved = it },
             biliCookieSaved = biliCookieSaved,
             onBiliCookieSavedChange = { biliCookieSaved = it },
-            cookieVault = cookieVault
+            cookieVault = cookieVault,
+            youtubeCookieProfileStore = youtubeCookieProfileStore,
+            youtubeCookieProfiles = youtubeCookieProfiles,
+            onYoutubeCookieProfilesChange = { profiles ->
+                youtubeCookieProfiles = profiles
+                youtubeCookieSaved = profiles.any { it.enabled }
+            }
         )
+        if (showUpdateDialog && latestRelease != null) {
+            val release = latestRelease!!
+            AlertDialog(
+                onDismissRequest = { showUpdateDialog = false },
+                title = { Text("发现应用更新") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("新版本：${release.tag} · 当前版本：${com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME}")
+                        if (release.notes.isNotBlank()) Text(release.notes.take(900), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !installingUpdate,
+                        onClick = {
+                            val asset = release.apkAsset
+                            if (asset == null) {
+                                showUpdateDialog = false
+                                uriHandler.openUri(release.url)
+                            } else {
+                                scope.launch {
+                                    installingUpdate = true
+                                    var installerLaunched = false
+                                    runCatching {
+                                        val apk = withContext(Dispatchers.IO) {
+                                            AppUpdateInstaller.downloadVerified(context, asset)
+                                        }
+                                        installerLaunched = AppUpdateInstaller.launchInstaller(context, apk)
+                                        if (installerLaunched) {
+                                            Toast.makeText(context, "APK 校验通过，已打开系统安装程序。", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            Toast.makeText(context, "请授予安装权限后，返回此页面再次点击安装。", Toast.LENGTH_LONG).show()
+                                        }
+                                    }.onFailure {
+                                        Toast.makeText(context, "更新失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+                                    }
+                                    installingUpdate = false
+                                    if (installerLaunched) showUpdateDialog = false
+                                }
+                            }
+                        }
+                    ) { Text(if (installingUpdate) "正在下载并校验…" else if (release.apkAsset != null) "下载并安装" else "查看更新") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("skipped_version", release.tag).apply()
+                            showUpdateDialog = false
+                        }) { Text("跳过此版本") }
+                        TextButton(onClick = { showUpdateDialog = false }) { Text("稍后") }
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -146,9 +260,31 @@ private fun AppContent(
     onYoutubeCookieSavedChange: (Boolean) -> Unit,
     biliCookieSaved: Boolean,
     onBiliCookieSavedChange: (Boolean) -> Unit,
-    cookieVault: CookieVault
+    cookieVault: CookieVault,
+    youtubeCookieProfileStore: YoutubeCookieProfileStore,
+    youtubeCookieProfiles: List<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary>,
+    onYoutubeCookieProfilesChange: (List<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary>) -> Unit
 ) {
     val context = LocalContext.current
+    val youtubeAccountProfileService = remember { YoutubeAccountProfileService() }
+    var youtubeAccountName by remember(context) { mutableStateOf<String?>(null) }
+    var youtubeAccountHandle by remember(context) { mutableStateOf<String?>(null) }
+    var youtubeAccountAvatar by remember(context) { mutableStateOf<String?>(null) }
+    var biliAccountName by remember(context) { mutableStateOf<String?>(null) }
+    var biliAccountFace by remember(context) { mutableStateOf<String?>(null) }
+    LaunchedEffect(youtubeCookieProfiles, youtubeCookieProfileStore, youtubeAccountProfileService) {
+        val cookieText = withContext(Dispatchers.IO) {
+            runCatching { youtubeCookieProfileStore.readEnabledCookieText() }.getOrNull()
+        }
+        val profile = if (!cookieText.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                runCatching { youtubeAccountProfileService.fetch(cookieText) }.getOrNull()
+            }
+        } else null
+        youtubeAccountName = profile?.name
+        youtubeAccountHandle = profile?.handle
+        youtubeAccountAvatar = profile?.avatarUrl
+    }
     val youtubeProbe = remember(context, cookieVault) { YtDlpMetadataProbe(context, cookieVault) }
     val youtubePlaylistProbe = remember(context, cookieVault) {
         YtDlpPlaylistProbe(context, cookieVault)
@@ -172,7 +308,14 @@ private fun AppContent(
             }
             if (valid == true) {
                 onBiliCookieSavedChange(true)
+                val profile = withContext(Dispatchers.IO) {
+                    runCatching { biliQrLoginService.getAccountProfile(savedCookie) }.getOrNull()
+                }
+                biliAccountName = profile?.name
+                biliAccountFace = profile?.faceUrl
             } else if (valid == false) {
+                biliAccountName = null
+                biliAccountFace = null
                 withContext(Dispatchers.IO) { cookieVault.clear(CookieAccount.BILIBILI) }
                 onBiliCookieSavedChange(false)
                 message = "Bilibili 登录状态已失效，请重新扫码登录。"
@@ -218,10 +361,17 @@ private fun AppContent(
                     "文件不是有效的 Netscape cookies.txt 格式"
                 }
                 withContext(Dispatchers.IO) {
-                    cookieVault.save(CookieAccount.YOUTUBE, cookieText)
-                }
+                    youtubeCookieProfileStore.saveProfile(
+                        name = "导入的 YouTube Cookie",
+                        sourceUrl = "https://www.youtube.com/",
+                        cookieText = cookieText,
+                        enabled = true
+                    )
+                    cookieVault.clear(CookieAccount.YOUTUBE)
+                    youtubeCookieProfileStore.listProfiles()
+                }.also(onYoutubeCookieProfilesChange)
                 onYoutubeCookieSavedChange(true)
-                message = "YouTube Cookie 已加密导入。"
+                message = "YouTube Cookie 已加密导入为新配置。"
             }
         }
     }
@@ -280,7 +430,7 @@ private fun AppContent(
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (subPage) {
-                SubPage.SETTINGS -> SettingsScreen(
+                SubPage.SETTINGS, SubPage.SETTINGS_UPDATE -> SettingsScreen(
                         onBack = { subPage = SubPage.NONE },
                         taskCount = tasks.size,
                         themeMode = themeMode,
@@ -294,8 +444,19 @@ private fun AppContent(
                         youtubeSettings = youtubeSettings,
                         onYoutubeSettingsChange = onYoutubeSettingsChange,
                         youtubeCookieSaved = youtubeCookieSaved,
+                        youtubeAccountName = youtubeAccountName,
+                        youtubeAccountHandle = youtubeAccountHandle,
+                        youtubeAccountAvatar = youtubeAccountAvatar,
                         onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                        onManageYoutubeCookies = { subPage = SubPage.YOUTUBE_COOKIES },
+                        onYoutubeCookieImported = {
+                            val refreshedProfiles = youtubeCookieProfileStore.listProfiles()
+                            onYoutubeCookieProfilesChange(refreshedProfiles)
+                            onYoutubeCookieSavedChange(refreshedProfiles.any { it.enabled })
+                        },
                         biliCookieSaved = biliCookieSaved,
+                        biliAccountName = biliAccountName,
+                        biliAccountFace = biliAccountFace,
                         onBiliLogin = { subPage = SubPage.BILI_LOGIN },
                         onClearBiliCookie = {
                             runAction {
@@ -303,22 +464,24 @@ private fun AppContent(
                                     cookieVault.clear(CookieAccount.BILIBILI)
                                 }
                                 onBiliCookieSavedChange(false)
+                                biliAccountName = null
+                                biliAccountFace = null
                                 message = "Bilibili 登录凭证已清除。"
                             }
                         },
                         onClearYoutubeCookie = {
                             runAction {
                                 withContext(Dispatchers.IO) {
+                                    youtubeCookieProfileStore.deleteAll()
                                     cookieVault.clear(CookieAccount.YOUTUBE)
                                 }
+                                onYoutubeCookieProfilesChange(emptyList())
                                 CookieManager.getInstance().removeAllCookies(null)
                                 CookieManager.getInstance().flush()
+                                android.webkit.WebStorage.getInstance().deleteAllData()
                                 onYoutubeCookieSavedChange(false)
-                                message = "YouTube 登录凭证已清除。"
+                                message = "YouTube Cookie 配置和本机 WebView 登录状态已清除。"
                             }
-                        },
-                        onImportYoutubeCookies = {
-                            cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
                         },
                         onCleanupTemporaryFiles = {
                             runAction {
@@ -331,7 +494,8 @@ private fun AppContent(
                                     "没有需要清理的临时文件。"
                                 }
                             }
-                        }
+                        },
+                        openUpdateOnStart = subPage == SubPage.SETTINGS_UPDATE
                     )
                 SubPage.FORMATS -> FormatSelectionScreen(
                     sourceText = pendingInput,
@@ -394,7 +558,11 @@ private fun AppContent(
                             pendingInput = ""
                             subPage = SubPage.NONE
                             selectedTab = MainTab.DOWNLOADS
-                            message = "已将 ${added.size} 条任务按 $quality 清晰度加入队列。"
+                            message = if (!formatSelector.isNullOrBlank()) {
+                                "已将 ${added.size} 条任务按手动选择的格式加入队列。"
+                            } else {
+                                "已将 ${added.size} 条任务按自动最高可用画质加入队列。"
+                            }
                         }
                     }
                 )
@@ -408,6 +576,11 @@ private fun AppContent(
                                 cookieVault.save(CookieAccount.BILIBILI, cookie)
                             }
                             onBiliCookieSavedChange(true)
+                            val profile = withContext(Dispatchers.IO) {
+                                runCatching { biliQrLoginService.getAccountProfile(cookie) }.getOrNull()
+                            }
+                            biliAccountName = profile?.name
+                            biliAccountFace = profile?.faceUrl
                             subPage = SubPage.NONE
                             message = "Bilibili 登录成功，凭证已加密保存在本机。"
                         }
@@ -415,15 +588,116 @@ private fun AppContent(
                 )
 
                 SubPage.YOUTUBE_LOGIN -> YoutubeCookieLoginScreen(
-                    onBack = { subPage = SubPage.NONE },
-                    onSave = { cookie ->
+                    onBack = { subPage = SubPage.YOUTUBE_COOKIES },
+                    onSave = { profileName, sourceUrl, cookieText ->
                         runAction {
-                            withContext(Dispatchers.IO) {
-                                cookieVault.save(CookieAccount.YOUTUBE, cookie)
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.saveProfile(
+                                    name = profileName,
+                                    sourceUrl = sourceUrl,
+                                    cookieText = cookieText,
+                                    enabled = true
+                                )
+                                cookieVault.clear(CookieAccount.YOUTUBE)
+                                youtubeCookieProfileStore.listProfiles()
                             }
-                            onYoutubeCookieSavedChange(true)
-                            subPage = SubPage.NONE
-                            message = "YouTube 登录 Cookie 已加密保存。"
+                            onYoutubeCookieProfilesChange(profiles)
+                            subPage = SubPage.YOUTUBE_COOKIES
+                            message = "YouTube Cookie 配置已加密保存，并可用于解析和下载。"
+                        }
+                    }
+                )
+
+                SubPage.YOUTUBE_COOKIES -> YoutubeCookieProfilesScreen(
+                    profiles = youtubeCookieProfiles,
+                    onBack = { subPage = SubPage.SETTINGS },
+                    onAdd = { subPage = SubPage.YOUTUBE_LOGIN },
+                    onImport = {
+                        cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+                    },
+                    onImportClipboard = {
+                        runAction {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            val cookieText = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                            require(NetscapeCookieCodec.parse(cookieText).isNotEmpty()) {
+                                "剪贴板中没有有效的 Netscape Cookie 内容。"
+                            }
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.saveProfile(
+                                    name = "剪贴板导入",
+                                    sourceUrl = "https://www.youtube.com/",
+                                    cookieText = cookieText,
+                                    enabled = true
+                                )
+                                cookieVault.clear(CookieAccount.YOUTUBE)
+                                youtubeCookieProfileStore.listProfiles()
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = "剪贴板 Cookie 已加密导入。"
+                        }
+                    },
+                    onToggle = { id, enabled ->
+                        runAction {
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.setEnabled(id, enabled)
+                                youtubeCookieProfileStore.listProfiles()
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = if (enabled) "Cookie 配置已启用。" else "Cookie 配置已停用。"
+                        }
+                    },
+                    onDelete = { id ->
+                        runAction {
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.deleteProfile(id)
+                                val updated = youtubeCookieProfileStore.listProfiles()
+                                if (updated.isEmpty()) cookieVault.clear(CookieAccount.YOUTUBE)
+                                updated
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = "Cookie 配置已删除。"
+                        }
+                    },
+                    onCopy = { id ->
+                        runAction {
+                            val cookieText = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.exportProfile(id)
+                            }
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(
+                                android.content.ClipData.newPlainText("YouTube cookies.txt", cookieText)
+                            )
+                            message = "Cookie 已复制到剪贴板。复制后请注意剪贴板隐私。"
+                        }
+                    },
+                    onExport = { id ->
+                        runAction {
+                            val file = withContext(Dispatchers.IO) {
+                                val cookieText = youtubeCookieProfileStore.exportProfile(id)
+                                val directory = File(context.cacheDir, "shared").apply { mkdirs() }
+                                val profile = youtubeCookieProfiles.firstOrNull { it.id == id }
+                                val safeName = profile?.name.orEmpty()
+                                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    .take(40)
+                                    .ifBlank { "youtube-cookies" }
+                                File(directory, "$safeName-cookies.txt").apply { writeText(cookieText) }
+                            }
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                context.packageName + ".fileprovider",
+                                file
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "导出 YouTube Cookie"))
+                            message = "已准备 Cookie 文件分享。请只分享给可信任的应用或设备。"
                         }
                     }
                 )
@@ -444,7 +718,9 @@ private fun AppContent(
                         onAdd = {
                             pendingInput = url
                             subPage = SubPage.FORMATS
-                        }
+                        },
+                        recentTasks = tasks,
+                        onShowDownloads = { selectedTab = MainTab.DOWNLOADS }
                     )
 
                     MainTab.DOWNLOADS -> DownloadsScreen(
@@ -465,7 +741,9 @@ private fun AppContent(
                         onOpen = { task -> playbackTask = task; subPage = SubPage.PLAYER },
                         onShare = { task -> runAction { shareDownloadedFile(context, task.outputPath) } },
                         onDeleteFile = { id -> runAction { manager.delete(id, true) } },
-                        onRemoveRecord = { id -> runAction { manager.delete(id, false) } }
+                        onRemoveRecord = { id -> runAction { manager.delete(id, false) } },
+                        onGoHome = { selectedTab = MainTab.HOME },
+                        onOpenUpdateSettings = { subPage = SubPage.SETTINGS_UPDATE }
                     )
 
 
@@ -479,6 +757,11 @@ private fun String?.toAccentColor(): Color? = when (this) {
     "bilibili-pink" -> BilibiliPink
     "bilibili-blue" -> BilibiliBlue
     "indigo" -> AccentIndigo
+    "violet" -> Color(0xFF8B5CF6)
+    "teal" -> Color(0xFF0F9D8A)
+    "forest" -> Color(0xFF2E7D32)
+    "amber" -> Color(0xFFE68A00)
+    "coral" -> Color(0xFFE05252)
     else -> null
 }
 
@@ -486,6 +769,11 @@ private fun Color?.toAccentKey(): String? = when (this) {
     BilibiliPink -> "bilibili-pink"
     BilibiliBlue -> "bilibili-blue"
     AccentIndigo -> "indigo"
+    Color(0xFF8B5CF6) -> "violet"
+    Color(0xFF0F9D8A) -> "teal"
+    Color(0xFF2E7D32) -> "forest"
+    Color(0xFFE68A00) -> "amber"
+    Color(0xFFE05252) -> "coral"
     else -> null
 }
 
@@ -503,31 +791,144 @@ private fun AppThemeMode.toThemePreference() = when (this) {
     AppThemeMode.OLED -> ThemePreference.OLED
 }
 
+private data class ResolvedMediaUri(val uri: Uri, val displayName: String, val mimeType: String)
+
+private fun resolveDownloadedMedia(context: android.content.Context, path: String?): ResolvedMediaUri {
+    val value = path?.takeIf(String::isNotBlank)
+        ?: throw IllegalStateException("下载文件路径不存在。")
+    val uri: Uri
+    val displayName: String
+    if (value.startsWith("content://", ignoreCase = true)) {
+        uri = Uri.parse(value)
+        displayName = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+        }.getOrNull()?.takeIf(String::isNotBlank) ?: "download"
+        check(runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrDefault(false) == true) {
+            "无法读取公共目录中的媒体文件，请检查目录授权。"
+        }
+    } else {
+        val file = File(value).canonicalFile
+        check(file.isFile && file.canRead()) { "找不到可访问的下载文件。" }
+        uri = if (value.startsWith("file://", ignoreCase = true)) {
+            Uri.parse(value)
+        } else {
+            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        }
+        displayName = file.name
+    }
+    val extension = displayName.substringAfterLast('.', "").lowercase()
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        ?: if (extension in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    return ResolvedMediaUri(uri, displayName, mime)
+}
+
 private fun openDownloadedFile(context: android.content.Context, path: String?) {
-    val file = path?.let(::File)?.canonicalFile ?: throw IllegalStateException("下载文件路径不存在。")
-    check(file.isFile && file.canRead()) { "找不到可打开的下载文件。" }
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
-        ?: if (file.extension.lowercase() in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    val media = resolveDownloadedMedia(context, path)
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mime)
+        setDataAndType(media.uri, media.mimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, media.uri)
     }
     context.startActivity(Intent.createChooser(intent, "打开媒体文件"))
 }
 
 private fun shareDownloadedFile(context: android.content.Context, path: String?) {
-    val file = path?.let(::File)?.canonicalFile ?: throw IllegalStateException("下载文件路径不存在。")
-    check(file.isFile && file.canRead()) { "找不到可分享的下载文件。" }
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
-        ?: if (file.extension.lowercase() in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    val media = resolveDownloadedMedia(context, path)
     val intent = Intent(Intent.ACTION_SEND).apply {
-        type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
+        type = media.mimeType
+        putExtra(Intent.EXTRA_STREAM, media.uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, media.uri)
     }
     context.startActivity(Intent.createChooser(intent, "分享媒体文件"))
+}
+
+
+private data class AppRelease(
+    val tag: String,
+    val url: String,
+    val notes: String,
+    val apkAsset: AppUpdateAsset?
+)
+
+private fun fetchLatestAppRelease(): AppRelease {
+    val connection = (URL("https://api.github.com/repos/sxsbsxs/bili-and-yt-download/releases/latest")
+        .openConnection() as HttpURLConnection)
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+        val status = connection.responseCode
+        if (status !in 200..299) error("GitHub API HTTP $status")
+        val json = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+        val tag = json.optString("tag_name").trim()
+        val url = json.optString("html_url").trim()
+        require(tag.isNotBlank() && url.startsWith("https://github.com/")) { "Release 信息无效" }
+        val assets = json.optJSONArray("assets")
+        val apk = (0 until (assets?.length() ?: 0))
+            .mapNotNull { assets?.optJSONObject(it) }
+            .filter { it.optString("name").endsWith(".apk", true) }
+            .sortedBy { if (it.optString("name").contains("universal", true)) 0 else 1 }
+            .firstOrNull()
+        val verifiedAsset = apk?.let { item ->
+            val assetName = item.optString("name")
+            val assetUrl = item.optString("browser_download_url")
+            var digest = item.optString("digest").removePrefix("sha256:")
+            if (!digest.matches(Regex("[a-fA-F0-9]{64}"))) {
+                val manifest = (0 until (assets?.length() ?: 0))
+                    .mapNotNull { assets?.optJSONObject(it) }
+                    .firstOrNull { it.optString("name") == "SHA256SUMS.txt" }
+                if (manifest != null) {
+                    val manifestUrl = manifest.optString("browser_download_url")
+                    digest = fetchHttpsText(manifestUrl).lineSequence()
+                        .map { it.trim() }
+                        .firstOrNull { line ->
+                            val fields = line.split(Regex("\\s+"), limit = 2)
+                            fields.size == 2 && fields[1].trimStart('*') == assetName
+                        }?.substringBefore(' ')?.trim()?.takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }.orEmpty()
+                }
+            }
+            if (assetUrl.startsWith("https://github.com/") &&
+                digest.matches(Regex("[a-fA-F0-9]{64}"))) {
+                AppUpdateAsset(assetUrl, assetName, digest.lowercase())
+            } else null
+        }
+        return AppRelease(tag, url, json.optString("body").trim(), verifiedAsset)
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun fetchHttpsText(value: String): String {
+    require(value.startsWith("https://github.com/")) { "校验清单地址无效。" }
+    val connection = URL(value).openConnection() as HttpURLConnection
+    try {
+        connection.instanceFollowRedirects = true
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+        check(connection.responseCode in 200..299) { "下载 SHA-256 清单失败：HTTP ${connection.responseCode}" }
+        check(connection.url.toString().startsWith("https://")) { "校验清单发生不安全跳转。" }
+        return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun isNewerAppVersion(candidate: String, current: String): Boolean {
+    fun parts(value: String) = Regex("""\d+""").findAll(value).take(4).mapNotNull { it.value.toIntOrNull() }.toList()
+    val left = parts(candidate)
+    val right = parts(current)
+    if (left.isEmpty() || right.isEmpty()) return false
+    for (index in 0 until maxOf(left.size, right.size)) {
+        val a = left.getOrElse(index) { 0 }
+        val b = right.getOrElse(index) { 0 }
+        if (a != b) return a > b
+    }
+    return false
 }

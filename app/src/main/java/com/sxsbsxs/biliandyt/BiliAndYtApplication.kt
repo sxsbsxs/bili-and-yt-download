@@ -53,6 +53,6 @@ class BiliAndYtApplication : Application(), Configuration.Provider {
             private set
 
         private const val TAG = "BiliAndYtApplication"
-        private const val MAX_DOWNLOAD_WORKERS = 8
+        private const val MAX_DOWNLOAD_WORKERS = 10
     }
 }

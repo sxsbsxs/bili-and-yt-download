@@ -51,7 +51,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
-    packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES") }
+    packaging {
+        // Keep the bundled QuickJS executable in nativeLibraryDir so yt-dlp
+        // can launch it as its Android EJS JavaScript runtime.
+        jniLibs.useLegacyPackaging = true
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES")
+    }
     testOptions {
         unitTests.all {
             // Robolectric otherwise defaults to repo1.maven.org, which rate-limited CI.

@@ -33,6 +33,10 @@ class EngineErrorMapperTest {
             EngineErrorMapper.map(IllegalStateException("Requested format is not available")).code
         )
         assertEquals(
+            EngineErrorCode.YOUTUBE_PLAYER_URL,
+            EngineErrorMapper.map(IllegalStateException("ERROR: [youtube] No player URL available; please report this issue")).code
+        )
+        assertEquals(
             EngineErrorCode.RATE_LIMITED,
             EngineErrorMapper.map(IllegalStateException("HTTP Error 429: Too Many Requests")).code
         )

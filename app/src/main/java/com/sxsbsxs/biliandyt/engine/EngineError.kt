@@ -9,7 +9,7 @@ import java.net.UnknownHostException
 
 enum class EngineErrorCode {
     AUTH_REQUIRED, COOKIE_EXPIRED, BOT_CHECK, GEO_BLOCKED, DRM_UNSUPPORTED,
-    FORMAT_UNAVAILABLE, RATE_LIMITED, NETWORK, FFMPEG, STORAGE,
+    FORMAT_UNAVAILABLE, YOUTUBE_PLAYER_URL, RATE_LIMITED, NETWORK, FFMPEG, STORAGE,
     PARSE_FAILED, ENGINE_UNAVAILABLE, UNKNOWN
 }
 
@@ -49,6 +49,8 @@ object EngineErrorMapper {
                 "地区限制" in value -> EngineErrorCode.GEO_BLOCKED
             "private video" in value || "members-only" in value || "member-only" in value ->
                 EngineErrorCode.AUTH_REQUIRED
+            "no player url available" in value || "no player response" in value ->
+                EngineErrorCode.YOUTUBE_PLAYER_URL
             "requested format is not available" in value || "format is not available" in value ->
                 EngineErrorCode.FORMAT_UNAVAILABLE
             "too many requests" in value || "http error 429" in value ||
@@ -75,6 +77,7 @@ object EngineErrorMapper {
         EngineErrorCode.GEO_BLOCKED -> "该内容存在地区限制，当前网络环境无法访问。"
         EngineErrorCode.DRM_UNSUPPORTED -> "该媒体受 DRM 保护，本应用不提供绕过或解密。"
         EngineErrorCode.FORMAT_UNAVAILABLE -> "当前账号或视频没有提供所选格式/画质，请重新选择可用格式。"
+        EngineErrorCode.YOUTUBE_PLAYER_URL -> "YouTube 播放器接口没有返回媒体地址。请先检查 YouTube 登录 Cookie 与网络；如果问题持续，进入「设置 → 更新与组件」检查并安装 yt-dlp 更新，再重新解析。可在失败详情中查看原始诊断信息。"
         EngineErrorCode.RATE_LIMITED -> "请求过于频繁或暂时受到限制，请稍后重试。"
         EngineErrorCode.NETWORK -> "网络连接失败或超时，请检查网络后重试。"
         EngineErrorCode.FFMPEG -> "音视频封装失败，请检查媒体流完整性和设备兼容性。"

@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -25,6 +26,8 @@ import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.EngineErrorMapper
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
+import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
+import com.sxsbsxs.biliandyt.storage.MediaStoreDownloadStorage
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpConcurrencyGate
 import java.io.File
 import com.sxsbsxs.biliandyt.security.SafeLog
@@ -102,7 +105,24 @@ class DownloadWorker(
                 if (result.requiresMerge && current.status == DownloadStatus.DOWNLOADING) {
                     repository.transition(task.id, DownloadStatus.MERGING)
                 }
-                repository.updateOutputPath(task.id, result.outputPath)
+                val selectedTree = AppSettingsStore(applicationContext).downloadTreeUri.first()
+                val stagedFile = File(result.outputPath)
+                val finalOutputPath = when {
+                    !selectedTree.isNullOrBlank() -> SafDownloadStorage.copyIntoTree(
+                        applicationContext,
+                        Uri.parse(selectedTree),
+                        stagedFile
+                    ).toString()
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> MediaStoreDownloadStorage.copyIntoDownloads(
+                        applicationContext,
+                        stagedFile
+                    ).toString()
+                    else -> result.outputPath
+                }
+                // The public document is now the canonical task output. Remove the
+                // private staging copy only after the public copy has completed.
+                if (finalOutputPath != result.outputPath) stagedFile.delete()
+                repository.updateOutputPath(task.id, finalOutputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
                 if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
                     notifyDownloadCompleted(task.id, task.title ?: "视频")
@@ -120,7 +140,7 @@ class DownloadWorker(
                     "downloads"
                 ).canonicalFile
                 val output = File(result.outputPath).canonicalFile
-                if (output.parentFile == downloadDirectory && output.isFile) {
+                if (output.path.startsWith(downloadDirectory.path + File.separator) && output.isFile) {
                     output.delete()
                 }
                 ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)

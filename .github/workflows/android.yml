@@ -27,10 +27,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: ndk;27.2.12479018
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Set up Python 3.13 for yt-dlp runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build QuickJS Android runtime
+        run: bash tools/prepare-quickjs-runtime.sh
+      - name: Build pinned yt-dlp runtime into Maven Local
+        run: bash tools/prepare-ytdlp-runtime.sh
+      - name: Test yt-dlp extractor argument parsing
+        run: python3 tools/test-ytdlp-runner-patch.py
       - name: Verify Android project
         run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
       - name: Upload unit test reports
@@ -66,10 +83,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+          packages: ndk;27.2.12479018
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Set up Python 3.13 for yt-dlp runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build QuickJS Android runtime
+        run: bash tools/prepare-quickjs-runtime.sh
+      - name: Build pinned yt-dlp runtime into Maven Local
+        run: bash tools/prepare-ytdlp-runtime.sh
+      - name: Test yt-dlp extractor argument parsing
+        run: python3 tools/test-ytdlp-runner-patch.py
       - name: Validate release signing secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -110,6 +144,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle --no-daemon :app:lintRelease :app:assembleRelease
+      - name: Generate APK SHA-256 manifest
+        run: |
+          cd app/build/outputs/apk/release
+          sha256sum *.apk > SHA256SUMS.txt
       - name: Upload signed release APKs
         uses: actions/upload-artifact@v4
         with:
@@ -122,4 +160,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/SHA256SUMS.txt

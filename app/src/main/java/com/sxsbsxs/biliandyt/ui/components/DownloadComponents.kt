@@ -51,7 +51,7 @@ enum class ActionButtonState { DEFAULT, PRESSED, DISABLED, LOADING, FOCUSED }
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, loading: Boolean = false, icon: (@Composable () -> Unit)? = null) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Button(onClick = onClick, enabled = enabled && !loading, interactionSource = interaction, modifier = modifier.height(48.dp).graphicsLayer { val scale=if (pressed) 0.98f else 1f; scaleX=scale; scaleY=scale }, shape = PillShape, contentPadding = PaddingValues(horizontal = 24.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.12f), disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))) {
+    Button(onClick = onClick, enabled = enabled && !loading, interactionSource = interaction, modifier = modifier.height(48.dp).graphicsLayer { val scale=if (pressed) 0.98f else 1f; scaleX=scale; scaleY=scale }, shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 24.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.12f), disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))) {
         if (loading) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth=2.dp); Spacer(Modifier.width(8.dp)) }
         else if (icon != null) { icon(); Spacer(Modifier.width(8.dp)) }
         Text(if (loading) "处理中…" else text, style=MaterialTheme.typography.labelLarge)
