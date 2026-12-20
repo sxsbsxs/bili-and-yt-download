@@ -80,6 +80,9 @@ class YtDlpPlaylistProbe(
             quickJsPath = quickJsPath
         )
 
+        val poTokenLease = if (settings.autoPoTokenProvider && YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
+            YtdlpPoTokenServer.acquire(appContext, Python.getInstance())
+        } else null
         var cookieFile: File? = null
         try {
             if (settings.useCookies && YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
@@ -132,6 +135,7 @@ class YtDlpPlaylistProbe(
             )
         } finally {
             cookieFile?.delete()
+            poTokenLease?.close()
         }
     }
 }

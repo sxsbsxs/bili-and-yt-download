@@ -48,7 +48,8 @@ class AppSettingsStoreTest {
                 commandTemplates = listOf(
                     YoutubeCommandTemplate("template-0001", "稳定网络", "--retries 20 --force-ipv4")
                 ),
-                selectedCommandTemplateId = "template-0001"
+                selectedCommandTemplateId = "template-0001",
+                autoPoTokenProvider = false
             )
         )
 
@@ -77,6 +78,7 @@ class AppSettingsStoreTest {
         assertEquals("template-0001", reopened.youtubeSettings.first().commandTemplates.single().id)
         assertEquals("稳定网络", reopened.youtubeSettings.first().commandTemplates.single().name)
         assertEquals("template-0001", reopened.youtubeSettings.first().selectedCommandTemplateId)
+        assertFalse(reopened.youtubeSettings.first().autoPoTokenProvider)
 
         reopened.setWifiOnly(false)
         assertFalse(reopened.wifiOnly.first())
@@ -166,6 +168,7 @@ class AppSettingsStoreTest {
                 listOf(profile.copy(poTokens = listOf(YoutubePoTokenEntry("unknown", "gvs-token-value-123"))))
             )
         }
+        Unit
     }
 
     @Test

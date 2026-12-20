@@ -883,6 +883,21 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
                         }
 
+                        SettingsGroup("自动 PO Token（BotGuard WebView）") {
+                            SettingsSwitchRow(
+                                "自动获取 YouTube Web PO Token",
+                                "yt-dlp 需要 GVS、Player 或字幕 PO Token 时，使用内置 WebView 执行 YouTube BotGuard，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
+                                youtubeSettings.autoPoTokenProvider
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(autoPoTokenProvider = it))
+                            }
+                            Text(
+                                "这是 YTDLnis WebView Provider 的移植版本。Token 只在当前解析或下载任务期间按需生成；关闭后仍可使用下方手动配置的 PO Token。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
                         SettingsGroup("按网址匹配 Player Client / PO Token") {
                             Text(
                                 "与 YTDLnis 一样，可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 YouTube 视频。每行一个规则。",

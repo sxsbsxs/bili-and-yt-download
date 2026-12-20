@@ -206,6 +206,9 @@ class YtDlpDownloadEngine(
             request.addOption("--add-header", "User-Agent: ${settings.customUserAgent}")
         }
 
+        val poTokenLease = if (settings.autoPoTokenProvider && task.sourceType == SourceType.YOUTUBE) {
+            YtdlpPoTokenServer.acquire(appContext, Python.getInstance())
+        } else null
         var temporaryCookieFile: File? = null
         try {
             if (task.sourceType == SourceType.YOUTUBE && settings.useCookies) {
@@ -301,6 +304,7 @@ class YtDlpDownloadEngine(
             EngineResult(output.absolutePath)
         } finally {
             temporaryCookieFile?.delete()
+            poTokenLease?.close()
         }
     }
 

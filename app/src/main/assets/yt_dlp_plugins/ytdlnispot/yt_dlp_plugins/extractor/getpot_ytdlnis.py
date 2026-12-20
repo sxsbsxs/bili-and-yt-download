@@ -1,8 +1,8 @@
 """
-PO Token provider that asks the YTDLnis app to mint web PO Tokens with its BotGuard WebView.
+PO Token provider that asks the BiliAndYt app to mint web PO Tokens with its BotGuard WebView.
 
 The app runs a loopback HTTP server only while the option is enabled and passes
-its port and key through the YTDLNIS_POT_PORT / YTDLNIS_POT_KEY env variables.
+its port and key through the BILIANDYT_POT_PORT / BILIANDYT_POT_KEY env variables.
 """
 import json
 import os
@@ -22,10 +22,10 @@ from yt_dlp.networking.exceptions import HTTPError, RequestError
 
 
 @register_provider
-class YtdlnisPTP(PoTokenProvider):
+class BiliAndYtPTP(PoTokenProvider):
     PROVIDER_VERSION = '1.0.0'
-    PROVIDER_NAME = 'ytdlnis-webview'
-    BUG_REPORT_LOCATION = 'https://github.com/deniscerri/ytdlnis/issues'
+    PROVIDER_NAME = 'bili-and-yt-download-webview'
+    BUG_REPORT_LOCATION = 'https://github.com/deniscerri/bili-and-yt-download/issues'
 
     _SUPPORTED_CLIENTS = WEBPO_CLIENTS
     _SUPPORTED_CONTEXTS = (PoTokenContext.GVS, PoTokenContext.PLAYER, PoTokenContext.SUBS)
@@ -33,16 +33,16 @@ class YtdlnisPTP(PoTokenProvider):
     _SUPPORTED_EXTERNAL_REQUEST_FEATURES = None
 
     def is_available(self) -> bool:
-        return bool(os.environ.get('YTDLNIS_POT_PORT'))
+        return bool(os.environ.get('BILIANDYT_POT_PORT'))
 
     def _real_request_pot(self, request: PoTokenRequest) -> PoTokenResponse:
         content_binding, _ = get_webpo_content_binding(request)
         if not content_binding:
             raise PoTokenProviderRejectedRequest('No content binding available for this request')
 
-        url = f'http://127.0.0.1:{os.environ["YTDLNIS_POT_PORT"]}/get_pot'
+        url = f'http://127.0.0.1:{os.environ["BILIANDYT_POT_PORT"]}/get_pot'
         payload = json.dumps({
-            'key': os.environ.get('YTDLNIS_POT_KEY', ''),
+            'key': os.environ.get('BILIANDYT_POT_KEY', ''),
             'content_binding': content_binding,
         }).encode()
 
@@ -51,7 +51,7 @@ class YtdlnisPTP(PoTokenProvider):
                 Request(
                     url, data=payload, headers={'Content-Type': 'application/json'},
                     proxies={'all': None}, extensions={'timeout': 120.0}),
-                note=f'Requesting {request.context.value} PO Token for {request.internal_client_name} client from YTDLnis',
+                note=f'Requesting {request.context.value} PO Token for {request.internal_client_name} client from BiliAndYt',
             )
             data = json.loads(response.read().decode())
         except HTTPError as e:
@@ -60,12 +60,12 @@ class YtdlnisPTP(PoTokenProvider):
                 message = json.loads(e.response.read().decode()).get('error') or message
             except Exception:
                 pass
-            raise PoTokenProviderError(f'YTDLnis could not mint a PO Token: {message}', expected=True) from e
+            raise PoTokenProviderError(f'BiliAndYt could not mint a PO Token: {message}', expected=True) from e
         except RequestError as e:
-            raise PoTokenProviderError(f'Could not reach the YTDLnis PO Token server: {e}', expected=True) from e
+            raise PoTokenProviderError(f'Could not reach the BiliAndYt PO Token server: {e}', expected=True) from e
 
         po_token = data.get('po_token')
         if not po_token:
-            raise PoTokenProviderError('YTDLnis returned an empty PO Token')
+            raise PoTokenProviderError('BiliAndYt returned an empty PO Token')
 
         return PoTokenResponse(po_token=po_token, expires_at=data.get('expires_at'))

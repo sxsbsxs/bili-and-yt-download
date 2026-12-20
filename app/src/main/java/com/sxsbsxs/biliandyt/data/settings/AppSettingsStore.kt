@@ -94,6 +94,8 @@ data class YoutubeDownloadSettings(
     val sponsorBlockCategories: String = "sponsor,selfpromo,interaction,intro,outro",
     val playerClient: String = "default",
     val playerClientProfiles: List<YoutubePlayerClientProfile> = emptyList(),
+    /** Ask the local BotGuard WebView provider for PO Tokens when yt-dlp requests them. */
+    val autoPoTokenProvider: Boolean = true,
     val extractorArgs: String = "",
     val formatSort: String = "",
     val downloadArchive: Boolean = false,
@@ -568,6 +570,7 @@ class AppSettingsStore(private val context: Context) {
             sponsorBlockCategories = p[Keys.SPONSOR_BLOCK_CATEGORIES] ?: "sponsor,selfpromo,interaction,intro,outro",
             playerClient = p[Keys.PLAYER_CLIENT]?.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
             playerClientProfiles = YoutubeSettingsValidation.parseStoredPlayerClientProfiles(p[Keys.PLAYER_CLIENT_PROFILES]),
+            autoPoTokenProvider = p[Keys.AUTO_PO_TOKEN_PROVIDER] ?: true,
             extractorArgs = runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(p[Keys.EXTRACTOR_ARGS] ?: "") }.getOrDefault(""),
             formatSort = (p[Keys.FORMAT_SORT] ?: "").take(160),
             downloadArchive = p[Keys.DOWNLOAD_ARCHIVE] ?: false,
@@ -721,6 +724,7 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.SPONSOR_BLOCK] = n.sponsorBlock; p[Keys.SPONSOR_BLOCK_CATEGORIES] = n.sponsorBlockCategories
             p[Keys.PLAYER_CLIENT] = n.playerClient
             p[Keys.PLAYER_CLIENT_PROFILES] = YoutubeSettingsValidation.serializePlayerClientProfiles(n.playerClientProfiles)
+            p[Keys.AUTO_PO_TOKEN_PROVIDER] = n.autoPoTokenProvider
             p[Keys.EXTRACTOR_ARGS] = n.extractorArgs
             p[Keys.FORMAT_SORT] = n.formatSort; p[Keys.DOWNLOAD_ARCHIVE] = n.downloadArchive
             p[Keys.FETCH_POT_POLICY] = n.fetchPotPolicy
@@ -791,6 +795,7 @@ class AppSettingsStore(private val context: Context) {
         val SPONSOR_BLOCK = booleanPreferencesKey("ytdlp_sponsorblock"); val SPONSOR_BLOCK_CATEGORIES = stringPreferencesKey("ytdlp_sponsorblock_categories")
         val PLAYER_CLIENT = stringPreferencesKey("ytdlp_player_client")
         val PLAYER_CLIENT_PROFILES = stringPreferencesKey("ytdlp_player_client_profiles")
+        val AUTO_PO_TOKEN_PROVIDER = booleanPreferencesKey("ytdlp_auto_po_token_provider")
         val EXTRACTOR_ARGS = stringPreferencesKey("ytdlp_extractor_args")
         val FORMAT_SORT = stringPreferencesKey("ytdlp_format_sort"); val DOWNLOAD_ARCHIVE = booleanPreferencesKey("ytdlp_download_archive")
         val FETCH_POT_POLICY = stringPreferencesKey("ytdlp_fetch_pot_policy")

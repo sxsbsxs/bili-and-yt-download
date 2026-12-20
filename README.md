@@ -16,7 +16,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | Persistence | Room task entity/DAO/database; task list exposed through Flow |
 | Task lifecycle | Validated state machine; persistent queue; WorkManager foreground execution |
 | Recovery | Queued work is rescheduled on app start; interrupted work is reclaimed by its persistent worker |
-| Security | Separate Android Keystore AES-GCM cookie slots for Bilibili and YouTube; backup disabled |
+| Security | Bilibili credential vault plus multiple YouTube Cookie profiles encrypted with Android Keystore AES-GCM; backup disabled |
 | Logging | SafeLog redacts common Cookie, Authorization, token and password patterns |
 | Link intake | Mixed text, multiple adjacent/newline/Markdown links, raw BV/av identifiers and duplicate removal |
 | Bilibili URL routing | bilibili.com, b23.tv, bili2233.cn and bili2233.ch |
@@ -28,9 +28,10 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | General sites | Embedded yt-dlp runtime with per-task format selector and output discovery |
 | YouTube source formats | Live single-video metadata and available format list; selected format IDs are revalidated before enqueue |
 | YouTube playlists | Playlist expansion, item selection and per-video queue tasks (up to 500 entries per batch) |
-| YouTube preferences | Persisted audio/video mode, container, audio codec/bitrate, manual subtitles, proxy, filename and concurrency settings |
-| YouTube scheduling | Configurable 1–8 active yt-dlp tasks and unmetered-network WorkManager constraint |
-| YouTube credentials | In-app WebView cookie capture, Netscape cookie serialization/import and encrypted local storage |
+| YouTube preferences | Format IDs, codec preferences, separate format sorting, containers, subtitles, chapter splitting, multi-audio, request headers, proxy and independent audio/video output templates |
+| YouTube scheduling | Configurable 1–10 active yt-dlp tasks, inter-download spacing and unmetered-network WorkManager constraint |
+| YouTube credentials | Google/YouTube WebView login; Chromium Cookie database export with CookieManager fallback; multiple encrypted profiles with import/export and enable/disable controls |
+| YouTube extraction | URL-matched Player Client profiles, manual GVS/Player/Subs PO Tokens and automatic Web PO Token generation through a local BotGuard WebView provider shared by probing and downloading |
 | Progress | yt-dlp percentage/size/speed/ETA parsing; native Bilibili transfer byte counts, speed and merge phase |
 | Resume safety | Range/validator handling, task-scoped temporary files and SHA-256 URL fingerprints instead of persisting signed CDN URLs |
 | File management | Completed items can be opened in the in-app Media3 player, shared through Android Sharesheet, removed as task-only or deleted with the local file |
@@ -43,6 +44,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 - Bilibili collection expansion supports the currently mapped season, series and favorite endpoints, with a bounded maximum of 500 expanded tasks per batch; it is not a complete parser for every Bilibili list/share-link type.
 - The selected Bilibili quality is limited to formats returned by the account's current playurl response. An unauthenticated qn=80 attempt includes `try_look=1`; the single fallback removes it and requests qn=64 so the flow stays within two playurl requests. It does not bypass login, membership, paid-content or regional permissions.
 - YouTube playlist entries use a per-video quality ceiling; they are not all individually probed for exact format IDs before enqueue.
+- Automatic Web PO Tokens use YTDLnis's BotGuard WebView/provider flow. The separate BGUtils provider is not included; automatic token generation still depends on YouTube's current challenge format, Android System WebView support and network availability.
 - Automatic/manual YouTube subtitle downloads, language selection and subtitle burn-in are wired through yt-dlp and the bundled FFmpeg postprocessor. Subtitle availability still depends on each source video; arbitrary FFmpeg command arguments are not exposed.
 - The bundled yt-dlp Android wrapper exposes an audited subset of upstream options. The app maps supported retry, fragment concurrency, timeout, rate-limit, proxy and media-processing options; arbitrary upstream switches are not assumed to work.
 - SAF output-directory selection and public MediaStore integration are not yet implemented. YouTube rate limiting is handled by yt-dlp; the native Bilibili range downloader does not currently expose an independent speed limiter.
@@ -50,6 +52,10 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 - Full instrumentation/Compose UI test coverage is not yet complete.
 
 A queued task is not proof that a site is supported or that its media is downloadable. Availability depends on the source response, the account's legitimate access rights, device ABI, available codecs and network conditions.
+
+## Upstream attribution
+
+The YouTube Cookie/profile and Web PO Token flows adapt the GPL-3.0-compatible implementation patterns from [YTDLnis](https://github.com/deniscerri/ytdlnis). The embedded yt-dlp plugin provider and BotGuard WebView assets are ported with the app's loopback bridge and Android Keystore storage. YTDLnis's separate BGUtils service provider is not included.
 
 ## Architecture
 
@@ -65,11 +71,11 @@ A queued task is not proof that a site is supported or that its media is downloa
 
 ## Security
 
-- Cookie values are encrypted with per-platform AES-GCM keys held by Android Keystore.
-- Bilibili and YouTube use separate key aliases and preference entries.
+- Bilibili cookies and each YouTube Cookie profile are encrypted with AES-GCM keys held by Android Keystore; profile metadata is separate from encrypted Cookie contents.
+- Bilibili and YouTube use separate key aliases; YouTube profile values are never stored as plaintext preferences.
 - App backup is disabled and cleartext traffic is disabled.
 - Never log raw request/response headers, cookies, passwords, tokens or response bodies.
-- YouTube authentication uses an in-app WebView cookie flow; Bilibili login uses the platform QR flow.
+- YouTube authentication uses an in-app WebView cookie flow. The BotGuard WebView is separate from the signed-in browser and does not read or export the user's login Cookie values.
 - Signed media CDN URLs are not persisted in resume metadata; only a SHA-256 URL fingerprint and HTTP validators are stored.
 - Do not commit real credentials, exported cookie files or signing material.
 

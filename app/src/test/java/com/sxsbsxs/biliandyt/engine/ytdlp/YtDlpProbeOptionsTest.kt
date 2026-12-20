@@ -72,7 +72,7 @@ class YtDlpProbeOptionsTest {
         val shortsArgs = shorts["youtube"] as Map<*, *>
         assertEquals(listOf("default", "web_safari"), shortsArgs["player_client"])
         assertEquals(
-            listOf("web.gvs+gvs-token-value-123", "ios.player+player-token-value-456"),
+            listOf("ios.player+player-token-value-456"),
             shortsArgs["po_token"]
         )
     }
