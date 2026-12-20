@@ -73,7 +73,7 @@ class YtDlpProbeOptionsTest {
                     id = "profile-web-001",
                     playerClient = "web",
                     poTokens = listOf(YoutubePoTokenEntry("gvs", "gvs-token-value-123")),
-                    urlRegex = listOf("https://www\\.youtube\\.com/watch\\?v=.*")
+                    urlRegex = listOf("youtube\\.com/watch")
                 ),
                 YoutubePlayerClientProfile(
                     id = "profile-only-02",
