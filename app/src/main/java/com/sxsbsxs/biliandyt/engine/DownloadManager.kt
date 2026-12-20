@@ -2,6 +2,7 @@ package com.sxsbsxs.biliandyt.engine
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -350,19 +351,24 @@ class DownloadManager(
             repository.transition(id, DownloadStatus.CANCELLED)
         }
         if (deleteOutputFile && !task.outputPath.isNullOrBlank()) {
-            val downloadDirectory = File(
-                appContext.getExternalFilesDir(null) ?: appContext.filesDir,
-                "downloads"
-            ).canonicalFile
-            val file = File(task.outputPath).canonicalFile
-            require(file.path.startsWith(downloadDirectory.path + File.separator)) {
-                "下载文件路径不在应用管理的下载目录内，已拒绝删除。"
-            }
-            if (file.exists() && (!file.isFile || !file.delete())) {
-                throw IllegalStateException("无法删除下载文件")
-            }
-            settingsStore.downloadTreeUri.first()?.let { treeUri ->
-                SafDownloadStorage.deleteByName(appContext, Uri.parse(treeUri), file.name)
+            val output = task.outputPath
+            if (output.startsWith("content://", ignoreCase = true)) {
+                val uri = Uri.parse(output)
+                check(DocumentsContract.deleteDocument(appContext.contentResolver, uri)) {
+                    "无法删除所选公共目录中的媒体文件，请检查目录权限。"
+                }
+            } else {
+                val downloadDirectory = File(
+                    appContext.getExternalFilesDir(null) ?: appContext.filesDir,
+                    "downloads"
+                ).canonicalFile
+                val file = File(output).canonicalFile
+                require(file.path.startsWith(downloadDirectory.path + File.separator)) {
+                    "下载文件路径不在应用管理的下载目录内，已拒绝删除。"
+                }
+                if (file.exists() && (!file.isFile || !file.delete())) {
+                    throw IllegalStateException("无法删除下载文件")
+                }
             }
         }
         repository.delete(id)
