@@ -792,25 +792,18 @@ fun SettingsScreen(
                             }
                             OutlinedTextField(
                                 value = manualSubtitleLanguages,
-                                onValueChange = { manualSubtitleLanguages = it },
+                                onValueChange = { value ->
+                                    manualSubtitleLanguages = value
+                                    runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(value) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleLanguages = it)) }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("手动字幕语言") },
                                 supportingText = {
-                                    Text("填 all 表示全部语言，也可以用逗号指定，例如 zh-Hans,en。")
+                                    Text("填 all 表示全部语言，也可以用逗号指定，例如 zh-Hans,en。输入有效后自动保存。")
                                 },
                                 singleLine = true
                             )
-                            Button(
-                                onClick = {
-                                    runCatching {
-                                        YoutubeSettingsValidation.normalizeSubtitleLanguages(manualSubtitleLanguages)
-                                    }.onSuccess {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(subtitleLanguages = it))
-                                        manualSubtitleLanguages = it
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存手动字幕语言") }
                             TextButton(onClick = { showAdvancedSubtitleOptions = !showAdvancedSubtitleOptions },
                                 modifier = Modifier.fillMaxWidth()) {
                                 Text(if (showAdvancedSubtitleOptions) "收起字幕高级选项" else "字幕高级选项")
@@ -884,21 +877,15 @@ fun SettingsScreen(
                             }
                             OutlinedTextField(
                                 subtitleLang,
-                                { subtitleLang = it },
+                                { value ->
+                                    subtitleLang = value
+                                    runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(value) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it)) }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("自动生成字幕语言") },
-                                supportingText = { Text("all 或逗号分隔的语言代码，例如 zh-Hans,en。") }
+                                supportingText = { Text("all 或逗号分隔的语言代码，例如 zh-Hans,en。输入有效后自动保存。") }
                             )
-                            Button(
-                                onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(subtitleLang) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it))
-                                            subtitleLang = it
-                                        }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存自动字幕语言") }
                             }
                         }
                         SettingsGroup("YouTube 下载增强") {
@@ -931,23 +918,19 @@ fun SettingsScreen(
                                 }
                                 OutlinedTextField(
                                     value = providerOrder,
-                                    onValueChange = { providerOrder = it },
+                                    onValueChange = { value ->
+                                        providerOrder = value
+                                        val normalized = YoutubeSettingsValidation.normalizeLyricsOrder(value)
+                                        onYoutubeSettingsChange(youtubeSettings.copy(lyricsProviderOrder = normalized))
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("歌词来源优先顺序") },
                                     supportingText = {
-                                        Text("使用 | 分隔，支持 lrclib、lrcred、youtube_music、kugou、netease。前面的来源优先尝试。")
+                                        Text("使用 | 分隔，支持 lrclib、lrcred、youtube_music、kugou、netease；输入后自动规范并保存。")
                                     },
                                     minLines = 2,
                                     maxLines = 3
                                 )
-                                Button(
-                                    onClick = {
-                                        val normalized = YoutubeSettingsValidation.normalizeLyricsOrder(providerOrder)
-                                        onYoutubeSettingsChange(youtubeSettings.copy(lyricsProviderOrder = normalized))
-                                        providerOrder = normalized
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("保存歌词来源顺序") }
                             }
                             SettingsSwitchRow("字幕烧录进视频", "下载字幕后通过 FFmpeg 烧录到画面，需要重新编码视频。", youtubeSettings.burnSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(
@@ -1096,16 +1079,19 @@ fun SettingsScreen(
                             }
                             if (developerOptionsExpanded) {
                                 var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
-                                OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
-                                Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(extractorArgs) }
-                                    .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) } },
-                                    modifier = Modifier.fillMaxWidth()) { Text("保存 Extractor 参数") }
+                                OutlinedTextField(extractorArgs, { value ->
+                                    extractorArgs = value
+                                    runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(value) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) }
+                                }, modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；有效输入自动保存，不允许执行命令或加载插件。") })
                                 var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
-                                OutlinedTextField(sort, { sort = it }, modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
-                                Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
-                                    modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
+                                OutlinedTextField(sort, { value ->
+                                    sort = value
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatSort(value) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = it)) }
+                                }, modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps；有效输入自动保存。") })
                             }
                         }
 
