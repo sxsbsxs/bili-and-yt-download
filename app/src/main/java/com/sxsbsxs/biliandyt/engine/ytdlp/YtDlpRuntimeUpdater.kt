@@ -207,7 +207,23 @@ object YtDlpRuntimeUpdater {
     }
 
     private fun downloadWheelOnce(metadata: WheelMetadata, cache: File): File {
-        val connection = openHttps(metadata.url)
+        val mirrorUrl = metadata.url.replace(
+            "https://files.pythonhosted.org/",
+            "https://pypi.tuna.tsinghua.edu.cn/"
+        )
+        var lastFailure: Exception? = null
+        listOf(mirrorUrl, metadata.url).distinct().forEach { candidate ->
+            try {
+                return downloadWheelFromUrl(metadata, candidate, cache)
+            } catch (failure: Exception) {
+                lastFailure = failure
+            }
+        }
+        throw lastFailure ?: IllegalStateException("${metadata.packageName} wheel 下载失败。")
+    }
+
+    private fun downloadWheelFromUrl(metadata: WheelMetadata, url: String, cache: File): File {
+        val connection = openHttps(url)
         val target = File(cache, metadata.filename)
         val partial = File(cache, metadata.filename + ".part")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -215,7 +231,7 @@ object YtDlpRuntimeUpdater {
             check(connection.responseCode in 200..299) {
                 "下载 ${metadata.packageName} 失败：HTTP ${connection.responseCode}"
             }
-            check(connection.url.toString().startsWith("https://files.pythonhosted.org/")) {
+            check(connection.url.host in setOf("files.pythonhosted.org", "pypi.tuna.tsinghua.edu.cn")) {
                 "${metadata.packageName} wheel 下载发生了不安全跳转。"
             }
             val length = connection.contentLengthLong
