@@ -135,7 +135,7 @@ class YtDlpDownloadEngine(
             request.addOption("--force-keyframes-at-cuts")
         }
         if (settings.audioMultiStreams) request.addOption("--audio-multistreams")
-        if (settings.subtitleFormat.isNotBlank() && (settings.writeSubtitles || settings.embedSubtitles || settings.burnSubtitles)) {
+        if (settings.subtitleFormat.isNotBlank() && (settings.writeSubtitles || settings.writeAutoSubtitles || settings.embedSubtitles || settings.burnSubtitles)) {
             request.addOption("--convert-subs", settings.subtitleFormat)
         }
         if (settings.useAria2c) {
@@ -158,8 +158,7 @@ class YtDlpDownloadEngine(
         if (!settings.writeInfoJson) request.addOption("--no-write-info-json")
         if (
             settings.embedSubtitles &&
-            !settings.keepSubtitleFiles &&
-            (settings.writeSubtitles || settings.writeAutoSubtitles)
+            !settings.keepSubtitleFiles
         ) {
             // Mirrors YTDLnis: after embedding, remove sidecar subtitle files
             // unless the user explicitly asks to keep them.
