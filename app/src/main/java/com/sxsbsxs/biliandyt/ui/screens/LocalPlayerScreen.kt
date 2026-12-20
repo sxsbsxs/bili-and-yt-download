@@ -27,15 +27,26 @@ fun LocalPlayerScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val file = remember(outputPath) {
-        outputPath?.let(::File)?.canonicalFile
+    val mediaUri = remember(outputPath) {
+        outputPath?.let { value ->
+            if (value.startsWith("content://", ignoreCase = true) ||
+                value.startsWith("file://", ignoreCase = true)
+            ) Uri.parse(value) else Uri.fromFile(File(value).canonicalFile)
+        }
     }
     var playbackError by remember(outputPath) { mutableStateOf<String?>(null) }
 
-    val player = remember(file) {
-        file?.takeIf { it.isFile && it.canRead() }?.let { mediaFile ->
-            ExoPlayer.Builder(context).build().apply {
-                setMediaItem(MediaItem.fromUri(Uri.fromFile(mediaFile)))
+    val player = remember(mediaUri) {
+        mediaUri?.let { uri ->
+            val readable = if (uri.scheme == "content") {
+                runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }
+                    .getOrDefault(false)
+            } else {
+                val file = File(uri.path.orEmpty())
+                file.isFile && file.canRead()
+            }
+            if (!readable) null else ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(uri))
                 prepare()
                 playWhenReady = true
                 addListener(object : Player.Listener {
