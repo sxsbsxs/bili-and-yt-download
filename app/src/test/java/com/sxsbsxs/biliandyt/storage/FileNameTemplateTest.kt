@@ -43,8 +43,8 @@ class FileNameTemplateTest {
     @Test
     fun convertsSharedTokensToYtDlpSyntax() {
         assertEquals(
-            "%(uploader).80B - %(title).150B - %(height)sp - %(id)s",
-            FileNameTemplate.toYtDlpTemplate("{uploader} - {title} - {quality} - {id}")
+            "%(uploader).80B - %(title).150B - %(playlist_title).100B - %(playlist_index)02d - %(height)sp - %(id)s",
+            FileNameTemplate.toYtDlpTemplate("{uploader} - {title} - {part} - {index} - {quality} - {id}")
         )
     }
 
