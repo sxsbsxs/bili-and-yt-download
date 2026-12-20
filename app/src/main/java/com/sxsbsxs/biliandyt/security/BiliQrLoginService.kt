@@ -74,6 +74,28 @@ class BiliQrLoginService(
         }
     }
 
+
+    data class AccountProfile(val name: String, val faceUrl: String?)
+
+    /** Fetches the authenticated account identity from Bilibili's official nav endpoint. */
+    fun getAccountProfile(cookieHeader: String): AccountProfile? {
+        val request = Request.Builder()
+            .url("https://api.bilibili.com/x/web-interface/nav")
+            .header("User-Agent", USER_AGENT)
+            .header("Referer", "https://www.bilibili.com/")
+            .header("Cookie", cookieHeader)
+            .get().build()
+        return client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "读取B站账号资料失败：HTTP " + response.code }
+            val root = JSONObject(response.body?.string().orEmpty())
+            val data = root.optJSONObject("data") ?: return@use null
+            if (root.optInt("code", -1) != 0 || !data.optBoolean("isLogin", false)) return@use null
+            val name = data.optString("uname").trim()
+            if (name.isBlank()) return@use null
+            AccountProfile(name, data.optString("face").takeIf { it.startsWith("https://") })
+        }
+    }
+
     fun verifySession(cookieHeader: String): Boolean {
         val request = Request.Builder()
             .url("https://api.bilibili.com/x/web-interface/nav")
