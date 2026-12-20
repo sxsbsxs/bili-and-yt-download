@@ -307,6 +307,7 @@ class YtDlpDownloadEngine(
             val selectedTree = settingsStore.downloadTreeUri.first()
                 ?.takeIf(String::isNotBlank)
                 ?.let(Uri::parse)
+            val completedBytes = output.length()
             val publishedUri = when {
                 selectedTree != null -> SafDownloadStorage.copyIntoTree(appContext, selectedTree, output)
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
@@ -319,7 +320,7 @@ class YtDlpDownloadEngine(
                 }
                 publishedUri.toString()
             } else output.absolutePath
-            onProgress(EngineProgress(output.length(), output.length(), 0L, 100f, com.sxsbsxs.biliandyt.engine.EnginePhase.POST_PROCESSING))
+            onProgress(EngineProgress(completedBytes, completedBytes, 0L, 100f, com.sxsbsxs.biliandyt.engine.EnginePhase.POST_PROCESSING))
             EngineResult(finalOutputPath)
         } finally {
             temporaryCookieFile?.delete()
