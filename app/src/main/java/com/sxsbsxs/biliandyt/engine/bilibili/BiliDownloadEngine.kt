@@ -581,6 +581,19 @@ class BiliDownloadEngine(
                 file?.let(::persistSidecar)
             }
         }
+        val finalOutput = File(finalOutputPath)
+        val publishedUri = when {
+            selectedTree != null -> SafDownloadStorage.copyIntoTree(appContext, selectedTree, finalOutput)
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q ->
+                MediaStoreDownloadStorage.copyIntoDownloads(appContext, finalOutput)
+            else -> null
+        }
+        if (publishedUri != null) {
+            if (finalOutput.exists() && !finalOutput.delete()) {
+                Log.w(TAG, "Published Bilibili media but could not remove private staging copy: ${finalOutput.name}")
+            }
+            return publishedUri.toString()
+        }
         return finalOutputPath
     }
 
