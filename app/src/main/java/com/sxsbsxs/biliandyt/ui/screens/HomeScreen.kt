@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,12 +46,15 @@ fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
                         onValueChange = onUrlChange,
                         modifier = Modifier.weight(1f),
                         placeholder = { Text("粘贴视频链接、分享文案或 BV / av 号") },
-                        minLines = 2,
-                        maxLines = 4,
+                        singleLine = true,
+                        maxLines = 1,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         shape = MaterialTheme.shapes.medium,
                         trailingIcon = {
-                            if (url.isNotEmpty()) TextButton(onClick = { onUrlChange("") }) { Text("清空") }
+                            if (url.isNotEmpty()) IconButton(onClick = { onUrlChange("") }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "清空链接")
+                            }
                         }
                     )
                     PrimaryButton(
@@ -63,7 +69,7 @@ fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        TonalButton("粘贴", onClick = { clipboard.getText()?.text?.let(onUrlChange) })
+                        OutlinedButton(onClick = { clipboard.getText()?.text?.let(onUrlChange) }, shape = MaterialTheme.shapes.medium) { Text("粘贴") }
                         Text(
                             if (links.isEmpty()) "支持多条链接与分享文案" else "识别到 ${links.size} 条链接",
                             style = MaterialTheme.typography.labelMedium,
@@ -74,11 +80,12 @@ fun HomeScreen(url: String, onUrlChange: (String) -> Unit, onAdd: () -> Unit) {
             }
         }
         item {
-            Text(
-                "支持 Bilibili、YouTube 及 yt-dlp 支持的公开视频站点。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("还没有下载任务", style = MaterialTheme.typography.titleSmall)
+                    Text("粘贴 Bilibili、YouTube 或其他支持站点的视频链接，开始解析与下载。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
