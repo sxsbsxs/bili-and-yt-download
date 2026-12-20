@@ -636,18 +636,17 @@ fun SettingsScreen(
                                     label = { Text("仅音频") }
                                 )
                             }
-                            if (youtubeSettings.downloadMode == YoutubeDownloadSettings.VIDEO) {
-                                Text("合并容器", style = MaterialTheme.typography.titleSmall)
-                                FlowRowCompat {
-                                    YoutubeDownloadSettings.containers.forEach { value ->
-                                        FilterChip(
-                                            selected = youtubeSettings.container == value,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value)) },
-                                            label = { Text(value.uppercase()) }
-                                        )
-                                    }
+                            Text("合并容器（B站 DASH 与 YouTube 视频共用）", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                YoutubeDownloadSettings.containers.forEach { value ->
+                                    FilterChip(
+                                        selected = youtubeSettings.container == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value)) },
+                                        label = { Text(value.uppercase()) }
+                                    )
                                 }
-                            } else {
+                            }
+                            if (youtubeSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
                                 Text("音频格式", style = MaterialTheme.typography.titleSmall)
                                 FlowRowCompat {
                                     YoutubeDownloadSettings.audioFormats.forEach { value ->
