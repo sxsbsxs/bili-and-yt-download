@@ -509,7 +509,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("代理地址") },
                                 placeholder = { Text("http://主机:端口 或 socks5://主机:端口") },
-                                supportingText = { Text("支持 HTTP、HTTPS、SOCKS5。填写可访问 YouTube 的代理服务器地址；代理会同时用于视频解析、播放列表读取和下载。留空为直连。应用不内置代理服务器。") },
+                                supportingText = { Text("支持 HTTP(S) 和 SOCKS5，留空为直连。") },
                                 singleLine = true
                             )
                             if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
@@ -527,12 +527,7 @@ fun SettingsScreen(
                                 steps = 0
                             )
                             Text(
-                                "在本应用内限制独立 YouTube 下载任务的启动频率；不是只传一个对单视频任务不起作用的 sleep-interval 参数，也不会改变 Bilibili 原生引擎。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "以下参数控制 YouTube 和其他 yt-dlp 站点；Bilibili 的失败重试次数单独设置。",
+                                "限制 YouTube 任务的启动频率；不影响单个视频任务或 Bilibili 引擎。以下参数适用于 yt-dlp 站点。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -543,7 +538,7 @@ fun SettingsScreen(
                             Text("HLS/DASH 分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.fragmentRetries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
-                                valueRange = 0f..100f, steps = 99)
+                                valueRange = 0f..100f, steps = 0)
                             Text("连接超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
@@ -551,8 +546,9 @@ fun SettingsScreen(
                             SettingsSwitchRow("YouTube 优先使用 IPv4", "解析和下载时不尝试 IPv6；部分网络环境下可能更稳定。", youtubeSettings.forceIpv4) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
                             }
-                            SettingsSwitchRow("跳过证书校验", "会降低 HTTPS 连接安全性，仅在证书错误排查时临时启用。", youtubeSettings.noCheckCertificates) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = it))
+                            SettingsSwitchRow("跳过证书校验", "会降低 HTTPS 连接安全性；开启前需要再次确认。", youtubeSettings.noCheckCertificates) {
+                                if (it) confirmDisableCertificateCheck = true
+                                else onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = false))
                             }
                             var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
                             var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
@@ -1475,6 +1471,22 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(20.dp))
             }
+        }
+        if (confirmDisableCertificateCheck) {
+            AlertDialog(
+                onDismissRequest = { confirmDisableCertificateCheck = false },
+                title = { Text("确认跳过 HTTPS 证书校验？") },
+                text = { Text("这会使应用无法可靠验证服务器身份，可能暴露下载请求。仅在排查明确的证书问题时临时开启。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDisableCertificateCheck = false
+                        onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = true))
+                    }) { Text("仍然开启") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDisableCertificateCheck = false }) { Text("取消") }
+                }
+            )
         }
         if (showThirdPartyLicenses) {
             AlertDialog(
