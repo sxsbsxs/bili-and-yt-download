@@ -15,6 +15,7 @@ import java.io.File
 object MediaStoreDownloadStorage {
     private const val DIRECTORY_NAME = "BiliAndYtDownload"
 
+    @RequiresApi(29)
     fun copyIntoDownloads(context: Context, source: File, relativeDirectory: String? = null): Uri {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "公共下载目录需要 Android 10 或更新版本。"
