@@ -65,25 +65,8 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     val store = remember(context) { AppSettingsStore(context) }
     val cookieVault = remember(context) { CookieVault(context) }
     val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
-    val youtubeAccountProfileService = remember { YoutubeAccountProfileService() }
-    var youtubeAccountName by remember(context) { mutableStateOf<String?>(null) }
-    var youtubeAccountHandle by remember(context) { mutableStateOf<String?>(null) }
-    var youtubeAccountAvatar by remember(context) { mutableStateOf<String?>(null) }
     var youtubeCookieProfiles by remember(context) {
         mutableStateOf(youtubeCookieProfileStore.listProfiles())
-    }
-    LaunchedEffect(youtubeCookieProfiles, youtubeCookieProfileStore, youtubeAccountProfileService) {
-        val cookieText = withContext(Dispatchers.IO) {
-            runCatching { youtubeCookieProfileStore.readEnabledCookieText() }.getOrNull()
-        }
-        val profile = if (!cookieText.isNullOrBlank()) {
-            withContext(Dispatchers.IO) {
-                runCatching { youtubeAccountProfileService.fetch(cookieText) }.getOrNull()
-            }
-        } else null
-        youtubeAccountName = profile?.name
-        youtubeAccountHandle = profile?.handle
-        youtubeAccountAvatar = profile?.avatarUrl
     }
 
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
@@ -105,9 +88,6 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 .getOrDefault(false)
         )
     }
-    var biliAccountName by remember(context) { mutableStateOf<String?>(null) }
-    var biliAccountFace by remember(context) { mutableStateOf<String?>(null) }
-
     LaunchedEffect(cookieVault, youtubeCookieProfileStore) {
         val profiles = withContext(Dispatchers.IO) {
             if (!youtubeCookieProfileStore.hasProfiles()) {
@@ -286,6 +266,25 @@ private fun AppContent(
     onYoutubeCookieProfilesChange: (List<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary>) -> Unit
 ) {
     val context = LocalContext.current
+    val youtubeAccountProfileService = remember { YoutubeAccountProfileService() }
+    var youtubeAccountName by remember(context) { mutableStateOf<String?>(null) }
+    var youtubeAccountHandle by remember(context) { mutableStateOf<String?>(null) }
+    var youtubeAccountAvatar by remember(context) { mutableStateOf<String?>(null) }
+    var biliAccountName by remember(context) { mutableStateOf<String?>(null) }
+    var biliAccountFace by remember(context) { mutableStateOf<String?>(null) }
+    LaunchedEffect(youtubeCookieProfiles, youtubeCookieProfileStore, youtubeAccountProfileService) {
+        val cookieText = withContext(Dispatchers.IO) {
+            runCatching { youtubeCookieProfileStore.readEnabledCookieText() }.getOrNull()
+        }
+        val profile = if (!cookieText.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                runCatching { youtubeAccountProfileService.fetch(cookieText) }.getOrNull()
+            }
+        } else null
+        youtubeAccountName = profile?.name
+        youtubeAccountHandle = profile?.handle
+        youtubeAccountAvatar = profile?.avatarUrl
+    }
     val youtubeProbe = remember(context, cookieVault) { YtDlpMetadataProbe(context, cookieVault) }
     val youtubePlaylistProbe = remember(context, cookieVault) {
         YtDlpPlaylistProbe(context, cookieVault)
