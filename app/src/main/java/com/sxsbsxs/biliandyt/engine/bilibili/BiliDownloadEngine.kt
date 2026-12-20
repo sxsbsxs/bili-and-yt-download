@@ -275,7 +275,7 @@ class BiliDownloadEngine(
             } ?: "m4a"
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, requestedFormat, settings, audioOnly = true, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate),
+            buildFileName(video.title, video.aid, requestedFormat, settings, audioOnly = true, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
             task.id
         )
         val source = File(directory, task.id + ".audio-only.m4s.part")
