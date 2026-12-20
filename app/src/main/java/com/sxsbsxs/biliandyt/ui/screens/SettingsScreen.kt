@@ -918,13 +918,8 @@ fun SettingsScreen(
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
-                                        selected = youtubeSettings.container == value && youtubeSettings.biliOutputContainer == value,
-                                        onClick = {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(
-                                                container = value,
-                                                biliOutputContainer = value
-                                            ))
-                                        },
+                                        selected = youtubeSettings.container == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value)) },
                                         label = { Text(value.uppercase()) }
                                     )
                                 }
