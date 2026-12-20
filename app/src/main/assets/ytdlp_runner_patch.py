@@ -3,9 +3,10 @@
 The upstream runner silently ignores unsupported CLI options. This patch translates
 supported app options into the Python YoutubeDL API before each execution.
 """
+import re
 import shlex
 
-APP_YTDLP_RUNNER_PATCH_VERSION = 2
+APP_YTDLP_RUNNER_PATCH_VERSION = 3
 _original_cli_to_opts = _cli_to_opts
 
 
@@ -16,7 +17,7 @@ def _parse_extractor_args(value):
         if not separator or not extractor:
             continue
         target = result.setdefault(extractor, {})
-        for assignment in values.split(","):
+        for assignment in re.split(r",(?=[A-Za-z0-9_-]+=)", values):
             key, equals, raw = assignment.partition("=")
             if not equals or not key:
                 continue
