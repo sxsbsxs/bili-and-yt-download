@@ -1,6 +1,9 @@
 package com.sxsbsxs.biliandyt.engine.ytdlp
 
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.util.Log
 import android.os.SystemClock
 import com.chaquo.python.Python
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
@@ -12,6 +15,8 @@ import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.engine.DownloadEngine
 import com.sxsbsxs.biliandyt.engine.EngineProgress
 import com.sxsbsxs.biliandyt.engine.EngineResult
+import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
+import com.sxsbsxs.biliandyt.storage.MediaStoreDownloadStorage
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
@@ -309,11 +314,45 @@ class YtDlpDownloadEngine(
                 .maxByOrNull { it.lastModified() }
                 ?: throw IllegalStateException("yt-dlp 已结束，但没有找到媒体输出文件")
             if (output.length() <= 0L) throw IllegalStateException("yt-dlp 输出文件为空")
+            publishSidecars(directory, task, output, sidecarExtensions)
             onProgress(EngineProgress(output.length(), output.length(), 0L, 100f, com.sxsbsxs.biliandyt.engine.EnginePhase.POST_PROCESSING))
             EngineResult(output.absolutePath)
         } finally {
             temporaryCookieFile?.delete()
             poTokenLease?.close()
+        }
+    }
+
+    private suspend fun publishSidecars(
+        directory: File,
+        task: DownloadTask,
+        output: File,
+        knownExtensions: Set<String>
+    ) {
+        val tree = settingsStore.downloadTreeUri.first()
+            ?.takeIf(String::isNotBlank)
+            ?.let(Uri::parse)
+        val sidecars = directory.walkTopDown()
+            .filter { file ->
+                file.isFile && file != output &&
+                    file.name.startsWith(task.id) &&
+                    file.extension.lowercase() in knownExtensions &&
+                    file.extension.lowercase() !in setOf("part", "ytdl") &&
+                    !file.name.endsWith(".tmp")
+            }
+            .toList()
+        sidecars.forEach { file ->
+            runCatching {
+                when {
+                    tree != null -> SafDownloadStorage.copyIntoTree(appContext, tree, file)
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                        MediaStoreDownloadStorage.copyIntoDownloads(appContext, file)
+                    else -> return@forEach
+                }
+                file.delete()
+            }.onFailure {
+                Log.w("YtDlpDownloadEngine", "Unable to publish sidecar ${file.name}", it)
+            }
         }
     }
 
