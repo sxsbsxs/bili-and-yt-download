@@ -411,7 +411,7 @@ class BiliDownloadEngine(
                         "-map", "0:v:0", "-map", "1:a:0", "-c", "copy"
                     )
                 )
-                if (outputExtension == "mp4") addAll(listOf("-movflags", "+faststart"))
+                if (outputExtension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
                 add(output.absolutePath)
             }.toTypedArray()
             val session = try {
@@ -588,7 +588,7 @@ class BiliDownloadEngine(
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
                 "-pix_fmt", "yuv420p", "-c:a", "copy"
             ))
-            if (extension == "mp4") addAll(listOf("-movflags", "+faststart"))
+            if (extension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
             add(temporary.absolutePath)
         }.toTypedArray()
         val session = try {
