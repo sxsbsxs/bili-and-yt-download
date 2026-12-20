@@ -948,11 +948,48 @@ fun SettingsScreen(
                                 youtubeSettings.sponsorBlock) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
                             }
-                            var categories by remember(youtubeSettings.sponsorBlockCategories) { mutableStateOf(youtubeSettings.sponsorBlockCategories) }
-                            OutlinedTextField(categories, { categories = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("SponsorBlock 类别") }, supportingText = { Text("逗号分隔：sponsor,selfpromo,interaction,intro,outro 等") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlockCategories = categories)) },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存 SponsorBlock 类别") }
+                            val sponsorCategories = listOf(
+                                "sponsor" to "赞助",
+                                "selfpromo" to "自我推广",
+                                "interaction" to "互动提醒",
+                                "intro" to "片头",
+                                "outro" to "片尾",
+                                "preview" to "预览",
+                                "music_offtopic" to "非主题音乐",
+                                "filler" to "填充内容",
+                                "poi_highlight" to "重点片段"
+                            )
+                            val selectedSponsorCategories = remember(youtubeSettings.sponsorBlockCategories) {
+                                youtubeSettings.sponsorBlockCategories.split(',').map(String::trim)
+                                    .filter(String::isNotBlank).toSet()
+                            }
+                            Text("自动跳过类别", style = MaterialTheme.typography.labelLarge)
+                            FlowRowCompat {
+                                sponsorCategories.forEach { (category, label) ->
+                                    FilterChip(
+                                        selected = category in selectedSponsorCategories,
+                                        onClick = {
+                                            val updated = if (category in selectedSponsorCategories) {
+                                                selectedSponsorCategories - category
+                                            } else {
+                                                selectedSponsorCategories + category
+                                            }
+                                            onYoutubeSettingsChange(
+                                                youtubeSettings.copy(
+                                                    sponsorBlockCategories = sponsorCategories.map { it.first }
+                                                        .filter { it in updated }.joinToString(",")
+                                                )
+                                            )
+                                        },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "选择后立即保存。仅对视频已提交 SponsorBlock 标记的片段生效。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
                             OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
