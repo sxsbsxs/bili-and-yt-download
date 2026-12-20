@@ -192,32 +192,39 @@ fun SettingsScreen(
                         var concurrentDraft by remember(youtubeSettings.maxConcurrentDownloads) {
                             mutableFloatStateOf(youtubeSettings.maxConcurrentDownloads.toFloat())
                         }
-                        SettingsGroup("下载画质") {
+                        var fragmentDraft by remember(youtubeSettings.maxConcurrentConnections) {
+                            mutableFloatStateOf(youtubeSettings.maxConcurrentConnections.toFloat())
+                        }
+                        SettingsGroup("画质与分段") {
                             SettingsSwitchRow(
                                 "默认最高画质",
-                                "自动选择源站当前账号可获取的最高视频与音频格式；不再提供分档选择。",
+                                "自动选择当前账号和源站允许获取的最高视频与音频格式。",
                                 defaultQuality == "BEST"
                             ) {
                                 onDefaultQualityChange(if (it) "BEST" else "1080P")
                             }
-                        }
-                        SettingsGroup("并发分段数") {
-                            Text(
-                                "默认 64。用于 Bilibili 的 HTTP Range 分段和 YouTube 的 HLS/DASH 分片；普通单文件直链未必能并发。调高不保证更快，过高还可能触发源站限流。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            FlowRowCompat {
-                                listOf(8, 16, 32, 64, 128, 256).forEach { count ->
-                                    FilterChip(
-                                        selected = youtubeSettings.maxConcurrentConnections == count,
-                                        onClick = {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = count))
-                                        },
-                                        label = { Text(count.toString()) }
-                                    )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("并发分段数", style = MaterialTheme.typography.bodyMedium)
+                                    Text("同时请求视频分段；过高可能触发源站限流。",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                Text(fragmentDraft.toInt().toString(), style = MaterialTheme.typography.titleLarge)
                             }
+                            Slider(
+                                value = fragmentDraft,
+                                onValueChange = {
+                                    fragmentDraft = it
+                                    val value = it.toInt().coerceIn(1, 256)
+                                    if (value != youtubeSettings.maxConcurrentConnections) {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = value))
+                                    }
+                                },
+                                valueRange = 1f..256f,
+                                steps = 0
+                            )
                         }
                         SettingsGroup("通用下载行为") {
                             SettingsSwitchRow("仅在 Wi-Fi 下载", "沿用旧版 BiliDl 默认行为；限制新任务在非 Wi-Fi 网络启动。", youtubeSettings.wifiOnly) {
@@ -293,7 +300,7 @@ fun SettingsScreen(
                                     }
                                 },
                                 valueRange = 1f..10f,
-                                steps = 8
+                                steps = 0
                             )
                         }
 
@@ -484,7 +491,7 @@ fun SettingsScreen(
                                 value = youtubeSettings.downloadDelaySeconds.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(downloadDelaySeconds = it.toInt())) },
                                 valueRange = 0f..60f,
-                                steps = 59
+                                steps = 0
                             )
                             Text(
                                 "在本应用内限制独立 YouTube 下载任务的启动频率；不是只传一个对单视频任务不起作用的 sleep-interval 参数，也不会改变 Bilibili 原生引擎。",
@@ -499,7 +506,7 @@ fun SettingsScreen(
                             Text("请求重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.retries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
-                                valueRange = 0f..100f, steps = 99)
+                                valueRange = 0f..100f, steps = 0)
                             Text("HLS/DASH 分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.fragmentRetries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
@@ -507,7 +514,7 @@ fun SettingsScreen(
                             Text("连接超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
-                                valueRange = 5f..300f, steps = 58)
+                                valueRange = 5f..300f, steps = 0)
                             SettingsSwitchRow("YouTube 优先使用 IPv4", "解析和下载时不尝试 IPv6；部分网络环境下可能更稳定。", youtubeSettings.forceIpv4) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
                             }
@@ -517,7 +524,7 @@ fun SettingsScreen(
                             var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
                             var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
                             OutlinedTextField(rate, { rate = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("YouTube 下载速度上限") }, placeholder = { Text("例如 2M，留空表示不限速") }, singleLine = true)
+                                label = { Text("YouTube 下载速度上限") }, placeholder = { Text("例如 2M，不限速留空") }, singleLine = true)
                             OutlinedTextField(buffer, { buffer = it }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("YouTube 接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
                             Button(onClick = { runCatching {
@@ -1287,6 +1294,7 @@ fun SettingsScreen(
                     }
                     SettingsPage.UPDATING -> {
                         SettingsGroup("应用更新") {
+                            InfoRow("当前版本", com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)
                             InfoRow("更新来源", "应用版本由本项目 GitHub Actions 构建并发布。")
                             TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/releases") },
                                 modifier = Modifier.fillMaxWidth()) { Text("打开 GitHub Releases") }
@@ -1310,8 +1318,8 @@ fun SettingsScreen(
                         SettingsGroup("应用信息") {
                             InfoRow("项目", "Bili & YT Download")
                             InfoRow("下载引擎", "Bilibili 原生引擎 + yt-dlp")
-                            InfoRow("YouTube JavaScript", "QuickJS-NG 0.15.1 + yt-dlp-ejs 0.9.0")
-                            InfoRow("开源许可", "应用 GPL-3.0；第三方组件许可文本随 APK 附带。")
+                            InfoRow("开源许可", "应用 GPL-3.0。")
+                            TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/blob/fix/youtube-format-parse-settings-20261220/THIRD_PARTY_NOTICES.md") }, modifier = Modifier.fillMaxWidth()) { Text("查看第三方组件许可") }
                         }
                         SettingsGroup("使用说明") {
                             Text("请仅下载你有权访问和保存的内容。账号登录不会提升平台授予的内容权限。",
