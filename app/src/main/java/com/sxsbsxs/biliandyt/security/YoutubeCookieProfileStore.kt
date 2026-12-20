@@ -140,6 +140,53 @@ class YoutubeCookieProfileStore(context: Context) {
         return if (merged.isEmpty()) "" else NetscapeCookieCodec.serialize(merged.values.toList())
     }
 
+    /**
+     * Imports the enabled YouTube cookie entries from a YTDLnis JSON backup.
+     * Only YouTube/Google domains and authenticated session cookies are kept.
+     * The resulting profile is encrypted with this app's own Android Keystore key.
+     */
+    @Synchronized
+    fun importYtdlnisBackupCookies(
+        backupJson: String,
+        profileName: String = "YTDLnis 迁移"
+    ): YoutubeCookieProfileSummary {
+        require(backupJson.length <= 20_000_000) { "备份文件过大，无法读取 Cookie。" }
+        val root = JSONObject(backupJson)
+        val entries = root.optJSONArray("cookies")
+            ?: throw IllegalArgumentException("备份文件中没有 YTDLnis Cookie 数据。")
+        val merged = LinkedHashMap<Triple<String, String, String>, NetscapeCookie>()
+        val now = System.currentTimeMillis() / 1000L
+        val allowedDomains = listOf("youtube.com", "google.com", "googlevideo.com")
+        for (index in 0 until entries.length()) {
+            val item = entries.optJSONObject(index) ?: continue
+            if (!item.optBoolean("enabled", true)) continue
+            val content = item.optString("content").takeIf { it.isNotBlank() } ?: continue
+            NetscapeCookieCodec.parse(content).forEach { cookie ->
+                val domain = cookie.domain.trimStart('.').lowercase()
+                if (allowedDomains.any { domain == it || domain.endsWith(".$it") } &&
+                    (cookie.expiresEpochSeconds == 0L || cookie.expiresEpochSeconds > now)
+                ) {
+                    merged[Triple(cookie.domain, cookie.path, cookie.name)] = cookie
+                }
+            }
+        }
+        val cookies = merged.values.toList()
+        val authNames = setOf(
+            "SAPISID", "APISID", "SID", "HSID", "SSID", "LSID", "OSID",
+            "__Secure-1PSID", "__Secure-3PSID", "__Secure-1PSIDTS",
+            "__Secure-3PSIDTS", "LOGIN_INFO"
+        )
+        require(cookies.any { it.name in authNames && it.value.isNotBlank() }) {
+            "备份中没有有效的 YouTube 登录 Cookie。请确认备份包含已启用的 YouTube Cookie 配置。"
+        }
+        return saveProfile(
+            name = profileName,
+            sourceUrl = "https://www.youtube.com/",
+            cookieText = NetscapeCookieCodec.serialize(cookies),
+            enabled = true
+        )
+    }
+
     @Synchronized
     fun exportProfile(profileId: String): String {
         val record = readRecords().firstOrNull { it.optString(KEY_ID) == profileId }
