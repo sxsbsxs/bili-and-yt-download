@@ -5,6 +5,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
@@ -95,6 +100,14 @@ fun SettingsScreen(
     var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    var checkingAppUpdate by remember { mutableStateOf(false) }
+    var checkingYtDlpUpdate by remember { mutableStateOf(false) }
+    var appUpdateMessage by remember { mutableStateOf("尚未检查") }
+    var ytDlpUpdateMessage by remember { mutableStateOf("尚未检查") }
+    var latestAppRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+    var latestYtDlpRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+    var showComponentDetails by remember { mutableStateOf(false) }
+    var showThirdPartyLicenses by remember { mutableStateOf(false) }
     val settingsStore = remember(context) { AppSettingsStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
@@ -641,7 +654,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("Seal / YTDLnis 格式偏好") {
+                        SettingsGroup("YouTube 格式偏好") {
                             SettingsSwitchRow(
                                 "仅在音频模式转换格式",
                                 "关闭时保留源站音轨容器；开启后按上方选择的 MP3、M4A、Opus 等格式转换。",
@@ -649,7 +662,7 @@ fun SettingsScreen(
                             ) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(convertAudioFormat = it))
                             }
-                            Text("视频编码偏好", style = MaterialTheme.typography.titleSmall)
+                            Text("视频编码偏好（仅影响 YouTube）", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("any" to "不限", "avc" to "H.264", "vp9" to "VP9", "av1" to "AV1", "hevc" to "HEVC")
                                     .forEach { (key, label) ->
