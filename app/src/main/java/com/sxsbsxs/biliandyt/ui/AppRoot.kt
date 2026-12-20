@@ -205,21 +205,22 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                             } else {
                                 scope.launch {
                                     installingUpdate = true
+                                    var installerLaunched = false
                                     runCatching {
                                         val apk = withContext(Dispatchers.IO) {
                                             AppUpdateInstaller.downloadVerified(context, asset)
                                         }
-                                        val launched = AppUpdateInstaller.launchInstaller(context, apk)
-                                        if (launched) {
+                                        installerLaunched = AppUpdateInstaller.launchInstaller(context, apk)
+                                        if (installerLaunched) {
                                             Toast.makeText(context, "APK 校验通过，已打开系统安装程序。", Toast.LENGTH_LONG).show()
                                         } else {
-                                            Toast.makeText(context, "请允许此应用安装未知应用，然后返回更新页面再次安装。", Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, "请授予安装权限后，返回此页面再次点击安装。", Toast.LENGTH_LONG).show()
                                         }
                                     }.onFailure {
                                         Toast.makeText(context, "更新失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
                                     }
                                     installingUpdate = false
-                                    showUpdateDialog = false
+                                    if (installerLaunched) showUpdateDialog = false
                                 }
                             }
                         }
