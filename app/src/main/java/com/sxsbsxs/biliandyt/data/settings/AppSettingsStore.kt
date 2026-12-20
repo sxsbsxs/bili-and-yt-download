@@ -135,7 +135,7 @@ data class YoutubeDownloadSettings(
     companion object {
         const val VIDEO = "VIDEO"
         const val AUDIO_ONLY = "AUDIO_ONLY"
-        val containers = setOf("mp4", "mkv", "webm")
+        val containers = setOf("mp4", "mkv")
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
         val playerClients = setOf("default", "android", "web", "web_safari", "tv")
@@ -535,7 +535,7 @@ class AppSettingsStore(private val context: Context) {
             maxConcurrentConnections = (p[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
             wifiOnly = p[Keys.YT_WIFI_ONLY] ?: true,
             downloadMode = p[Keys.YT_DOWNLOAD_MODE]?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
-            container = p[Keys.YT_CONTAINER]?.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
+            container = p[Keys.YT_CONTAINER]?.takeIf { it in YoutubeDownloadSettings.containers } ?: (p[Keys.BILI_MP4_EXT]?.takeIf { it in setOf("mp4", "mkv") } ?: "mp4"),
             audioFormat = p[Keys.YT_AUDIO_FORMAT]?.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = p[Keys.YT_AUDIO_QUALITY]?.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
             convertAudioFormat = p[Keys.CONVERT_AUDIO_FORMAT] ?: true,
