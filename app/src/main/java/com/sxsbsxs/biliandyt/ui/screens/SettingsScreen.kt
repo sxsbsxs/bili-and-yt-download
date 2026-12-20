@@ -1121,6 +1121,48 @@ fun SettingsScreen(
                             SettingsSwitchRow("保留多个音轨", "当源视频提供多个音轨时允许合并多个音轨。", youtubeSettings.audioMultiStreams) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(audioMultiStreams = it))
                             }
+                            var clipStart by remember(youtubeSettings.videoClipStart) { mutableStateOf(youtubeSettings.videoClipStart) }
+                            var clipEnd by remember(youtubeSettings.videoClipEnd) { mutableStateOf(youtubeSettings.videoClipEnd) }
+                            var clipError by remember { mutableStateOf<String?>(null) }
+                            Text("视频片段裁剪", style = MaterialTheme.typography.titleSmall)
+                            Text("可只填起点、只填终点或同时填写；支持秒数、MM:SS、HH:MM:SS。留空表示下载完整视频。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = clipStart,
+                                    onValueChange = { value ->
+                                        clipStart = value
+                                        runCatching { YoutubeSettingsValidation.normalizeClipRange(value, clipEnd) }
+                                            .onSuccess { range ->
+                                                clipError = null
+                                                onYoutubeSettingsChange(youtubeSettings.copy(videoClipStart = range.first, videoClipEnd = range.second))
+                                            }
+                                            .onFailure { clipError = it.message ?: "裁剪起点无效" }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    label = { Text("开始时间") },
+                                    placeholder = { Text("00:01:30") },
+                                    singleLine = true
+                                )
+                                OutlinedTextField(
+                                    value = clipEnd,
+                                    onValueChange = { value ->
+                                        clipEnd = value
+                                        runCatching { YoutubeSettingsValidation.normalizeClipRange(clipStart, value) }
+                                            .onSuccess { range ->
+                                                clipError = null
+                                                onYoutubeSettingsChange(youtubeSettings.copy(videoClipStart = range.first, videoClipEnd = range.second))
+                                            }
+                                            .onFailure { clipError = it.message ?: "裁剪终点无效" }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    label = { Text("结束时间") },
+                                    placeholder = { Text("00:03:00") },
+                                    singleLine = true
+                                )
+                            }
+                            clipError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             SettingsSwitchRow("剪切时强制关键帧", "为下载片段边界请求关键帧；只在使用视频片段裁剪时有影响。", youtubeSettings.forceKeyframesAtCuts) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(forceKeyframesAtCuts = it))
                             }
