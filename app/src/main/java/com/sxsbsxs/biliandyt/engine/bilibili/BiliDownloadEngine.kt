@@ -340,7 +340,7 @@ class BiliDownloadEngine(
             .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate),
+            buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
             task.id
         )
         val videoFile = File(directory, task.id + ".video.m4s.part")
