@@ -1394,23 +1394,59 @@ fun SettingsScreen(
                     SettingsPage.UPDATING -> {
                         SettingsGroup("应用更新") {
                             InfoRow("当前版本", com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)
-                            InfoRow("更新来源", "应用版本由本项目 GitHub Actions 构建并发布。")
-                            TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/releases") },
-                                modifier = Modifier.fillMaxWidth()) { Text("打开 GitHub Releases") }
+                            Text("检查只查询版本和发行说明，不会在后台下载或安装。",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton(enabled = !checkingAppUpdate, onClick = {
+                                scope.launch {
+                                    checkingAppUpdate = true
+                                    appUpdateMessage = "正在检查 GitHub Releases…"
+                                    runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("sxsbsxs", "bili-and-yt-download") } }
+                                        .onSuccess { release ->
+                                            latestAppRelease = release
+                                            appUpdateMessage = if (isVersionNewer(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)) "发现新版本：" + release.tag else "当前已是最新版本"
+                                        }.onFailure { appUpdateMessage = "检查失败：" + (it.message ?: "网络请求失败") }
+                                    checkingAppUpdate = false
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                if (checkingAppUpdate) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("检查应用更新")
+                            }
+                            Text(appUpdateMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            latestAppRelease?.let { release ->
+                                if (isVersionNewer(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)) {
+                                    InfoRow("最新版本", release.tag)
+                                    if (release.notes.isNotBlank()) Text(release.notes.take(900), style = MaterialTheme.typography.bodySmall)
+                                }
+                                TextButton(onClick = { uriHandler.openUri(release.url) }, modifier = Modifier.fillMaxWidth()) { Text("查看发行说明与 APK") }
+                            }
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
-                            InfoRow(
-                                "YouTube JavaScript 运行时",
-                                "QuickJS-NG 0.15.1 + yt-dlp-ejs 0.9.0，负责执行 YouTube 播放器挑战脚本。"
-                            )
-                            InfoRow(
-                                "PO Token",
-                                "另由应用内 WebView 生成 BotGuard Token；它与 JavaScript 运行时是两套独立机制。"
-                            )
-                            InfoRow("更新方式", "yt-dlp 与 Python 运行时随安装包提供；独立在线更新及组件包管理尚未接入。")
-                            TextButton(onClick = { uriHandler.openUri("https://github.com/yt-dlp/yt-dlp/releases") },
-                                modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") }
+                            InfoRow("更新方式", "随安装包提供；独立组件更新尚未接入。")
+                            OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
+                                scope.launch {
+                                    checkingYtDlpUpdate = true
+                                    ytDlpUpdateMessage = "正在检查 yt-dlp 官方版本…"
+                                    runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("yt-dlp", "yt-dlp") } }
+                                        .onSuccess { release ->
+                                            latestYtDlpRelease = release
+                                            ytDlpUpdateMessage = if (isVersionNewer(release.tag, YtDlpRunnerPatcher.runtimeVersion)) "发现新版本：" + release.tag + "。当前组件尚不能在应用内替换。" else "内置组件已是最新或上游尚无更新。"
+                                        }.onFailure { ytDlpUpdateMessage = "检查失败：" + (it.message ?: "网络请求失败") }
+                                    checkingYtDlpUpdate = false
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                if (checkingYtDlpUpdate) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("检查 yt-dlp 更新")
+                            }
+                            Text(ytDlpUpdateMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            latestYtDlpRelease?.let { release -> TextButton(onClick = { uriHandler.openUri(release.url) }, modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") } }
+                        }
+                        SettingsGroup("组件详情") {
+                            TextButton(onClick = { showComponentDetails = !showComponentDetails }, modifier = Modifier.fillMaxWidth()) { Text(if (showComponentDetails) "收起组件详情" else "展开组件详情") }
+                            if (showComponentDetails) {
+                                InfoRow("JavaScript 运行时", "QuickJS-NG 0.15.1")
+                                InfoRow("yt-dlp EJS", "yt-dlp-ejs 0.9.0")
+                                InfoRow("PO Token", "由独立的 Android WebView BotGuard Provider 按需生成。")
+                                InfoRow("更新限制", "当前随 APK 更新；在线下载、SHA-256 校验、原子替换和回滚流程尚未实现。")
+                            }
                         }
                     }
                     SettingsPage.ABOUT -> {
@@ -1539,4 +1575,39 @@ private fun InfoRow(title: String, value: String) {
 private fun FlowRowCompat(content: @Composable FlowRowScope.() -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+private data class GitHubReleaseInfo(val tag: String, val url: String, val notes: String)
+
+private fun fetchLatestGitHubRelease(owner: String, repository: String): GitHubReleaseInfo {
+    val endpoint = URL("https://api.github.com/repos/" + owner + "/" + repository + "/releases/latest")
+    val connection = endpoint.openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+        val status = connection.responseCode
+        if (status !in 200..299) throw IllegalStateException("GitHub API HTTP " + status)
+        val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val json = JSONObject(body)
+        val tag = json.optString("tag_name").trim()
+        val url = json.optString("html_url").trim()
+        require(tag.isNotBlank() && url.startsWith("https://github.com/")) { "GitHub 未返回有效的 Release 信息" }
+        return GitHubReleaseInfo(tag, url, json.optString("body").trim())
+    } finally { connection.disconnect() }
+}
+
+private fun isVersionNewer(candidate: String, current: String): Boolean {
+    fun parts(value: String): List<Int> = Regex("""\d+""").findAll(value).take(4).mapNotNull { it.value.toIntOrNull() }.toList()
+    val left = parts(candidate)
+    val right = parts(current)
+    if (left.isEmpty() || right.isEmpty()) return false
+    for (index in 0 until maxOf(left.size, right.size)) {
+        val a = left.getOrElse(index) { 0 }
+        val b = right.getOrElse(index) { 0 }
+        if (a != b) return a > b
+    }
+    return false
 }
