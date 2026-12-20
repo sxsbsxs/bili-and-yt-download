@@ -4,12 +4,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
+import com.sxsbsxs.biliandyt.data.model.SourceType
 import com.sxsbsxs.biliandyt.ui.components.*
 
 @Composable
@@ -25,13 +28,24 @@ fun DownloadsScreen(
     onOpen: (DownloadTask) -> Unit,
     onShare: (DownloadTask) -> Unit,
     onDeleteFile: (String) -> Unit,
-    onRemoveRecord: (String) -> Unit
+    onRemoveRecord: (String) -> Unit,
+    onGoHome: () -> Unit = {}
 ) {
     var section by remember { mutableStateOf("进行中") }
-    val active = tasks.filter {
+    var sourceFilter by remember { mutableStateOf("全部") }
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredTasks = tasks.filter { task ->
+        val sourceMatches = when (sourceFilter) {
+            "B站" -> task.sourceType == SourceType.BILIBILI
+            "YouTube" -> task.sourceType == SourceType.YOUTUBE
+            else -> true
+        }
+        sourceMatches && (searchQuery.isBlank() || listOfNotNull(task.title, task.sourceUrl).any { it.contains(searchQuery.trim(), ignoreCase = true) })
+    }
+    val active = filteredTasks.filter {
         it.status !in setOf(DownloadStatus.COMPLETED, DownloadStatus.CANCELLED)
     }.sortedByDescending { it.updatedAt }
-    val completed = tasks.filter { it.status == DownloadStatus.COMPLETED }
+    val completed = filteredTasks.filter { it.status == DownloadStatus.COMPLETED }
         .sortedByDescending { it.updatedAt }
     val visibleCompleted = completed
 
@@ -48,13 +62,8 @@ fun DownloadsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("下载", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        "${active.size} 个未完成 · ${completed.size} 个已完成",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-                if (section == "进行中") {
+                if (section == "进行中" && active.any { it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED) }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(
                             onClick = onPauseAll,
@@ -67,6 +76,16 @@ fun DownloadsScreen(
                             enabled = active.any { it.status == DownloadStatus.PAUSED }
                         ) { Text("全部继续") }
                     }
+                }
+            }
+        }
+        item {
+            OutlinedTextField(value = searchQuery, onValueChange = { searchQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("搜索下载任务") }, leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) }, shape = MaterialTheme.shapes.medium)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("全部", "B站", "YouTube").forEach { source ->
+                    FilterChip(selected = sourceFilter == source, onClick = { sourceFilter = source }, label = { Text(source) })
                 }
             }
         }
@@ -87,7 +106,7 @@ fun DownloadsScreen(
 
         if (section == "进行中") {
             if (active.isEmpty()) {
-                item { EmptyState("暂无进行中的任务", "从首页粘贴视频链接，解析后即可加入下载。") }
+                item { EmptyState("暂无进行中的任务", "从首页粘贴视频链接，解析后即可加入下载。", "去粘贴链接", onGoHome) }
             } else {
                 items(active, key = { it.id }) { task ->
                     DownloadQueueItem(
@@ -110,7 +129,7 @@ fun DownloadsScreen(
             }
         } else {
             if (visibleCompleted.isEmpty()) {
-                item { EmptyState("还没有已完成的视频", "下载完成的文件会自动归档在这里。") }
+                item { EmptyState("还没有已完成的视频", "下载完成的文件会自动归档在这里。", "去粘贴链接", onGoHome) }
             } else {
                 items(visibleCompleted, key = { it.id }) { task ->
                     var confirm by remember(task.id) { mutableStateOf(false) }
