@@ -781,10 +781,16 @@ class AppSettingsStore(private val context: Context) {
                     youtube.put(field.name, settingsValueToJson(field.get(settings)))
                 }
             }
+        val app = JSONObject()
+            .put("theme", theme.first().name)
+            .put("dynamicColor", dynamicColor.first())
+            .put("accent", accent.first() ?: "")
+            .put("defaultQuality", defaultQuality.first())
         val root = JSONObject()
             .put("format", "bili-and-yt-settings")
             .put("schemaVersion", 1)
             .put("appVersion", com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)
+            .put("app", app)
             .put("youtube", youtube)
         return root.toString(2)
     }
@@ -798,7 +804,10 @@ class AppSettingsStore(private val context: Context) {
         require(jsonText.length <= 1_000_000) { "设置文件过大，无法导入。" }
         val root = JSONObject(jsonText)
         val source = root.optJSONObject("youtube")
+            ?: root.optJSONObject("youtubeSettings")
+            ?: root.optJSONObject("downloadSettings")
             ?: root.optJSONObject("settings")
+            ?: root.optJSONObject("preferences")
             ?: root
         val current = youtubeSettings.first()
         fun value(vararg names: String): Any? {
@@ -819,6 +828,13 @@ class AppSettingsStore(private val context: Context) {
             when (it) { is String -> it; is Number, is Boolean -> it.toString(); else -> null }
         } ?: old
 
+        root.optJSONObject("app")?.let { app ->
+            runCatching { ThemePreference.valueOf(app.optString("theme", ThemePreference.SYSTEM.name)) }
+                .getOrNull()?.let { setTheme(it) }
+            if (app.has("dynamicColor")) setDynamicColor(app.optBoolean("dynamicColor", false))
+            if (app.has("accent")) setAccent(app.optString("accent").takeIf { it.isNotBlank() })
+            if (app.has("defaultQuality")) setDefaultQuality(app.optString("defaultQuality"))
+        }
         val imported = current.copy(
             maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent"),
             maxConcurrentConnections = int(current.maxConcurrentConnections, "maxConcurrentConnections", "concurrentFragments", "concurrentFragmentsCount", "fragmentConcurrency"),
