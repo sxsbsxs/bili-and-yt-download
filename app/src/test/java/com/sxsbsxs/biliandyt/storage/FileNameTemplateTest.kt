@@ -49,6 +49,27 @@ class FileNameTemplateTest {
     }
 
     @Test
+    fun convertsLegacyYtDlpTemplateToSharedTokens() {
+        assertEquals(
+            "{title}-{uploader}-{part}-{quality}-{date}-{id}",
+            FileNameTemplate.fromYtDlpTemplate(
+                "%(title).150B-%(uploader).80B-%(playlist_index)02d-%(height)sp-%(upload_date)s-%(id)s"
+            )
+        )
+    }
+
+    @Test
+    fun unifiesLegacyPerSiteDefaults() {
+        assertEquals(
+            "{title}",
+            FileNameTemplate.unifiedUserTemplate(
+                "视频-{视频标题}-{分P标题}",
+                "%(title).150B"
+            )
+        )
+    }
+
+    @Test
     fun keepsNativeYtDlpTemplateExpressions() {
         assertEquals("%(title).150B-%(id)s", FileNameTemplate.toYtDlpTemplate("%(title).150B-{id}"))
     }
