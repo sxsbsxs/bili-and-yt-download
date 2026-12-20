@@ -452,6 +452,13 @@ fun FormatSelectionScreen(
                         TextButton(onClick = { selectedEntryIds = emptySet() }) { Text("清空") }
                     }
                 }
+                item {
+                    Text(
+                        "已为前 ${data.entries.count { !it.formatSelector.isNullOrBlank() }} 条逐项读取可用格式；未预读的条目会在下载时自动选择最佳格式。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 data.entries.forEach { entry ->
                     item(key = entry.id) {
                         PlaylistEntryRow(entry, entry.id in selectedEntryIds) { checked ->
@@ -991,6 +998,11 @@ private fun PlaylistEntryRow(
                 val duration = entry.durationSeconds?.let(::durationLabel) ?: "时长未知"
                 val detail = listOfNotNull(entry.uploader, duration).joinToString(" · ")
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    entry.formatSummary?.let { "可用格式：$it" } ?: "格式：下载时自动选择",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }
