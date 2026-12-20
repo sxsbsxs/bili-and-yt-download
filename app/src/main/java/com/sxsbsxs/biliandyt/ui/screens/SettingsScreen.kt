@@ -912,8 +912,8 @@ fun SettingsScreen(
                                     label = { Text("仅音频") }
                                 )
                             }
-                            Text("合并容器（B站分P与 YouTube 视频共用）", style = MaterialTheme.typography.titleSmall)
-                            Text("MP4 兼容性最好；不确定时选 MP4。两个下载引擎会使用同一设置。", style = MaterialTheme.typography.bodySmall,
+                            Text("YouTube 视频合并容器", style = MaterialTheme.typography.titleSmall)
+                            Text("MP4 兼容性最好；Bilibili 输出容器在上方单独设置。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
