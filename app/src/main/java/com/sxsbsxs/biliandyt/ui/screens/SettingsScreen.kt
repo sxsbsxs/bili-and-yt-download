@@ -1730,7 +1730,7 @@ private fun SettingsSectionTitle(title: String) {
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
