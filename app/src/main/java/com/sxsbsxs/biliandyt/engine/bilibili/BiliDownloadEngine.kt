@@ -508,6 +508,8 @@ class BiliDownloadEngine(
             Log.w(TAG, "Unable to fetch optional Bilibili sidecar", it)
         }.getOrNull()
 
+        var finalOutputPath = outputPath
+
         if (settings.biliDownloadCover) {
             video.coverUrl?.let { url ->
                 fetchBytes(url, 15L * 1024 * 1024)?.let { bytes ->
@@ -529,15 +531,10 @@ class BiliDownloadEngine(
                         Log.w(TAG, "Unable to convert Bilibili danmaku to ASS", it)
                     }.getOrNull()
                     if (assFile != null) {
-                        var currentOutput = outputPath
                         if (allowBurn && settings.biliBurnDanmaku) {
-                            currentOutput = burnDanmaku(output, assFile)
+                            finalOutputPath = burnDanmaku(output, assFile)
                         }
                         persistSidecar(assFile)
-                        if (currentOutput != outputPath) return saveRemainingSubtitles(
-                            video, currentOutput, directory, base, settings, selectedTree, ::fetchBytes, ::persistSidecar
-                        )
-                        // Subtitle downloads are processed below; avoid duplicating danmaku.
                     }
                 } else {
                     File(directory, "$base.danmaku.xml").apply { writeBytes(xml) }.also(::persistSidecar)
@@ -565,37 +562,7 @@ class BiliDownloadEngine(
                 file?.let(::persistSidecar)
             }
         }
-        return outputPath
-    }
-
-    private suspend fun saveRemainingSubtitles(
-        video: Video,
-        outputPath: String,
-        directory: File,
-        base: String,
-        settings: YoutubeDownloadSettings,
-        selectedTree: Uri?,
-        fetchBytes: (String, Long) -> ByteArray?,
-        persistSidecar: (File) -> Unit
-    ): String {
-        if (settings.biliDownloadSubtitles) {
-            video.subtitleUrls.forEachIndexed { index, url ->
-                val bytes = fetchBytes(url, 5L * 1024 * 1024) ?: return@forEachIndexed
-                val raw = bytes.toString(Charsets.UTF_8)
-                val format = settings.biliSubtitleFormat
-                runCatching {
-                    val content = when (format) {
-                        "srt" -> BiliSidecarConverter.subtitleJsonToSrt(raw)
-                        "ass" -> BiliSidecarConverter.subtitleJsonToAss(raw)
-                        else -> raw
-                    }
-                    File(directory, "$base.subtitle-${index + 1}.$format").apply {
-                        writeText(content, Charsets.UTF_8)
-                    }.also(persistSidecar)
-                }.onFailure { Log.w(TAG, "Unable to convert Bilibili subtitle ${index + 1}", it) }
-            }
-        }
-        return outputPath
+        return finalOutputPath
     }
 
     private suspend fun burnDanmaku(videoFile: File, assFile: File): String {
