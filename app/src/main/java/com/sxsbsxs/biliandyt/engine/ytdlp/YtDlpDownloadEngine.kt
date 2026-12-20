@@ -125,8 +125,6 @@ class YtDlpDownloadEngine(
             request.addOption("--use-postprocessor", "Lyrics:$lyricsOptions")
         }
         if (settings.burnSubtitles) {
-            request.addOption("--write-subs")
-            if (settings.subtitleLanguages.isNotBlank()) request.addOption("--sub-langs", settings.subtitleLanguages)
             request.addOption("--use-postprocessor", "BurnSubs:when=after_move;preset=${settings.burnSubtitlePreset}")
         }
         if (settings.splitByChapters) request.addOption("--split-chapters")
@@ -158,10 +156,6 @@ class YtDlpDownloadEngine(
         if (settings.mtime) request.addOption("--mtime")
         if (settings.writeDescription) request.addOption("--write-description")
         if (!settings.writeInfoJson) request.addOption("--no-write-info-json")
-        if (settings.writeAutoSubtitles) {
-            request.addOption("--write-auto-subs")
-            request.addOption("--sub-langs", settings.subtitleAutoLanguages)
-        }
         if (
             settings.embedSubtitles &&
             !settings.keepSubtitleFiles &&
@@ -390,11 +384,16 @@ class YtDlpDownloadEngine(
     }
 
     private fun addSubtitleOptions(request: YtDlpRequest, settings: YoutubeDownloadSettings) {
-        if (!settings.writeSubtitles && !settings.embedSubtitles) return
-        request.addOption("--write-subs")
-        if (settings.subtitleLanguages.isNotBlank()) {
-            request.addOption("--sub-langs", settings.subtitleLanguages)
-        }
+        val manual = settings.writeSubtitles || settings.embedSubtitles || settings.burnSubtitles
+        val automatic = settings.writeAutoSubtitles
+        if (!manual && !automatic) return
+        if (manual) request.addOption("--write-subs")
+        if (automatic) request.addOption("--write-auto-subs")
+        val languages = buildList {
+            if (manual && settings.subtitleLanguages.isNotBlank()) addAll(settings.subtitleLanguages.split(','))
+            if (automatic && settings.subtitleAutoLanguages.isNotBlank()) addAll(settings.subtitleAutoLanguages.split(','))
+        }.map(String::trim).filter(String::isNotBlank).distinct()
+        if (languages.isNotEmpty()) request.addOption("--sub-langs", languages.joinToString(","))
     }
 
     private fun addAudioConversion(
