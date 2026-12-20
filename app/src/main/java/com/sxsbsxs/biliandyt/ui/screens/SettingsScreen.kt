@@ -48,6 +48,7 @@ import com.sxsbsxs.biliandyt.data.settings.YoutubePoTokenEntry
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
+import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import java.util.UUID
 import com.sxsbsxs.biliandyt.ui.theme.*
 
@@ -92,6 +93,7 @@ fun SettingsScreen(
     youtubeCookieSaved: Boolean,
     onYoutubeLogin: () -> Unit,
     onManageYoutubeCookies: () -> Unit,
+    onYoutubeCookieImported: () -> Unit,
     onClearYoutubeCookie: () -> Unit,
     biliCookieSaved: Boolean,
     onBiliLogin: () -> Unit,
@@ -118,8 +120,27 @@ fun SettingsScreen(
     var showAdvancedSubtitleOptions by remember { mutableStateOf(false) }
     var showThirdPartyLicenses by remember { mutableStateOf(false) }
     val settingsStore = remember(context) { AppSettingsStore(context) }
+    val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    var pendingCookieBackup by remember { mutableStateOf<String?>(null) }
+    var importingBackupCookies by remember { mutableStateOf(false) }
+    val youtubeBackupCookieLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("无法读取备份文件")
+                }
+            }.onSuccess { backup ->
+                val hasCookies = runCatching { JSONObject(backup).optJSONArray("cookies") != null }.getOrDefault(false)
+                if (hasCookies) pendingCookieBackup = backup
+                else transferMessage = "备份中没有 Cookie 数据。"
+            }.onFailure { transferMessage = "读取备份失败：" + (it.message ?: "文件格式无效") }
+        }
+    }
     var transferMessage by remember { mutableStateOf("尚未导入或导出") }
     val exportSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -245,6 +266,10 @@ fun SettingsScreen(
                         }
                         SettingsGroup("YouTube") {
                             AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存 Cookie" else "未登录", youtubeCookieSaved)
+                            OutlinedButton(
+                                onClick = { youtubeBackupCookieLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("从 YTDLnis 备份迁移 YouTube Cookie") }
                             Text("使用内置 WebView 登录 Google / YouTube。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；Cookie 内容使用 Android Keystore 加密。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1052,7 +1077,7 @@ fun SettingsScreen(
                     SettingsPage.ADVANCED -> {
                         SettingsGroup("配置迁移与备份") {
                             Text(
-                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也不会导出或导入账号 Cookie、登录令牌、PO Token 和带密码的代理凭证；系统授权的保存目录需在新设备重新选择。",
+                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也设置 JSON 不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证；YTDLnis 备份中的 YouTube Cookie 可在账号页单独确认导入。系统授权的保存目录需在新设备重新选择。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1559,6 +1584,40 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(20.dp))
             }
+        }
+        pendingCookieBackup?.let { backup ->
+            AlertDialog(
+                onDismissRequest = { if (!importingBackupCookies) pendingCookieBackup = null },
+                title = { Text("导入 YouTube 登录 Cookie？") },
+                text = {
+                    Text("该备份包含可用于登录 YouTube 的凭证。导入后会加密保存在本机，并启用为一个新的 Cookie 配置。不要导入来源不可信的备份。")
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !importingBackupCookies,
+                        onClick = {
+                            scope.launch {
+                                importingBackupCookies = true
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        youtubeCookieProfileStore.importYtdlnisBackupCookies(backup)
+                                    }
+                                }.onSuccess {
+                                    onYoutubeCookieImported()
+                                    transferMessage = "YouTube Cookie 已加密导入为配置：" + it.name
+                                    pendingCookieBackup = null
+                                }.onFailure {
+                                    transferMessage = "Cookie 导入失败：" + (it.message ?: "备份中没有有效的 YouTube 登录凭证")
+                                }
+                                importingBackupCookies = false
+                            }
+                        }
+                    ) { Text(if (importingBackupCookies) "正在导入…" else "确认导入并加密保存") }
+                },
+                dismissButton = {
+                    TextButton(enabled = !importingBackupCookies, onClick = { pendingCookieBackup = null }) { Text("取消") }
+                }
+            )
         }
         if (confirmDisableCertificateCheck) {
             AlertDialog(
