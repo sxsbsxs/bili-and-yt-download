@@ -792,43 +792,31 @@ fun SettingsScreen(
                             }
                             OutlinedTextField(
                                 value = preferredVideoId,
-                                onValueChange = { preferredVideoId = it },
+                                onValueChange = { value ->
+                                    preferredVideoId = value
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatId(value) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(preferredVideoFormatId = it)) }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("首选视频格式 ID / 选择器") },
                                 supportingText = { Text("留空自动选择；可填 137，也可填 yt-dlp 格式选择器。") },
                                 singleLine = true
                             )
-                            Button(
-                                onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeFormatId(preferredVideoId) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(preferredVideoFormatId = it))
-                                            preferredVideoId = it
-                                        }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存视频格式偏好") }
                             var preferredAudioId by remember(youtubeSettings.preferredAudioFormatId) {
                                 mutableStateOf(youtubeSettings.preferredAudioFormatId)
                             }
                             OutlinedTextField(
                                 value = preferredAudioId,
-                                onValueChange = { preferredAudioId = it },
+                                onValueChange = { value ->
+                                    preferredAudioId = value
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatId(value) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(preferredAudioFormatId = it)) }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("首选音频格式 ID / 选择器") },
                                 supportingText = { Text("留空自动选择；可填 251 等源站格式 ID。") },
                                 singleLine = true
                             )
-                            Button(
-                                onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeFormatId(preferredAudioId) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(preferredAudioFormatId = it))
-                                            preferredAudioId = it
-                                        }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("保存音频格式偏好") }
                             SettingsSwitchRow(
                                 "按音频 / 视频分别排序",
                                 "将不同排序表达式应用于音频下载和视频下载。任务级手动格式选择优先级更高。",
@@ -842,37 +830,31 @@ fun SettingsScreen(
                                 }
                                 OutlinedTextField(
                                     value = videoSort,
-                                    onValueChange = { videoSort = it },
+                                    onValueChange = { value ->
+                                        videoSort = value
+                                        runCatching { YoutubeSettingsValidation.normalizeFormatSort(value) }
+                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(videoFormatSort = it)) }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("视频格式排序") },
                                     placeholder = { Text("+res,+fps,+vcodec") },
                                     singleLine = true
                                 )
-                                Button(onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeFormatSort(videoSort) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(videoFormatSort = it))
-                                            videoSort = it
-                                        }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("保存视频排序") }
                                 var audioSort by remember(youtubeSettings.audioFormatSort) {
                                     mutableStateOf(youtubeSettings.audioFormatSort)
                                 }
                                 OutlinedTextField(
                                     value = audioSort,
-                                    onValueChange = { audioSort = it },
+                                    onValueChange = { value ->
+                                        audioSort = value
+                                        runCatching { YoutubeSettingsValidation.normalizeFormatSort(value) }
+                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(audioFormatSort = it)) }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("音频格式排序") },
                                     placeholder = { Text("+abr,+asr,+acodec") },
                                     singleLine = true
                                 )
-                                Button(onClick = {
-                                    runCatching { YoutubeSettingsValidation.normalizeFormatSort(audioSort) }
-                                        .onSuccess {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(audioFormatSort = it))
-                                            audioSort = it
-                                        }
-                                }, modifier = Modifier.fillMaxWidth()) { Text("保存音频排序") }
                             }
                             }
                         }
