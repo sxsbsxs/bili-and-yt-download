@@ -85,6 +85,49 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun portableSettingsImportMapsSealAndYtdlnisAliasesAndRoundTrips() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        val imported = store.importSettingsJson(
+            """{
+                "settings": {
+                    "concurrentFragments": 192,
+                    "maxConcurrentDownloads": 4,
+                    "onlyOnWifi": false,
+                    "audioFormat": "opus",
+                    "audioBitrate": "256",
+                    "writeSubtitles": true,
+                    "subtitleLanguages": "zh-Hans,en",
+                    "embedMetadata": false,
+                    "sponsorBlockEnabled": true,
+                    "playerClient": "android",
+                    "retryCount": 17,
+                    "socketTimeout": 75
+                }
+            }"""
+        )
+        assertEquals(12, imported)
+        val saved = store.youtubeSettings.first()
+        assertEquals(192, saved.maxConcurrentConnections)
+        assertEquals(4, saved.maxConcurrentDownloads)
+        assertFalse(saved.wifiOnly)
+        assertEquals("opus", saved.audioFormat)
+        assertEquals("256", saved.audioQuality)
+        assertTrue(saved.writeSubtitles)
+        assertEquals("zh-Hans,en", saved.subtitleLanguages)
+        assertFalse(saved.embedMetadata)
+        assertTrue(saved.sponsorBlock)
+        assertEquals("android", saved.playerClient)
+        assertEquals(17, saved.retries)
+        assertEquals(75, saved.socketTimeoutSeconds)
+
+        val backup = store.exportSettingsJson()
+        assertTrue(backup.contains("\"schemaVersion\": 1"))
+        assertTrue(backup.contains("\"maxConcurrentConnections\": 192"))
+        assertFalse(backup.contains("cookie"))
+    }
+
+    @Test
     fun connectionLimitIsClampedToTheSupportedRange() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = AppSettingsStore(context)
