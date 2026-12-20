@@ -128,6 +128,9 @@ data class YoutubeDownloadSettings(
     val biliDownloadCover: Boolean = false,
     val biliDownloadDanmaku: Boolean = false,
     val biliDownloadSubtitles: Boolean = false,
+    val biliDanmakuFormat: String = "xml",
+    val biliSubtitleFormat: String = "json",
+    val biliBurnDanmaku: Boolean = false,
     val biliMp4Extension: String = "mp4",
     val biliFlvExtension: String = "flv",
     val meteredNetworks: Boolean = true,
@@ -139,6 +142,8 @@ data class YoutubeDownloadSettings(
         const val AUDIO_ONLY = "AUDIO_ONLY"
         val containers = setOf("mp4", "mkv")
         val biliOutputContainers = setOf("mp4", "mkv", "flv", "ts")
+        val biliDanmakuFormats = setOf("xml", "ass")
+        val biliSubtitleFormats = setOf("json", "srt", "ass")
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
         val audioQualities = setOf("96", "128", "160", "192", "256", "320")
         val playerClients = setOf("default", "android", "web", "web_safari", "mweb", "ios")
@@ -614,6 +619,9 @@ class AppSettingsStore(private val context: Context) {
             biliDownloadCover = p[Keys.BILI_COVER] ?: false,
             biliDownloadDanmaku = p[Keys.BILI_DANMAKU] ?: false,
             biliDownloadSubtitles = p[Keys.BILI_SUBTITLES] ?: false,
+            biliDanmakuFormat = p[Keys.BILI_DANMAKU_FORMAT]?.takeIf { it in YoutubeDownloadSettings.biliDanmakuFormats } ?: "xml",
+            biliSubtitleFormat = p[Keys.BILI_SUBTITLE_FORMAT]?.takeIf { it in YoutubeDownloadSettings.biliSubtitleFormats } ?: "json",
+            biliBurnDanmaku = p[Keys.BILI_BURN_DANMAKU] ?: false,
             biliMp4Extension = p[Keys.BILI_MP4_EXT]?.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
             biliFlvExtension = p[Keys.BILI_FLV_EXT]?.takeIf { it in setOf("flv", "mp4") } ?: "flv",
             meteredNetworks = p[Keys.METERED_NETWORKS] ?: true,
@@ -691,6 +699,8 @@ class AppSettingsStore(private val context: Context) {
             biliAudioNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliAudioNameTemplate, "音频-{视频标题}-{分P标题}"),
             biliMixedNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliMixedNameTemplate, "{视频标题}-{分P标题}"),
             biliOutputContainer = value.biliOutputContainer.takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4",
+            biliDanmakuFormat = value.biliDanmakuFormat.takeIf { it in YoutubeDownloadSettings.biliDanmakuFormats } ?: "xml",
+            biliSubtitleFormat = value.biliSubtitleFormat.takeIf { it in YoutubeDownloadSettings.biliSubtitleFormats } ?: "json",
             biliMp4Extension = value.biliMp4Extension.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
             biliFlvExtension = value.biliFlvExtension.takeIf { it in setOf("flv", "mp4") } ?: "flv",
             sponsorBlockCategories = value.sponsorBlockCategories.split(',').map { it.trim() }
@@ -764,6 +774,9 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.BILI_VIDEO_TEMPLATE] = n.biliVideoNameTemplate; p[Keys.BILI_AUDIO_TEMPLATE] = n.biliAudioNameTemplate
             p[Keys.BILI_MIXED_TEMPLATE] = n.biliMixedNameTemplate; p[Keys.BILI_COVER] = n.biliDownloadCover
             p[Keys.BILI_OUTPUT_CONTAINER] = n.biliOutputContainer
+            p[Keys.BILI_DANMAKU_FORMAT] = n.biliDanmakuFormat
+            p[Keys.BILI_SUBTITLE_FORMAT] = n.biliSubtitleFormat
+            p[Keys.BILI_BURN_DANMAKU] = n.biliBurnDanmaku
             p[Keys.BILI_DANMAKU] = n.biliDownloadDanmaku; p[Keys.BILI_SUBTITLES] = n.biliDownloadSubtitles
             p[Keys.BILI_MP4_EXT] = n.biliMp4Extension; p[Keys.BILI_FLV_EXT] = n.biliFlvExtension
             p[Keys.METERED_NETWORKS] = n.meteredNetworks; p[Keys.CLEANUP_PARTIAL] = n.cleanupPartialFiles
@@ -1080,6 +1093,9 @@ class AppSettingsStore(private val context: Context) {
         val BILI_VIDEO_TEMPLATE = stringPreferencesKey("bili_video_name_template"); val BILI_AUDIO_TEMPLATE = stringPreferencesKey("bili_audio_name_template")
         val BILI_MIXED_TEMPLATE = stringPreferencesKey("bili_mixed_name_template"); val BILI_COVER = booleanPreferencesKey("bili_default_cover")
         val BILI_OUTPUT_CONTAINER = stringPreferencesKey("bili_output_container")
+        val BILI_DANMAKU_FORMAT = stringPreferencesKey("bili_danmaku_format")
+        val BILI_SUBTITLE_FORMAT = stringPreferencesKey("bili_subtitle_format")
+        val BILI_BURN_DANMAKU = booleanPreferencesKey("bili_burn_danmaku")
         val BILI_DANMAKU = booleanPreferencesKey("bili_default_danmaku"); val BILI_SUBTITLES = booleanPreferencesKey("bili_default_subtitles")
         val BILI_MP4_EXT = stringPreferencesKey("bili_mp4_extension"); val BILI_FLV_EXT = stringPreferencesKey("bili_flv_extension")
         val METERED_NETWORKS = booleanPreferencesKey("download_metered_networks"); val CLEANUP_PARTIAL = booleanPreferencesKey("cleanup_partial_files")
