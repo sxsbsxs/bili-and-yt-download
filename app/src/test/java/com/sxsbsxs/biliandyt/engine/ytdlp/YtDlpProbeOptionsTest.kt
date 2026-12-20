@@ -147,7 +147,7 @@ class YtDlpProbeOptionsTest {
         val youtube = extractorArgs["youtube"] as Map<*, *>
         assertEquals(listOf("webpage", "configs"), youtube["player_skip"])
         assertEquals(listOf("en"), youtube["lang"])
-        assertEquals(listOf("android"), youtube["player_client"])
+        assertEquals(listOf("android", "web_safari", "tv", "mweb", "ios"), youtube["player_client"])
         assertEquals(listOf("always"), youtube["fetch_pot"])
     }
 }
