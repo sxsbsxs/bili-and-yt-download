@@ -578,7 +578,8 @@ fun SettingsScreen(
                             listOf(
                                 "{title}" to "标题",
                                 "{uploader}" to "UP主",
-                                "{part}" to "分P / 序号",
+                                "{part}" to "分P",
+                                "{index}" to "序号",
                                 "{quality}" to "画质",
                                 "{date}" to "日期",
                                 "{id}" to "ID"
@@ -601,7 +602,8 @@ fun SettingsScreen(
                             part = "第1P",
                             quality = "1080P",
                             date = "2026-12-20",
-                            id = "170001"
+                            id = "170001",
+                            index = "01"
                         )
                         val previewName = FileNameTemplate.render(sharedTemplate, previewContext, "mp4")
                         Text(
