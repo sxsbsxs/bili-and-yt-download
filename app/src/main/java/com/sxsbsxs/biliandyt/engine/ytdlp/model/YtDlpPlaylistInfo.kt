@@ -16,5 +16,7 @@ data class YtDlpPlaylistEntry(
     val title: String,
     val thumbnailUrl: String?,
     val durationSeconds: Long?,
-    val uploader: String?
+    val uploader: String?,
+    val formatSelector: String? = null,
+    val formatSummary: String? = null
 )
