@@ -131,7 +131,8 @@ class BiliDownloadEngine(
             check(assembled.renameTo(output)) { "无法生成最终视频文件" }
         } else {
             val remuxArguments = buildList {
-                addAll(listOf("-y", "-i", assembled.absolutePath, "-map", "0", "-c", "copy"))
+                addAll(listOf("-y", "-i", assembled.absolutePath, "-map", "0"))
+                addAll(containerCodecArguments(outputExtension))
                 if (outputExtension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
                 add(output.absolutePath)
             }.toTypedArray()
@@ -412,7 +413,7 @@ class BiliDownloadEngine(
                 addAll(
                     listOf(
                         "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,
-                        "-map", "0:v:0", "-map", "1:a:0", "-c", "copy"
+                        "-map", "0:v:0", "-map", "1:a:0"
                     )
                 )
                 if (outputExtension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
@@ -624,6 +625,16 @@ class BiliDownloadEngine(
         return videoFile.absolutePath
     }
 
+    private fun containerCodecArguments(extension: String): List<String> = when (extension) {
+        "webm" -> listOf(
+            "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "4",
+            "-crf", "32", "-b:v", "0", "-c:a", "libopus", "-b:a", "128k"
+        )
+        "wmv" -> listOf("-c:v", "wmv2", "-b:v", "2500k", "-c:a", "wmav2", "-b:a", "160k")
+        "mpg" -> listOf("-c:v", "mpeg2video", "-q:v", "4", "-c:a", "mp2", "-b:a", "192k", "-f", "mpeg")
+        else -> listOf("-c", "copy")
+    }
+
     private fun parseRateLimit(value: String): Long {
         val normalized = value.trim()
         if (normalized.isBlank()) return 0L
@@ -651,7 +662,7 @@ class BiliDownloadEngine(
         quality: String = ""
     ): String {
         val safeExtension = extension.lowercase().takeIf {
-            it in setOf("mp4", "mkv", "flv", "ts", "mov", "avi", "m4v", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
+            it in setOf("mp4", "mkv", "flv", "ts", "mov", "avi", "m4v", "webm", "wmv", "mpg", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
         } ?: "mp4"
         val videoTemplate = settings.biliVideoNameTemplate.let { configured ->
             val legacy = settings.biliMixedNameTemplate
