@@ -52,7 +52,7 @@ object YoutubeWebViewCookieExporter {
         runCatching { readChromiumCookieDatabase(context, target.host) }
             .getOrDefault(emptyList())
             .forEach { cookie ->
-                cookies[cookie.domain to cookie.name] = cookie
+                cookies[cookieIdentity(cookie)] = cookie
             }
 
         // CookieManager is a fallback when the WebView database is encrypted,
