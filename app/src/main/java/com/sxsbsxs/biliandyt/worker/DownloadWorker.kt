@@ -130,7 +130,7 @@ class DownloadWorker(
                     "downloads"
                 ).canonicalFile
                 val output = File(result.outputPath).canonicalFile
-                if (output.parentFile == downloadDirectory && output.isFile) {
+                if (output.path.startsWith(downloadDirectory.path + File.separator) && output.isFile) {
                     output.delete()
                 }
                 ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
