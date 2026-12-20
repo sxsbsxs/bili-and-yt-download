@@ -765,6 +765,153 @@ class AppSettingsStore(private val context: Context) {
         }
     }
 
+
+    /**
+     * Portable settings backup. Authentication cookies, tokens, SAF grants and
+     * other credentials are deliberately excluded from this file.
+     */
+    suspend fun exportSettingsJson(): String {
+        val settings = youtubeSettings.first()
+        val youtube = JSONObject()
+        settings.javaClass.declaredFields
+            .filterNot { it.isSynthetic || it.name.startsWith("$") }
+            .forEach { field ->
+                runCatching {
+                    field.isAccessible = true
+                    youtube.put(field.name, settingsValueToJson(field.get(settings)))
+                }
+            }
+        val root = JSONObject()
+            .put("format", "bili-and-yt-settings")
+            .put("schemaVersion", 1)
+            .put("appVersion", com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)
+            .put("youtube", youtube)
+        return root.toString(2)
+    }
+
+    /**
+     * Imports this app's backup format and common Seal/YTDLnis JSON preference
+     * names. Unknown keys are ignored; values still pass the normal settings
+     * validation boundary before they are persisted.
+     */
+    suspend fun importSettingsJson(jsonText: String): Int {
+        require(jsonText.length <= 1_000_000) { "设置文件过大，无法导入。" }
+        val root = JSONObject(jsonText)
+        val source = root.optJSONObject("youtube")
+            ?: root.optJSONObject("settings")
+            ?: root
+        val current = youtubeSettings.first()
+        fun value(vararg names: String): Any? {
+            for (name in names) {
+                if (source.has(name) && !source.isNull(name)) return source.opt(name)
+                val match = source.keys().asSequence().firstOrNull { it.equals(name, true) }
+                if (match != null && !source.isNull(match)) return source.opt(match)
+            }
+            return null
+        }
+        fun int(old: Int, vararg names: String) = value(*names)?.let {
+            when (it) { is Number -> it.toInt(); is String -> it.toIntOrNull(); else -> null }
+        } ?: old
+        fun bool(old: Boolean, vararg names: String) = value(*names)?.let {
+            when (it) { is Boolean -> it; is Number -> it.toInt() != 0; is String -> it.equals("true", true) || it == "1"; else -> null }
+        } ?: old
+        fun string(old: String, vararg names: String) = value(*names)?.let {
+            when (it) { is String -> it; is Number, is Boolean -> it.toString(); else -> null }
+        } ?: old
+
+        val imported = current.copy(
+            maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent"),
+            maxConcurrentConnections = int(current.maxConcurrentConnections, "maxConcurrentConnections", "concurrentFragments", "concurrentFragmentsCount", "fragmentConcurrency"),
+            wifiOnly = bool(current.wifiOnly, "wifiOnly", "onlyOnWifi", "wifi_only"),
+            downloadMode = string(current.downloadMode, "downloadMode", "mediaMode").uppercase().let {
+                if (it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY, "AUDIO")) {
+                    if (it == "AUDIO") YoutubeDownloadSettings.AUDIO_ONLY else it
+                } else current.downloadMode
+            },
+            container = string(current.container, "container", "videoContainer", "mergeOutputFormat").lowercase(),
+            audioFormat = string(current.audioFormat, "audioFormat", "audio_format").lowercase(),
+            audioQuality = string(current.audioQuality, "audioQuality", "audioBitrate", "audio_quality"),
+            convertAudioFormat = bool(current.convertAudioFormat, "convertAudioFormat", "convertAudio", "extractAudio"),
+            preferredVideoFormatId = string(current.preferredVideoFormatId, "preferredVideoFormatId", "videoFormatId", "video_format_id"),
+            preferredAudioFormatId = string(current.preferredAudioFormatId, "preferredAudioFormatId", "audioFormatId", "audio_format_id"),
+            preferredYoutubeVideoCodec = string(current.preferredYoutubeVideoCodec, "preferredYoutubeVideoCodec", "videoCodec").lowercase(),
+            preferredYoutubeAudioCodec = string(current.preferredYoutubeAudioCodec, "preferredYoutubeAudioCodec", "audioCodec").lowercase(),
+            formatSortingEnabled = bool(current.formatSortingEnabled, "formatSortingEnabled", "sortFormats"),
+            videoFormatSort = string(current.videoFormatSort, "videoFormatSort", "videoFormatSortOrder"),
+            audioFormatSort = string(current.audioFormatSort, "audioFormatSort", "audioFormatSortOrder"),
+            writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles"),
+            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages"),
+            proxy = string(current.proxy, "proxy", "proxyUrl"),
+            useCookies = bool(current.useCookies, "useCookies", "useCookie", "cookiesEnabled"),
+            customUserAgent = string(current.customUserAgent, "customUserAgent", "userAgent"),
+            downloadDelaySeconds = int(current.downloadDelaySeconds, "downloadDelaySeconds", "sleepInterval"),
+            restrictFilenames = bool(current.restrictFilenames, "restrictFilenames"),
+            retries = int(current.retries, "retries", "retryCount"),
+            fragmentRetries = int(current.fragmentRetries, "fragmentRetries", "fragmentRetryCount"),
+            socketTimeoutSeconds = int(current.socketTimeoutSeconds, "socketTimeoutSeconds", "socketTimeout"),
+            rateLimit = string(current.rateLimit, "rateLimit", "limitRate"),
+            bufferSize = string(current.bufferSize, "bufferSize"),
+            forceIpv4 = bool(current.forceIpv4, "forceIpv4"),
+            embedMetadata = bool(current.embedMetadata, "embedMetadata", "addMetadata"),
+            writeDescription = bool(current.writeDescription, "writeDescription"),
+            writeInfoJson = bool(current.writeInfoJson, "writeInfoJson", "writeJson"),
+            embedThumbnail = bool(current.embedThumbnail, "embedThumbnail", "embedCover"),
+            embedSubtitles = bool(current.embedSubtitles, "embedSubtitles"),
+            writeThumbnail = bool(current.writeThumbnail, "writeThumbnail", "downloadThumbnail"),
+            embedChapters = bool(current.embedChapters, "embedChapters"),
+            writeAutoSubtitles = bool(current.writeAutoSubtitles, "writeAutoSubtitles", "autoSubtitles"),
+            subtitleAutoLanguages = string(current.subtitleAutoLanguages, "subtitleAutoLanguages", "autoSubtitleLanguages"),
+            sponsorBlock = bool(current.sponsorBlock, "sponsorBlock", "sponsorBlockEnabled"),
+            sponsorBlockCategories = string(current.sponsorBlockCategories, "sponsorBlockCategories", "sponsorBlockSegments"),
+            playerClient = string(current.playerClient, "playerClient", "youtubePlayerClient").lowercase(),
+            autoPoTokenProvider = bool(current.autoPoTokenProvider, "autoPoTokenProvider", "poTokenProviderEnabled"),
+            extractorArgs = string(current.extractorArgs, "extractorArgs", "extractorArguments"),
+            formatSort = string(current.formatSort, "formatSort", "formatSortOrder"),
+            downloadArchive = bool(current.downloadArchive, "downloadArchive", "useDownloadArchive"),
+            fetchPotPolicy = string(current.fetchPotPolicy, "fetchPotPolicy", "poTokenPolicy").lowercase(),
+            youtubeOutputTemplate = string(current.youtubeOutputTemplate, "youtubeOutputTemplate", "outputTemplate", "filenameTemplate"),
+            youtubeAudioOutputTemplate = string(current.youtubeAudioOutputTemplate, "youtubeAudioOutputTemplate", "audioOutputTemplate"),
+            splitOutputByExtractor = bool(current.splitOutputByExtractor, "splitOutputByExtractor", "outputByExtractor"),
+            splitOutputByPlaylist = bool(current.splitOutputByPlaylist, "splitOutputByPlaylist", "outputByPlaylist"),
+            duplicatePolicy = string(current.duplicatePolicy, "duplicatePolicy", "fileExistsPolicy").lowercase(),
+            useAria2c = bool(current.useAria2c, "useAria2c", "aria2cEnabled"),
+            deArrowEnabled = bool(current.deArrowEnabled, "deArrowEnabled", "deArrow"),
+            lyricsEnabled = bool(current.lyricsEnabled, "lyricsEnabled", "downloadLyrics"),
+            lyricsLevel = string(current.lyricsLevel, "lyricsLevel").lowercase(),
+            lyricsEmbed = bool(current.lyricsEmbed, "lyricsEmbed", "embedLyrics"),
+            lyricsSaveLrc = bool(current.lyricsSaveLrc, "lyricsSaveLrc", "saveLrc"),
+            burnSubtitles = bool(current.burnSubtitles, "burnSubtitles", "burnSubs"),
+            burnSubtitlePreset = string(current.burnSubtitlePreset, "burnSubtitlePreset").lowercase(),
+            preferredVideoCodec = string(current.preferredVideoCodec, "preferredVideoCodec", "biliVideoCodec").lowercase(),
+            autoRefreshExpiredUrls = bool(current.autoRefreshExpiredUrls, "autoRefreshExpiredUrls", "refreshExpiredUrls"),
+            biliRetryCount = int(current.biliRetryCount, "biliRetryCount", "bilibiliRetries"),
+            biliVideoNameTemplate = string(current.biliVideoNameTemplate, "biliVideoNameTemplate", "bilibiliVideoTemplate"),
+            biliAudioNameTemplate = string(current.biliAudioNameTemplate, "biliAudioNameTemplate", "bilibiliAudioTemplate"),
+            biliMixedNameTemplate = string(current.biliMixedNameTemplate, "biliMixedNameTemplate", "bilibiliMixedTemplate"),
+            biliDownloadCover = bool(current.biliDownloadCover, "biliDownloadCover", "downloadCover"),
+            biliDownloadDanmaku = bool(current.biliDownloadDanmaku, "biliDownloadDanmaku", "downloadDanmaku"),
+            biliDownloadSubtitles = bool(current.biliDownloadSubtitles, "biliDownloadSubtitles", "biliSubtitles")
+        )
+        setYoutubeSettings(imported)
+        return source.length()
+    }
+
+    private fun settingsValueToJson(value: Any?): Any = when (value) {
+        null -> org.json.JSONObject.NULL
+        is String, is Number, is Boolean -> value
+        is Iterable<*> -> org.json.JSONArray().also { array ->
+            value.forEach { array.put(settingsValueToJson(it)) }
+        }
+        else -> org.json.JSONObject().also { objectValue ->
+            value.javaClass.declaredFields.filterNot { it.isSynthetic || it.name.startsWith("$") }.forEach { field ->
+                runCatching {
+                    field.isAccessible = true
+                    objectValue.put(field.name, settingsValueToJson(field.get(value)))
+                }
+            }
+        }
+    }
+
     private object Keys {
         val THEME = stringPreferencesKey("theme"); val ACCENT = stringPreferencesKey("accent")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color"); val DEFAULT_QUALITY = stringPreferencesKey("default_quality")
