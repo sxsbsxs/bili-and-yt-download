@@ -77,13 +77,14 @@ private object BreakAnywhereVisualTransformation : VisualTransformation {
         var sourceIndex = 0
 
         while (sourceIndex < source.length) {
-            originalToTransformed[sourceIndex] = transformed.length
             val codePoint = source.codePointAt(sourceIndex)
             val width = Character.charCount(codePoint)
-            transformed.appendCodePoint(codePoint)
+            val transformedStart = transformed.length
             repeat(width) { offset ->
+                originalToTransformed[sourceIndex + offset] = transformedStart + offset
                 transformedToOriginal.add(sourceIndex + offset)
             }
+            transformed.appendCodePoint(codePoint)
             sourceIndex += width
             originalToTransformed[sourceIndex] = transformed.length
 

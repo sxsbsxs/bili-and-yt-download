@@ -924,7 +924,7 @@ class AppSettingsStore(private val context: Context) {
             videoFormatSort = string(current.videoFormatSort, "videoFormatSort", "videoFormatSortOrder"),
             audioFormatSort = string(current.audioFormatSort, "audioFormatSort", "audioFormatSortOrder"),
             writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles", "write_subtitles", "subtitle"),
-            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages", "subs_lang", "sub_lang", "subtitle_language),
+            subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages", "subs_lang", "sub_lang", "subtitle_language"),
             proxy = when (val proxyValue = value("proxy")) {
                 is String -> proxyValue
                 is Boolean -> if (proxyValue) string(current.proxy, "proxy_url", "proxyUrl") else ""
