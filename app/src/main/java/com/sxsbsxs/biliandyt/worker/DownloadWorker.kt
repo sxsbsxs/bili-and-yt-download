@@ -27,6 +27,7 @@ import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.EngineErrorMapper
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
 import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
+import com.sxsbsxs.biliandyt.storage.MediaStoreDownloadStorage
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpConcurrencyGate
 import java.io.File
 import com.sxsbsxs.biliandyt.security.SafeLog
@@ -105,20 +106,22 @@ class DownloadWorker(
                     repository.transition(task.id, DownloadStatus.MERGING)
                 }
                 val selectedTree = AppSettingsStore(applicationContext).downloadTreeUri.first()
-                val finalOutputPath = if (!selectedTree.isNullOrBlank()) {
-                    val stagedFile = File(result.outputPath)
-                    val destinationUri = SafDownloadStorage.copyIntoTree(
+                val stagedFile = File(result.outputPath)
+                val finalOutputPath = when {
+                    !selectedTree.isNullOrBlank() -> SafDownloadStorage.copyIntoTree(
                         applicationContext,
                         Uri.parse(selectedTree),
                         stagedFile
-                    )
-                    // The SAF document is now the canonical task output. Remove the
-                    // private staging copy only after the public copy has completed.
-                    stagedFile.delete() // Best-effort cleanup; the persisted SAF document is already complete.
-                    destinationUri.toString()
-                } else {
-                    result.outputPath
+                    ).toString()
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> MediaStoreDownloadStorage.copyIntoDownloads(
+                        applicationContext,
+                        stagedFile
+                    ).toString()
+                    else -> result.outputPath
                 }
+                // The public document is now the canonical task output. Remove the
+                // private staging copy only after the public copy has completed.
+                if (finalOutputPath != result.outputPath) stagedFile.delete()
                 repository.updateOutputPath(task.id, finalOutputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
                 if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
