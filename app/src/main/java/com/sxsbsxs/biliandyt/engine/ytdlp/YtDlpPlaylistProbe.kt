@@ -124,19 +124,23 @@ class YtDlpPlaylistProbe(
             // before queueing so one unavailable quality on one video cannot break the batch.
             val enrichedEntries = result.entries.mapIndexed { index, entry ->
                 if (index >= MAX_FORMAT_PREFETCH) return@mapIndexed entry
-                runCatching {
-                    val rawEntry = ydl.callAttr("extract_info", entry.webpageUrl, false) ?: return@runCatching entry
+                try {
+                    val rawEntry = ydl.callAttr("extract_info", entry.webpageUrl, false) ?: return@mapIndexed entry
                     val safeEntry = ydl.callAttr("sanitize_info", rawEntry)
                     val entryJson = python.getModule("json").callAttr("dumps", safeEntry).toString()
                     val formats = YtDlpFormatParser.parse(JSONObject(entryJson))
-                    val choice = YtDlpFormatChoices.from(formats)
-                        .firstOrNull { it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY }
-                        ?: YtDlpFormatChoices.from(formats).firstOrNull()
+                    val choices = YtDlpFormatChoices.from(formats)
+                    val choice = choices.firstOrNull {
+                        it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                    } ?: choices.firstOrNull()
                     if (choice == null) entry else entry.copy(
                         formatSelector = choice.selector,
                         formatSummary = choice.displayName
                     )
-                }.getOrDefault(entry)
+                } catch (failure: Exception) {
+                    if (failure is java.util.concurrent.CancellationException) throw failure
+                    entry
+                }
             }
             val enriched = result.copy(entries = enrichedEntries)
             if (searchQuery != null) {
