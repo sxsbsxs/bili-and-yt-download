@@ -18,6 +18,9 @@ object YtDlpRunnerPatcher {
         require(source.contains("APP_YTDLP_RUNNER_PATCH_VERSION = 5")) {
             "yt-dlp runner patch asset is invalid"
         }
+        // Put an independently verified app-private wheel override ahead of the bundled
+        // AAR packages before importing the runner or yt_dlp modules.
+        YtDlpRuntimeUpdater.activate(context.applicationContext, python)
         val runner = python.getModule("ytdlp_runner")
         python.getModule("builtins").callAttr("exec", source, runner.get("__dict__"))
         check(runner.get("APP_YTDLP_RUNNER_PATCH_VERSION")?.toString() == "5") {
