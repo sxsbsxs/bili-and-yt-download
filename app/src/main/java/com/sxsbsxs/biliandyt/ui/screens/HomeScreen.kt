@@ -28,7 +28,7 @@ fun HomeScreen(url:String,onUrlChange:(String)->Unit,onAdd:()->Unit,recentTasks:
  LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=Dimens.pageHorizontal,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
   item{Text("添加下载",style=MaterialTheme.typography.headlineMedium)}
   item{
-   ElevatedCard(shape=MaterialTheme.shapes.large,colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface)){
+   ElevatedCard(shape=MaterialTheme.shapes.medium,colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface)){
     Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
      OutlinedTextField(value=url,onValueChange=onUrlChange,modifier=Modifier.fillMaxWidth(),placeholder={Text("粘贴视频链接、分享文案或 BV / av 号")},minLines=2,maxLines=4,textStyle=MaterialTheme.typography.bodyMedium.copy(fontFamily=FontFamily.Monospace,lineBreak=LineBreak.Simple),visualTransformation=BreakAnywhereVisualTransformation,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),shape=MaterialTheme.shapes.medium,trailingIcon={if(url.isNotEmpty())IconButton(onClick={onUrlChange("")}){Icon(Icons.Outlined.Close,contentDescription="清空链接")}})
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
