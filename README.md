@@ -73,7 +73,7 @@ The YouTube Cookie/profile and Web PO Token flows adapt the GPL-3.0-compatible i
 
 - Bilibili cookies and each YouTube Cookie profile are encrypted with AES-GCM keys held by Android Keystore; profile metadata is separate from encrypted Cookie contents.
 - Bilibili and YouTube use separate key aliases; YouTube profile values are never stored as plaintext preferences.
-- App backup is disabled and cleartext traffic is disabled.
+- App backup is disabled and cleartext HTTP is blocked except for the temporary PO Token bridge bound exclusively to 127.0.0.1.
 - Never log raw request/response headers, cookies, passwords, tokens or response bodies.
 - YouTube authentication uses an in-app WebView cookie flow. The BotGuard WebView is separate from the signed-in browser and does not read or export the user's login Cookie values.
 - Signed media CDN URLs are not persisted in resume metadata; only a SHA-256 URL fingerprint and HTTP validators are stored.
