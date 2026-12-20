@@ -55,6 +55,17 @@ class YtDlpDownloadEngine(
             "downloads"
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
+        val mediaTemplate = if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
+            settings.youtubeAudioOutputTemplate
+        } else {
+            settings.youtubeOutputTemplate
+        }
+        val outputSegments = buildList {
+            if (settings.splitOutputByExtractor) add("%(extractor_key)s")
+            if (settings.splitOutputByPlaylist) add("%(playlist_title)s")
+            add("${task.id}-$mediaTemplate.%(ext)s")
+        }
+        val outputTemplate = File(directory, outputSegments.joinToString(File.separator)).absolutePath
         val request = YtDlpRequest(task.sourceUrl)
             .addOption("--no-playlist")
             .addOption("--newline")
@@ -63,7 +74,7 @@ class YtDlpDownloadEngine(
             .addOption("--retries", settings.retries.toString())
             .addOption("--fragment-retries", settings.fragmentRetries.toString())
             .addOption("--socket-timeout", settings.socketTimeoutSeconds.toString())
-            .setOutputTemplate(File(directory, "${task.id}-${settings.youtubeOutputTemplate}.%(ext)s").absolutePath)
+            .setOutputTemplate(outputTemplate)
 
         pluginDirectories.forEach { request.addOption("--plugin-dirs", it.absolutePath) }
         if (task.sourceType == SourceType.YOUTUBE) {
@@ -87,6 +98,16 @@ class YtDlpDownloadEngine(
             request.addOption("--write-subs")
             if (settings.subtitleLanguages.isNotBlank()) request.addOption("--sub-langs", settings.subtitleLanguages)
             request.addOption("--use-postprocessor", "BurnSubs:when=after_move;preset=${settings.burnSubtitlePreset}")
+        }
+        if (settings.splitByChapters) request.addOption("--split-chapters")
+        if (settings.forceKeyframesAtCuts) request.addOption("--force-keyframes-at-cuts")
+        if (settings.audioMultiStreams) request.addOption("--audio-multistreams")
+        if (settings.keepSubtitleFiles) request.addOption("--keep-video")
+        if (settings.subtitleFormat.isNotBlank() && settings.writeSubtitles) {
+            request.addOption("--convert-subs", settings.subtitleFormat)
+        }
+        if (settings.downloadDelaySeconds > 0) {
+            request.addOption("--sleep-interval", settings.downloadDelaySeconds.toString())
         }
         if (settings.useAria2c) {
             Aria2cRuntime.install(appContext)
@@ -113,7 +134,18 @@ class YtDlpDownloadEngine(
         if (settings.sponsorBlock) {
             request.addOption("--sponsorblock-mark", settings.sponsorBlockCategories)
         }
-        if (settings.formatSort.isNotBlank()) request.addOption("--format-sort", settings.formatSort)
+        val selectedFormatSort = settings.formatSort.ifBlank {
+            if (settings.formatSortingEnabled) {
+                if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
+                    settings.audioFormatSort
+                } else {
+                    settings.videoFormatSort
+                }
+            } else {
+                ""
+            }
+        }
+        if (selectedFormatSort.isNotBlank()) request.addOption("--format-sort", selectedFormatSort)
         val youtubeExtractorArgs = buildList {
             if (settings.fetchPotPolicy != "auto") add("fetch_pot=${settings.fetchPotPolicy}")
             add(
@@ -132,7 +164,7 @@ class YtDlpDownloadEngine(
             request.addOption("--extractor-args", extractorArgs)
         }
         if (settings.downloadArchive) {
-            val archive = File(appContext.filesDir, "yt-dlp-download-archive.txt")
+            val archive = File(appContext.filesDir, settings.downloadArchiveFileName)
             request.addOption("--download-archive", archive.absolutePath)
         }
         if (settings.duplicatePolicy == "skip") request.addOption("--no-overwrites")
@@ -152,10 +184,13 @@ class YtDlpDownloadEngine(
         if (settings.proxy.isNotBlank()) {
             request.addOption("--proxy", settings.proxy)
         }
+        if (settings.customUserAgent.isNotBlank()) {
+            request.addOption("--add-header", "User-Agent: ${settings.customUserAgent}")
+        }
 
         var temporaryCookieFile: File? = null
         try {
-            if (task.sourceType == SourceType.YOUTUBE) {
+            if (task.sourceType == SourceType.YOUTUBE && settings.useCookies) {
                 cookieVault.read(CookieAccount.YOUTUBE)
                     ?.takeIf { it.isNotBlank() }
                     ?.let { storedCookies ->
@@ -260,9 +295,7 @@ class YtDlpDownloadEngine(
         if (explicitFormat != null) {
             if (explicitFormat.startsWith("audio:")) {
                 request.addOption("-f", explicitFormat.removePrefix("audio:"))
-                request.addOption("-x")
-                request.addOption("--audio-format", settings.audioFormat)
-                request.addOption("--audio-quality", settings.audioQuality)
+                addAudioConversion(request, settings)
                 return
             }
             // A source-probed format chosen for this task takes priority over global defaults.
@@ -273,14 +306,15 @@ class YtDlpDownloadEngine(
         }
 
         if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
-            request.addOption("-f", "bestaudio/best")
-            request.addOption("-x")
-            request.addOption("--audio-format", settings.audioFormat)
-            request.addOption("--audio-quality", settings.audioQuality)
+            val audioSelector = settings.preferredAudioFormatId.ifBlank {
+                audioFormatSelector(settings)
+            }
+            request.addOption("-f", audioSelector)
+            addAudioConversion(request, settings)
             return
         }
 
-        request.addOption("-f", formatSelector(task.quality))
+        request.addOption("-f", configuredVideoFormatSelector(task.quality, settings))
         request.addOption("--merge-output-format", settings.container)
         addSubtitleOptions(request, settings)
     }
@@ -291,6 +325,56 @@ class YtDlpDownloadEngine(
         if (settings.subtitleLanguages.isNotBlank()) {
             request.addOption("--sub-lang", settings.subtitleLanguages)
         }
+    }
+
+    private fun addAudioConversion(
+        request: YtDlpRequest,
+        settings: YoutubeDownloadSettings
+    ) {
+        if (!settings.convertAudioFormat) return
+        request.addOption("-x")
+        request.addOption("--audio-format", settings.audioFormat)
+        request.addOption("--audio-quality", settings.audioQuality)
+    }
+
+    /**
+     * Combines YTDLnis-style format IDs and codec preferences with the
+     * source-probed quality ceiling. An explicit per-task selector still wins.
+     */
+    internal fun configuredVideoFormatSelector(
+        quality: String?,
+        settings: YoutubeDownloadSettings
+    ): String {
+        val height = quality?.filter(Char::isDigit)?.toIntOrNull()
+            ?.takeIf { it in 144..4320 }
+        val heightFilter = height?.let { "[height<=$it]" }.orEmpty()
+        val videoCodecFilter = when (settings.preferredYoutubeVideoCodec) {
+            "avc" -> "[vcodec^=avc1]"
+            "vp9" -> "[vcodec^=vp9]"
+            "av1" -> "[vcodec^=av01]"
+            "hevc" -> "[vcodec^=hev]"
+            else -> ""
+        }
+        val audioSelector = settings.preferredAudioFormatId.ifBlank {
+            audioFormatSelector(settings)
+        }
+        val videoSelector = settings.preferredVideoFormatId.ifBlank {
+            "bestvideo$heightFilter$videoCodecFilter"
+        }
+        val fallback = if (height != null) "best[height<=$height]" else "best"
+        return "$videoSelector+$audioSelector/$fallback"
+    }
+
+    private fun audioFormatSelector(settings: YoutubeDownloadSettings): String {
+        val codec = when (settings.preferredYoutubeAudioCodec) {
+            "aac" -> "[acodec^=mp4a]"
+            "opus" -> "[acodec^=opus]"
+            "vorbis" -> "[acodec^=vorbis]"
+            "mp3" -> "[acodec^=mp3]"
+            "flac" -> "[acodec^=flac]"
+            else -> ""
+        }
+        return "bestaudio$codec"
     }
 
     internal fun formatSelector(quality: String?): String {
