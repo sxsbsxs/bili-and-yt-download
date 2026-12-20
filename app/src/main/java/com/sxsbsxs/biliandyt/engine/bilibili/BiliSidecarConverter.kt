@@ -70,7 +70,7 @@ object BiliSidecarConverter {
         val mode = fields[1].toIntOrNull() ?: 1
         val fontSize = fields[2].toIntOrNull()?.coerceIn(12, 64) ?: 25
         val rgb = fields[3].toLongOrNull()?.and(0xFFFFFFL) ?: 0xFFFFFFL
-        val color = String.format(Locale.US, "&H00%02X%02X%02X", rgb and 0xFF, (rgb shr 8) and 0xFF, (rgb shr 16) and 0xFF)
+        val color = String.format(Locale.US, "&H00%02X%02X%02X&", rgb and 0xFF, (rgb shr 8) and 0xFF, (rgb shr 16) and 0xFF)
         val duration = if (mode in 1..3) 8.0 else 5.0
         val end = start + duration
         val y = 40 + (index % 18) * 52
