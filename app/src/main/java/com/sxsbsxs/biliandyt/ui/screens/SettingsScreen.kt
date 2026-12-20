@@ -401,20 +401,8 @@ fun SettingsScreen(
                             }
                             Text("效果示例：猫和老鼠名场面-第1P.mp4", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("DASH 合并后的容器", style = MaterialTheme.typography.titleSmall)
-                            FlowRowCompat {
-                                listOf("mp4" to "MP4", "mkv" to "MKV").forEach { (value, label) ->
-                                    FilterChip(
-                                        selected = youtubeSettings.biliMp4Extension == value,
-                                        onClick = {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(biliMp4Extension = value))
-                                        },
-                                        label = { Text(label) }
-                                    )
-                                }
-                            }
                             Text(
-                                "仅影响 Bilibili DASH 视频与音频合并后的文件。只重新封装，不重新编码；MP4 会启用快速启动，MKV 使用 Matroska 容器。DURL 直连下载沿用源站实际容器。",
+                                "合并容器与上方媒体格式共用：Bilibili DASH 分P视频和 YouTube 视频统一使用 MP4 或 MKV。只重新封装，不重新编码；MP4 会启用快速启动。DURL 直连下载沿用源站实际容器。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
