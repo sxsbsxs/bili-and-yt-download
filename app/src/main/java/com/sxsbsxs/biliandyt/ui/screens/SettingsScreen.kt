@@ -624,7 +624,25 @@ fun SettingsScreen(
                                     }, label = { Text(label) })
                                 }
                             }
-                            Text("效果示例：猫和老鼠名场面-官方频道-01.mp4", style = MaterialTheme.typography.bodySmall,
+                            val youtubeVideoPreview = remember(outputTemplate) {
+                                if (outputTemplate.contains("%(")) {
+                                    "预览：视频标题-上传者-01.mp4（yt-dlp 原生字段由源站提供）"
+                                } else {
+                                    "预览：" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
+                                        outputTemplate,
+                                        com.sxsbsxs.biliandyt.storage.FileNameContext(
+                                            title = "猫和老鼠名场面",
+                                            uploader = "官方频道",
+                                            part = "01",
+                                            quality = "1080p",
+                                            date = "2026-12-20",
+                                            id = "rrR2t9VhHUM"
+                                        ),
+                                        "mp4"
+                                    )
+                                }
+                            }
+                            Text(youtubeVideoPreview, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             var audioTemplate by remember(youtubeSettings.youtubeAudioOutputTemplate) {
                                 mutableStateOf(youtubeSettings.youtubeAudioOutputTemplate)
@@ -640,6 +658,22 @@ fun SettingsScreen(
                                 label = { Text("音频输出模板") },
                                 supportingText = { Text("音频模式单独使用；与 Bilibili 模板共用变量，也兼容 yt-dlp 原生字段。") },
                                 singleLine = true
+                            )
+                            Text(
+                                "音频预览：" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
+                                    audioTemplate,
+                                    com.sxsbsxs.biliandyt.storage.FileNameContext(
+                                        title = "猫和老鼠名场面",
+                                        uploader = "官方频道",
+                                        part = "01",
+                                        quality = "音频",
+                                        date = "2026-12-20",
+                                        id = "rrR2t9VhHUM"
+                                    ),
+                                    "m4a"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             SettingsSwitchRow(
                                 "按站点建立子目录",
