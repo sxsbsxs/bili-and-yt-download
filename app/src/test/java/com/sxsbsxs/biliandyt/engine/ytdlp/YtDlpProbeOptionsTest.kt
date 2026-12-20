@@ -1,4 +1,4 @@
-pscksge com.sxsbsxs.biliandyt.engine.ytdlp
+package com.sxsbsxs.biliandyt.engine.ytdlp
 
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubePlayerClientProfile
