@@ -721,11 +721,40 @@ fun SettingsScreen(
                             SettingsSwitchRow("默认下载封面", "为新任务保存视频封面。", youtubeSettings.biliDownloadCover) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadCover = it))
                             }
-                            SettingsSwitchRow("默认下载弹幕", "下载 Bilibili XML 弹幕文件。", youtubeSettings.biliDownloadDanmaku) {
+                            SettingsSwitchRow("默认下载弹幕", "下载视频弹幕，可保存原始 XML 或转换为 ASS 字幕。", youtubeSettings.biliDownloadDanmaku) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadDanmaku = it))
                             }
-                            SettingsSwitchRow("默认下载字幕", "下载视频信息中提供的字幕文件。", youtubeSettings.biliDownloadSubtitles) {
+                            if (youtubeSettings.biliDownloadDanmaku) {
+                                Text("弹幕文件格式", style = MaterialTheme.typography.titleSmall)
+                                FlowRowCompat {
+                                    listOf("xml" to "原始 XML", "ass" to "ASS 字幕").forEach { (value, label) ->
+                                        FilterChip(
+                                            selected = youtubeSettings.biliDanmakuFormat == value,
+                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliDanmakuFormat = value)) },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                }
+                                if (youtubeSettings.biliDanmakuFormat == "ass") {
+                                    SettingsSwitchRow("将弹幕烧录进视频", "重新编码视频并把弹幕画面写入成品；会增加封装时间和文件体积。", youtubeSettings.biliBurnDanmaku) {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(biliBurnDanmaku = it))
+                                    }
+                                }
+                            }
+                            SettingsSwitchRow("默认下载字幕", "下载 Bilibili 提供的字幕，可保留 JSON 或转换为 SRT / ASS。", youtubeSettings.biliDownloadSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
+                            }
+                            if (youtubeSettings.biliDownloadSubtitles) {
+                                Text("字幕文件格式", style = MaterialTheme.typography.titleSmall)
+                                FlowRowCompat {
+                                    listOf("json" to "原始 JSON", "srt" to "SRT", "ass" to "ASS").forEach { (value, label) ->
+                                        FilterChip(
+                                            selected = youtubeSettings.biliSubtitleFormat == value,
+                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliSubtitleFormat = value)) },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                }
                             }
                             Text("Bilibili 输出容器", style = MaterialTheme.typography.titleSmall)
                             Text("DASH 音视频会按此容器封装；DURL 源格式不同时会尝试无损重封装。仅提供引擎可实际生成的格式。",
