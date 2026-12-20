@@ -508,7 +508,7 @@ class BiliDownloadEngine(
         ).removeSuffix(".$safeExtension")
         // Keep the Bilibili AV identifier prefix while using the shared token
         // renderer, so older Chinese templates and new English tokens both work.
-        return "av${aid}-${rendered}.${safeExtension}"
+        return "AV${aid}-${rendered}.${safeExtension}"
     }
 
     private fun uniqueOutputFile(directory: File, fileName: String, taskId: String): File {
