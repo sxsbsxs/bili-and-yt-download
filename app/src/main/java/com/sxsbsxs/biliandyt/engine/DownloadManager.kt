@@ -165,6 +165,7 @@ class DownloadManager(
                 engineType = EngineType.YT_DLP,
                 status = DownloadStatus.QUEUED,
                 quality = quality,
+                format = entry.formatSelector,
                 createdAt = now,
                 updatedAt = now
             )
