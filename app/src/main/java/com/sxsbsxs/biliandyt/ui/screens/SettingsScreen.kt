@@ -1707,7 +1707,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("已安装 yt-dlp 版本", YtDlpRuntimeUpdater.currentVersion(context))
-                            InfoRow("更新方式", "默认随安装包提供；独立更新优先清华 TUNA 镜像，失败回退官方 PyPI。两路下载均校验 SHA-256，重启应用后生效。")
+                            InfoRow("更新方式", "默认随安装包提供；独立更新从官方 PyPI 获取版本和 SHA-256，wheel 优先清华 TUNA 镜像下载，失败回退官方文件源；校验通过后重启应用生效。")
                             OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
                                 scope.launch {
                                     checkingYtDlpUpdate = true
