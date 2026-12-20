@@ -1721,7 +1721,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
-                            InfoRow("更新方式", "默认随安装包提供；也可独立更新。PyPI wheel 经 SHA-256 校验，重启应用后生效。")
+                            InfoRow("更新方式", "默认随安装包提供；独立更新优先清华 TUNA 镜像，失败回退官方 PyPI。两路下载均校验 SHA-256，重启应用后生效。")
                             OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
                                 scope.launch {
                                     checkingYtDlpUpdate = true
@@ -1763,6 +1763,9 @@ fun SettingsScreen(
                             }
                             Text(ytDlpUpdateMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             latestYtDlpRelease?.let { release -> TextButton(onClick = { uriHandler.openUri(release.url) }, modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") } }
+                            TextButton(onClick = { uriHandler.openUri("https://mirrors.tuna.tsinghua.edu.cn/help/pypi/") }, modifier = Modifier.fillMaxWidth()) {
+                                Text("查看 PyPI 镜像说明")
+                            }
                         }
                         SettingsGroup("组件详情") {
                             TextButton(onClick = { showComponentDetails = !showComponentDetails }, modifier = Modifier.fillMaxWidth()) { Text(if (showComponentDetails) "收起组件详情" else "展开组件详情") }
