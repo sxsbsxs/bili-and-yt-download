@@ -83,11 +83,7 @@ class YtDlpDownloadEngine(
             "downloads"
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
-        val configuredTemplate = if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
-            settings.youtubeAudioOutputTemplate
-        } else {
-            settings.youtubeOutputTemplate
-        }
+        val configuredTemplate = settings.youtubeOutputTemplate
         val mediaTemplate = com.sxsbsxs.biliandyt.storage.FileNameTemplate
             .toYtDlpTemplate(configuredTemplate)
         val outputSegments = buildList {

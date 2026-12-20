@@ -506,7 +506,7 @@ fun SettingsScreen(
                                 onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
                             }
                         }
-                        SettingsGroup("Bilibili 文件名模板") {
+                        SettingsGroup("Bilibili 文件名模板（视频与音频共用）") {
                             val filenameTokens = listOf(
                                 "{title}" to "标题", "{uploader}" to "UP主", "{part}" to "分P",
                                 "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID"
@@ -552,55 +552,13 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            var biliAudioTemplate by remember(youtubeSettings.biliAudioNameTemplate) {
-                                mutableStateOf(youtubeSettings.biliAudioNameTemplate)
-                            }
-                            OutlinedTextField(
-                                value = biliAudioTemplate,
-                                onValueChange = {
-                                    biliAudioTemplate = it
-                                    onYoutubeSettingsChange(youtubeSettings.copy(biliAudioNameTemplate = it))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("音频文件名模板") },
-                                supportingText = { Text("仅音频模式使用；与视频模板共用变量，输入后自动保存。") },
-                                singleLine = true
-                            )
-                            FlowRowCompat {
-                                filenameTokens.forEach { (token, label) ->
-                                    FilterChip(selected = false, onClick = {
-                                        biliAudioTemplate += token
-                                        onYoutubeSettingsChange(youtubeSettings.copy(biliAudioNameTemplate = biliAudioTemplate))
-                                    }, label = { Text(label) })
-                                }
-                            }
-                            val audioFilenamePreview = remember(biliAudioTemplate) {
-                                "AV170001-" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-                                    biliAudioTemplate,
-                                    com.sxsbsxs.biliandyt.storage.FileNameContext(
-                                        title = "猫和老鼠名场面",
-                                        uploader = "官方频道",
-                                        part = "第 1 P",
-                                        quality = "音频",
-                                        date = "2026-12-20",
-                                        id = "170001"
-                                    ),
-                                    "m4a"
-                                )
-                            }
-                            Text(
-                                "音频效果预览：$audioFilenamePreview",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             Text(
                                 "旧版中文变量仍兼容：{视频标题}、{分P标题}、{UP主}、{质量}、{日期}、{视频ID}。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        SettingsGroup("YouTube 文件名模板") {
+                        SettingsGroup("YouTube 文件名模板（视频与音频共用）") {
                             var outputTemplate by remember(youtubeSettings.youtubeOutputTemplate) {
                                 mutableStateOf(youtubeSettings.youtubeOutputTemplate)
                             }
@@ -653,48 +611,6 @@ fun SettingsScreen(
                             }
                             Text(youtubeVideoPreview, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            var audioTemplate by remember(youtubeSettings.youtubeAudioOutputTemplate) {
-                                mutableStateOf(youtubeSettings.youtubeAudioOutputTemplate)
-                            }
-                            OutlinedTextField(
-                                value = audioTemplate,
-                                onValueChange = {
-                                    audioTemplate = it
-                                    runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(it) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeAudioOutputTemplate = it)) }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("音频输出模板") },
-                                supportingText = { Text("音频模式单独使用；与 Bilibili 模板共用变量，也兼容 yt-dlp 原生字段。") },
-                                singleLine = true
-                            )
-                            Text("点击变量可追加到音频模板：", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRowCompat {
-                                listOf("{title}" to "标题", "{uploader}" to "上传者", "{part}" to "分P/序号", "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID").forEach { (token, label) ->
-                                    FilterChip(selected = false, onClick = {
-                                        audioTemplate += token
-                                        runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(audioTemplate) }
-                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeAudioOutputTemplate = it)) }
-                                    }, label = { Text(label) })
-                                }
-                            }
-                            Text(
-                                "音频预览：" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-                                    audioTemplate,
-                                    com.sxsbsxs.biliandyt.storage.FileNameContext(
-                                        title = "猫和老鼠名场面",
-                                        uploader = "官方频道",
-                                        part = "01",
-                                        quality = "音频",
-                                        date = "2026-12-20",
-                                        id = "rrR2t9VhHUM"
-                                    ),
-                                    "m4a"
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             SettingsSwitchRow(
                                 "按站点建立子目录",
                                 "使用 yt-dlp 的 extractor_key 字段建立子目录。",
@@ -879,18 +795,6 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("Bilibili 独立输出容器", style = MaterialTheme.typography.titleSmall)
-                            Text("仅影响 Bilibili 文件；DASH 按此封装，DURL 会在需要时重封装或转码。", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRowCompat {
-                                YoutubeDownloadSettings.biliOutputContainers.forEach { value ->
-                                    FilterChip(
-                                        selected = youtubeSettings.biliOutputContainer == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliOutputContainer = value)) },
-                                        label = { Text(value.uppercase()) }
-                                    )
-                                }
-                            }
                             Text("视频编码偏好（B站 / YouTube）", style = MaterialTheme.typography.titleSmall)
                             Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -921,14 +825,14 @@ fun SettingsScreen(
                                     label = { Text("仅音频") }
                                 )
                             }
-                            Text("YouTube 视频合并容器", style = MaterialTheme.typography.titleSmall)
+                            Text("合并容器", style = MaterialTheme.typography.titleSmall)
                             Text("MP4 兼容性最好；Bilibili 输出容器在上方单独设置。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
                                         selected = youtubeSettings.container == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value)) },
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value, biliOutputContainer = value)) },
                                         label = { Text(value.uppercase()) }
                                     )
                                 }

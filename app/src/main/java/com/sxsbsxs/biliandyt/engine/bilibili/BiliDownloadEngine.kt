@@ -91,8 +91,8 @@ class BiliDownloadEngine(
             val finalPath = saveSidecars(video, result.outputPath, directory, settings)
             return@withContext EngineResult(finalPath)
         }
-        val outputExtension = settings.biliOutputContainer
-            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
+        val outputExtension = settings.container
+            .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
@@ -366,8 +366,8 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val outputExtension = settings.biliOutputContainer
-            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
+        val outputExtension = settings.container
+            .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
@@ -694,11 +694,10 @@ class BiliDownloadEngine(
                 legacy.isNotBlank() && legacy != "{视频标题}-{分P标题}"
             ) legacy else configured
         }
-        val selectedTemplate = if (audioOnly) settings.biliAudioNameTemplate else videoTemplate
+        val selectedTemplate = videoTemplate
         val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
             template = selectedTemplate.ifBlank {
-                if (audioOnly) "音频-{视频标题}-{分P标题}"
-                else settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" }
+                settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" }
             },
             context = com.sxsbsxs.biliandyt.storage.FileNameContext(
                 title = title,
