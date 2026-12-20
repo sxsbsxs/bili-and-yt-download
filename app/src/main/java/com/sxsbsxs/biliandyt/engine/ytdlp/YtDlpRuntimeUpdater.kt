@@ -34,7 +34,8 @@ object YtDlpRuntimeUpdater {
     fun update(context: Context): YtDlpRuntimeUpdateResult {
         val app = context.applicationContext
         val ytDlp = fetchWheelMetadata("yt-dlp")
-        val ejs = fetchWheelMetadata("yt-dlp-ejs")
+        val ejsVersion = requiredEjsVersion(ytDlp)
+        val ejs = fetchWheelMetadata("yt-dlp-ejs", ejsVersion)
         val active = File(app.filesDir, "ytdlp-runtime")
         val installedManifest = File(active, "runtime-versions.json")
         val current = runCatching {
@@ -97,8 +98,35 @@ object YtDlpRuntimeUpdater {
         val filename: String
     )
 
-    private fun fetchWheelMetadata(packageName: String): WheelMetadata {
-        val connection = openHttps("https://pypi.org/pypi/$packageName/json")
+    private fun requiredEjsVersion(ytDlp: WheelMetadata): String {
+        val connection = openHttps("https://pypi.org/pypi/yt-dlp/${ytDlp.version}/json")
+        try {
+            check(connection.responseCode in 200..299) {
+                "读取 yt-dlp 依赖信息失败：HTTP ${connection.responseCode}"
+            }
+            val info = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                .getJSONObject("info")
+            val requirements = info.optJSONArray("requires_dist")
+                ?: error("yt-dlp 发布元数据没有声明 EJS 依赖，已拒绝不匹配的运行时更新。")
+            val pattern = Regex("""^yt-dlp-ejs==([^;\\s]+)""", RegexOption.IGNORE_CASE)
+            for (index in 0 until requirements.length()) {
+                val requirement = requirements.optString(index).trim()
+                val match = pattern.find(requirement) ?: continue
+                return match.groupValues[1]
+            }
+            error("yt-dlp ${ytDlp.version} 没有提供锁定的 yt-dlp-ejs 版本，已停止更新。")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun fetchWheelMetadata(packageName: String, requestedVersion: String? = null): WheelMetadata {
+        val endpoint = if (requestedVersion.isNullOrBlank()) {
+            "https://pypi.org/pypi/$packageName/json"
+        } else {
+            "https://pypi.org/pypi/$packageName/$requestedVersion/json"
+        }
+        val connection = openHttps(endpoint)
         try {
             check(connection.responseCode in 200..299) {
                 "检查 $packageName 更新失败：HTTP ${connection.responseCode}"
