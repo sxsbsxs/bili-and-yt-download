@@ -110,6 +110,8 @@ fun SettingsScreen(
     var showAdvancedFormatOptions by remember { mutableStateOf(false) }
     var developerOptionsExpanded by remember { mutableStateOf(false) }
     var confirmDisableCertificateCheck by remember { mutableStateOf(false) }
+    var showMoreMediaOptions by remember { mutableStateOf(false) }
+    var showAdvancedSubtitleOptions by remember { mutableStateOf(false) }
     var showThirdPartyLicenses by remember { mutableStateOf(false) }
     val settingsStore = remember(context) { AppSettingsStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
@@ -809,6 +811,11 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("保存手动字幕语言") }
+                            TextButton(onClick = { showAdvancedSubtitleOptions = !showAdvancedSubtitleOptions },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text(if (showAdvancedSubtitleOptions) "收起字幕高级选项" else "字幕高级选项")
+                            }
+                            if (showAdvancedSubtitleOptions) {
                             Text("字幕转换格式", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("" to "保留源格式", "srt" to "SRT", "ass" to "ASS", "vtt" to "VTT").forEach { (value, label) ->
@@ -826,16 +833,23 @@ fun SettingsScreen(
                             ) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(keepSubtitleFiles = it))
                             }
+                            }
                         }
                                                 SettingsGroup("媒体处理") {
                             SettingsSwitchRow("嵌入媒体元数据", "将标题、上传者等信息写入媒体文件。", youtubeSettings.embedMetadata) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(embedMetadata = it))
                             }
-                            SettingsSwitchRow("保存视频描述", "额外保存描述文本文件。", youtubeSettings.writeDescription) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(writeDescription = it))
+                            TextButton(onClick = { showMoreMediaOptions = !showMoreMediaOptions },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text(if (showMoreMediaOptions) "收起更多媒体选项" else "更多媒体选项")
                             }
-                            SettingsSwitchRow("保存 info.json", "保留 yt-dlp 元数据 JSON。", youtubeSettings.writeInfoJson) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(writeInfoJson = it))
+                            if (showMoreMediaOptions) {
+                                SettingsSwitchRow("保存视频描述", "额外保存描述文本文件。", youtubeSettings.writeDescription) {
+                                    onYoutubeSettingsChange(youtubeSettings.copy(writeDescription = it))
+                                }
+                                SettingsSwitchRow("保存 info.json", "保留 yt-dlp 元数据 JSON。", youtubeSettings.writeInfoJson) {
+                                    onYoutubeSettingsChange(youtubeSettings.copy(writeInfoJson = it))
+                                }
                             }
                             SettingsSwitchRow("嵌入封面", "将缩略图嵌入支持的音频容器。", youtubeSettings.embedThumbnail) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(embedThumbnail = it))
@@ -849,6 +863,7 @@ fun SettingsScreen(
                             SettingsSwitchRow("嵌入章节", "保留视频章节标记并写入媒体文件。", youtubeSettings.embedChapters) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(embedChapters = it))
                             }
+                            if (showMoreMediaOptions) {
                             SettingsSwitchRow("按章节拆分文件", "按视频章节分别输出文件；源视频需要提供章节信息。", youtubeSettings.splitByChapters) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(splitByChapters = it))
                             }
@@ -884,6 +899,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("保存自动字幕语言") }
+                            }
                         }
                     }
                     SettingsPage.APPEARANCE -> {
