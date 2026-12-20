@@ -521,8 +521,22 @@ fun SettingsScreen(
                                     }, label = { Text(label) })
                                 }
                             }
+                            val videoFilenamePreview = remember(biliVideoTemplate) {
+                                "AV170001-" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
+                                    biliVideoTemplate,
+                                    com.sxsbsxs.biliandyt.storage.FileNameContext(
+                                        title = "猫和老鼠名场面",
+                                        uploader = "官方频道",
+                                        part = "第 1 P",
+                                        quality = "1080P",
+                                        date = "2026-12-20",
+                                        id = "170001"
+                                    ),
+                                    "mp4"
+                                )
+                            }
                             Text(
-                                "预览：AV170001-猫和老鼠名场面-第 1 P-1080P.mp4",
+                                "效果预览：$videoFilenamePreview",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
