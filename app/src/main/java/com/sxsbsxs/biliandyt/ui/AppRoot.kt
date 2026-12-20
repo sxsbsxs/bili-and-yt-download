@@ -2,6 +2,7 @@ package com.sxsbsxs.biliandyt.ui
 
 import android.webkit.CookieManager
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import android.webkit.MimeTypeMap
 import java.io.File
@@ -657,31 +658,52 @@ private fun AppThemeMode.toThemePreference() = when (this) {
     AppThemeMode.OLED -> ThemePreference.OLED
 }
 
+private data class ResolvedMediaUri(val uri: Uri, val displayName: String, val mimeType: String)
+
+private fun resolveDownloadedMedia(context: android.content.Context, path: String?): ResolvedMediaUri {
+    val value = path?.takeIf(String::isNotBlank)
+        ?: throw IllegalStateException("下载文件路径不存在。")
+    val uri: Uri
+    val displayName: String
+    if (value.startsWith("content://", ignoreCase = true)) {
+        uri = Uri.parse(value)
+        displayName = uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { "download" }
+        check(runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrDefault(false)) {
+            "无法读取公共目录中的媒体文件，请检查目录授权。"
+        }
+    } else {
+        val file = File(value).canonicalFile
+        check(file.isFile && file.canRead()) { "找不到可访问的下载文件。" }
+        uri = if (value.startsWith("file://", ignoreCase = true)) {
+            Uri.parse(value)
+        } else {
+            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        }
+        displayName = file.name
+    }
+    val extension = displayName.substringAfterLast('.', "").lowercase()
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        ?: if (extension in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    return ResolvedMediaUri(uri, displayName, mime)
+}
+
 private fun openDownloadedFile(context: android.content.Context, path: String?) {
-    val file = path?.let(::File)?.canonicalFile ?: throw IllegalStateException("下载文件路径不存在。")
-    check(file.isFile && file.canRead()) { "找不到可打开的下载文件。" }
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
-        ?: if (file.extension.lowercase() in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    val media = resolveDownloadedMedia(context, path)
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mime)
+        setDataAndType(media.uri, media.mimeType)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, media.uri)
     }
     context.startActivity(Intent.createChooser(intent, "打开媒体文件"))
 }
 
 private fun shareDownloadedFile(context: android.content.Context, path: String?) {
-    val file = path?.let(::File)?.canonicalFile ?: throw IllegalStateException("下载文件路径不存在。")
-    check(file.isFile && file.canRead()) { "找不到可分享的下载文件。" }
-    val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
-        ?: if (file.extension.lowercase() in setOf("mp3", "m4a", "aac", "flac", "wav", "opus")) "audio/*" else "video/*"
+    val media = resolveDownloadedMedia(context, path)
     val intent = Intent(Intent.ACTION_SEND).apply {
-        type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
+        type = media.mimeType
+        putExtra(Intent.EXTRA_STREAM, media.uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, media.uri)
     }
     context.startActivity(Intent.createChooser(intent, "分享媒体文件"))
 }
