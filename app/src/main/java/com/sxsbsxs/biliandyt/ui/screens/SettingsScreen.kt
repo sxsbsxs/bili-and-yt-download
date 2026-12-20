@@ -94,6 +94,9 @@ fun SettingsScreen(
     youtubeSettings: YoutubeDownloadSettings,
     onYoutubeSettingsChange: (YoutubeDownloadSettings) -> Unit,
     youtubeCookieSaved: Boolean,
+    youtubeAccountName: String? = null,
+    youtubeAccountHandle: String? = null,
+    youtubeAccountAvatar: String? = null,
     onYoutubeLogin: () -> Unit,
     onManageYoutubeCookies: () -> Unit,
     onYoutubeCookieImported: () -> Unit,
@@ -304,6 +307,26 @@ fun SettingsScreen(
                         }
                         SettingsGroup("YouTube") {
                             AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存 Cookie" else "未登录", youtubeCookieSaved)
+                            if (youtubeCookieSaved && !youtubeAccountName.isNullOrBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (!youtubeAccountAvatar.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = youtubeAccountAvatar,
+                                            contentDescription = "YouTube 账号头像",
+                                            modifier = Modifier.size(42.dp),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(youtubeAccountName, style = MaterialTheme.typography.titleSmall)
+                                        youtubeAccountHandle?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
                             OutlinedButton(
                                 onClick = { youtubeBackupCookieLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 modifier = Modifier.fillMaxWidth()
