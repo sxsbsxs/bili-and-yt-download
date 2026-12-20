@@ -495,6 +495,10 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("Bilibili 文件名模板") {
+                            val filenameTokens = listOf(
+                                "{title}" to "标题", "{uploader}" to "UP主", "{part}" to "分P",
+                                "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID"
+                            )
                             var biliVideoTemplate by remember(youtubeSettings.biliVideoNameTemplate) {
                                 mutableStateOf(youtubeSettings.biliVideoNameTemplate)
                             }
@@ -506,9 +510,23 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("视频文件名模板") },
-                                supportingText = { Text("视频与音视频合并文件使用；支持 {title}、{uploader}、{part}、{quality}、{date}、{id}。") },
+                                supportingText = { Text("输入框失焦前即自动保存。点击下方变量可插入；AV 号前缀由应用自动保留。") },
                                 singleLine = true
                             )
+                            FlowRowCompat {
+                                filenameTokens.forEach { (token, label) ->
+                                    FilterChip(selected = false, onClick = {
+                                        biliVideoTemplate += token
+                                        onYoutubeSettingsChange(youtubeSettings.copy(biliVideoNameTemplate = biliVideoTemplate))
+                                    }, label = { Text(label) })
+                                }
+                            }
+                            Text(
+                                "预览：AV170001-猫和老鼠名场面-第 1 P-1080P.mp4",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             var biliAudioTemplate by remember(youtubeSettings.biliAudioNameTemplate) {
                                 mutableStateOf(youtubeSettings.biliAudioNameTemplate)
                             }
@@ -520,11 +538,19 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("音频文件名模板") },
-                                supportingText = { Text("仅音频模式使用；与视频模板共用变量。") },
+                                supportingText = { Text("仅音频模式使用；与视频模板共用变量，输入后自动保存。") },
                                 singleLine = true
                             )
+                            FlowRowCompat {
+                                filenameTokens.forEach { (token, label) ->
+                                    FilterChip(selected = false, onClick = {
+                                        biliAudioTemplate += token
+                                        onYoutubeSettingsChange(youtubeSettings.copy(biliAudioNameTemplate = biliAudioTemplate))
+                                    }, label = { Text(label) })
+                                }
+                            }
                             Text(
-                                "旧版中文变量仍兼容：{视频标题}、{分P标题}、{UP主}、{质量}、{日期}、{视频ID}。AV 号前缀会自动保留。",
+                                "旧版中文变量仍兼容：{视频标题}、{分P标题}、{UP主}、{质量}、{日期}、{视频ID}。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
