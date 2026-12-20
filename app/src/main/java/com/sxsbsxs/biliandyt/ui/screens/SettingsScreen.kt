@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
 import com.sxsbsxs.biliandyt.data.settings.YoutubePlayerClientProfile
 import com.sxsbsxs.biliandyt.data.settings.YoutubePoTokenEntry
@@ -97,6 +99,7 @@ fun SettingsScreen(
     onClearYoutubeCookie: () -> Unit,
     biliCookieSaved: Boolean,
     biliAccountName: String? = null,
+    biliAccountFace: String? = null,
     onBiliLogin: () -> Unit,
     onClearBiliCookie: () -> Unit,
     onCleanupTemporaryFiles: () -> Unit
@@ -271,8 +274,19 @@ fun SettingsScreen(
                         SettingsGroup("Bilibili") {
                             AccountStatusRow("登录状态", if (biliCookieSaved) "已保存 Cookie" else "未登录", biliCookieSaved)
                             if (biliCookieSaved && !biliAccountName.isNullOrBlank()) {
-                                Text("当前账号：$biliAccountName", style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface)
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (!biliAccountFace.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = biliAccountFace,
+                                            contentDescription = "Bilibili 账号头像",
+                                            modifier = Modifier.size(42.dp),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    }
+                                    Text(biliAccountName, style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface)
+                                }
                             }
                             Text("使用手机客户端扫描二维码登录。登录凭证经过 Android Keystore 加密后保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
