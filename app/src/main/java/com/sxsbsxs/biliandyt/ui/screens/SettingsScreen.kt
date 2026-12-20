@@ -690,6 +690,11 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                                                 SettingsGroup("YouTube 传输与重试") {
+                                                    Text(
+                                                        "以下参数控制 YouTube 和其他 yt-dlp 站点的连接与重试行为。",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
                             Text("下载间隔：${youtubeSettings.downloadDelaySeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(
                                 value = youtubeSettings.downloadDelaySeconds.toFloat(),
