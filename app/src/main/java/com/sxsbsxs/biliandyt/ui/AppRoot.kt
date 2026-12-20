@@ -407,6 +407,7 @@ private fun AppContent(
                         },
                         biliCookieSaved = biliCookieSaved,
                         biliAccountName = biliAccountName,
+                        biliAccountFace = biliAccountFace,
                         onBiliLogin = { subPage = SubPage.BILI_LOGIN },
                         onClearBiliCookie = {
                             runAction {
