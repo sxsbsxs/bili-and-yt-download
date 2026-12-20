@@ -69,7 +69,11 @@ object YtDlpProbeOptions {
                 clients += "tv"
                 clients += "mweb"
             } else {
+                // Keep a manually selected client first, but do not make it a
+                // single point of failure. YouTube frequently changes which
+                // clients receive a playable player response.
                 clients += settings.playerClient
+                clients += listOf("web_safari", "android", "tv", "mweb", "ios")
             }
             val poTokens = linkedSetOf<String>()
             settings.playerClientProfiles.filter { profile ->
