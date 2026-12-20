@@ -1,6 +1,9 @@
 package com.sxsbsxs.biliandyt.ui
 
 import android.webkit.CookieManager
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
@@ -21,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
@@ -107,6 +111,22 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     }
 
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val prefs = context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_check_ms", 0L) >= 24L * 60L * 60L * 1000L) {
+            prefs.edit().putLong("last_check_ms", now).apply()
+            runCatching { withContext(Dispatchers.IO) { fetchLatestAppRelease() } }
+                .onSuccess { release ->
+                    latestRelease = release
+                    val skipped = prefs.getString("skipped_version", null)
+                    showUpdateDialog = isNewerAppVersion(release.tag, BuildConfig.VERSION_NAME) && skipped != release.tag
+                }
+        }
+    }
     var themeMode by remember { mutableStateOf(storedTheme.toAppThemeMode()) }
     var accent by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(storedTheme) { themeMode = storedTheme.toAppThemeMode() }
@@ -159,6 +179,35 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 youtubeCookieSaved = profiles.any { it.enabled }
             }
         )
+        if (showUpdateDialog && latestRelease != null) {
+            val release = latestRelease!!
+            AlertDialog(
+                onDismissRequest = { showUpdateDialog = false },
+                title = { Text("发现应用更新") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("新版本：${release.tag} · 当前版本：${BuildConfig.VERSION_NAME}")
+                        if (release.notes.isNotBlank()) Text(release.notes.take(900), style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showUpdateDialog = false
+                        uriHandler.openUri(release.url)
+                    }) { Text("查看更新") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("skipped_version", release.tag).apply()
+                            showUpdateDialog = false
+                        }) { Text("跳过此版本") }
+                        TextButton(onClick = { showUpdateDialog = false }) { Text("稍后") }
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -726,4 +775,41 @@ private fun shareDownloadedFile(context: android.content.Context, path: String?)
         clipData = android.content.ClipData.newUri(context.contentResolver, media.displayName, media.uri)
     }
     context.startActivity(Intent.createChooser(intent, "分享媒体文件"))
+}
+
+
+private data class AppRelease(val tag: String, val url: String, val notes: String)
+
+private fun fetchLatestAppRelease(): AppRelease {
+    val connection = (URL("https://api.github.com/repos/sxsbsxs/bili-and-yt-download/releases/latest")
+        .openConnection() as HttpURLConnection)
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+        val status = connection.responseCode
+        if (status !in 200..299) error("GitHub API HTTP $status")
+        val json = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+        val tag = json.optString("tag_name").trim()
+        val url = json.optString("html_url").trim()
+        require(tag.isNotBlank() && url.startsWith("https://github.com/")) { "Release 信息无效" }
+        return AppRelease(tag, url, json.optString("body").trim())
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun isNewerAppVersion(candidate: String, current: String): Boolean {
+    fun parts(value: String) = Regex("""\\d+""").findAll(value).take(4).mapNotNull { it.value.toIntOrNull() }.toList()
+    val left = parts(candidate)
+    val right = parts(current)
+    if (left.isEmpty() || right.isEmpty()) return false
+    for (index in 0 until maxOf(left.size, right.size)) {
+        val a = left.getOrElse(index) { 0 }
+        val b = right.getOrElse(index) { 0 }
+        if (a != b) return a > b
+    }
+    return false
 }
