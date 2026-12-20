@@ -102,8 +102,8 @@ data class YoutubeDownloadSettings(
     val formatSort: String = "",
     val downloadArchive: Boolean = false,
     val fetchPotPolicy: String = "auto",
-    val youtubeOutputTemplate: String = "%(title).150B",
-    val youtubeAudioOutputTemplate: String = "%(title).150B",
+    val youtubeOutputTemplate: String = "{title}",
+    val youtubeAudioOutputTemplate: String = "{title}",
     val splitOutputByExtractor: Boolean = false,
     val splitOutputByPlaylist: Boolean = false,
     val downloadArchiveFileName: String = "yt-dlp-download-archive.txt",
@@ -122,9 +122,9 @@ data class YoutubeDownloadSettings(
     val preferredVideoCodec: String = "avc",
     val autoRefreshExpiredUrls: Boolean = true,
     val biliRetryCount: Int = 3,
-    val biliVideoNameTemplate: String = "视频-{视频标题}-{分P标题}",
-    val biliAudioNameTemplate: String = "音频-{视频标题}-{分P标题}",
-    val biliMixedNameTemplate: String = "{视频标题}-{分P标题}",
+    val biliVideoNameTemplate: String = "{title}",
+    val biliAudioNameTemplate: String = "{title}",
+    val biliMixedNameTemplate: String = "{title}",
     /** Actual output muxer for Bilibili DASH and DURL streams. */
     val biliOutputContainer: String = "mp4",
     val biliDownloadCover: Boolean = false,
@@ -533,7 +533,7 @@ object YoutubeSettingsValidation {
     }
 
     fun normalizeYoutubeOutputTemplate(value: String): String {
-        val normalized = value.trim().ifBlank { "%(title).150B" }
+        val normalized = value.trim().ifBlank { "{title}" }
         require(normalized.length <= 180 && normalized.none { it < ' ' } &&
             '/' !in normalized && '\\' !in normalized && !normalized.contains("..")) {
             "文件名模板不能包含路径或目录跳转字符，且长度不能超过 180。"
@@ -690,13 +690,24 @@ class AppSettingsStore(private val context: Context) {
 
     suspend fun setYoutubeSettings(value: YoutubeDownloadSettings) {
         val clipRange = YoutubeSettingsValidation.normalizeClipRange(value.videoClipStart, value.videoClipEnd)
+        val sharedFilenameTemplate = YoutubeSettingsValidation.normalizeTemplate(
+            com.sxsbsxs.biliandyt.storage.FileNameTemplate.unifiedUserTemplate(
+                value.biliVideoNameTemplate,
+                value.youtubeOutputTemplate
+            ),
+            "{title}"
+        )
+        val sharedYoutubeTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(
+            com.sxsbsxs.biliandyt.storage.FileNameTemplate.toYtDlpTemplate(sharedFilenameTemplate)
+        )
+        val normalizedContainer = value.container.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
         val n = value.copy(
             maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 10),
             maxConcurrentConnections = value.maxConcurrentConnections.coerceIn(1, 256),
             downloadMode = value.downloadMode.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
             videoClipStart = clipRange.first,
             videoClipEnd = clipRange.second,
-            container = value.container.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
+            container = normalizedContainer,
             audioFormat = value.audioFormat.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = value.audioQuality.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
             preferredVideoFormatId = YoutubeSettingsValidation.normalizeFormatId(value.preferredVideoFormatId),
@@ -709,7 +720,7 @@ class AppSettingsStore(private val context: Context) {
             subtitleFormat = value.subtitleFormat.takeIf { it in YoutubeDownloadSettings.subtitleFormats } ?: "",
             customUserAgent = YoutubeSettingsValidation.normalizeUserAgent(value.customUserAgent),
             downloadDelaySeconds = value.downloadDelaySeconds.coerceIn(0, 300),
-            youtubeAudioOutputTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(value.youtubeAudioOutputTemplate),
+            youtubeAudioOutputTemplate = sharedYoutubeTemplate,
             downloadArchiveFileName = YoutubeSettingsValidation.normalizeArchiveFileName(value.downloadArchiveFileName),
             subtitleAutoLanguages = YoutubeSettingsValidation.normalizeSubtitleLanguages(value.subtitleAutoLanguages),
             proxy = YoutubeSettingsValidation.normalizeProxy(value.proxy),
@@ -723,7 +734,7 @@ class AppSettingsStore(private val context: Context) {
             extractorArgs = YoutubeSettingsValidation.normalizeExtractorArgs(value.extractorArgs),
             formatSort = YoutubeSettingsValidation.normalizeFormatSort(value.formatSort),
             fetchPotPolicy = YoutubeSettingsValidation.normalizeFetchPotPolicy(value.fetchPotPolicy),
-            youtubeOutputTemplate = YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(value.youtubeOutputTemplate),
+            youtubeOutputTemplate = sharedYoutubeTemplate,
             duplicatePolicy = value.duplicatePolicy.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
             lyricsLevel = YoutubeSettingsValidation.normalizeLyricsLevel(value.lyricsLevel),
             lyricsProviderOrder = YoutubeSettingsValidation.normalizeLyricsOrder(value.lyricsProviderOrder),
@@ -734,10 +745,10 @@ class AppSettingsStore(private val context: Context) {
             }.orEmpty(),
             preferredVideoCodec = value.preferredVideoCodec.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             biliRetryCount = value.biliRetryCount.coerceIn(0, 20),
-            biliVideoNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliVideoNameTemplate, "视频-{视频标题}-{分P标题}"),
-            biliAudioNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliAudioNameTemplate, "音频-{视频标题}-{分P标题}"),
-            biliMixedNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliMixedNameTemplate, "{视频标题}-{分P标题}"),
-            biliOutputContainer = value.biliOutputContainer.takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4",
+            biliVideoNameTemplate = sharedFilenameTemplate,
+            biliAudioNameTemplate = sharedFilenameTemplate,
+            biliMixedNameTemplate = sharedFilenameTemplate,
+            biliOutputContainer = normalizedContainer,
             biliDanmakuFormat = value.biliDanmakuFormat.takeIf { it in YoutubeDownloadSettings.biliDanmakuFormats } ?: "xml",
             biliSubtitleFormat = value.biliSubtitleFormat.takeIf { it in YoutubeDownloadSettings.biliSubtitleFormats } ?: "json",
             biliMp4Extension = value.biliMp4Extension.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
