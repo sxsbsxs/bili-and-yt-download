@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
@@ -91,23 +92,14 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (page != null) {
-                TextButton(onClick = { page = null }) { Text("返回") }
-                Spacer(Modifier.width(8.dp))
-            } else {
-                TextButton(onClick = onBack) { Text("返回") }
-                Spacer(Modifier.width(8.dp))
+            IconButton(onClick = { if (page != null) page = null else onBack() }) {
+                Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineMedium)
-                if (page == null) {
-                    Text("下载、账号和应用偏好", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineMedium)
         }
 
         Column(
@@ -120,12 +112,18 @@ fun SettingsScreen(
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("搜索设置：代理、字幕、文件名、主题……") },
+                    placeholder = { Text("搜索设置") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
                     },
-                    shape = MaterialTheme.shapes.large
+                    shape = MaterialTheme.shapes.large,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = .55f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
+                    )
                 )
                 val matches: (SettingsPage) -> Boolean = {
                     searchQuery.isBlank() ||
@@ -1336,7 +1334,7 @@ private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Un
         color = Color.Transparent
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 12.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1347,7 +1345,7 @@ private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Un
                 modifier = Modifier.size(24.dp)
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(page.title, style = MaterialTheme.typography.titleLarge)
+                Text(page.title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     summary,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1375,7 +1373,7 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
         }
     }
 }
