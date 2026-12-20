@@ -48,10 +48,10 @@ private enum class SettingsPage(val title: String, val subtitle: String, val ico
 
 private fun SettingsPage.searchTerms(): String = when (this) {
     SettingsPage.ACCOUNTS -> "bilibili b站 youtube cookie 登录 登出 账号 账户 授权 二维码 扫码 导入凭证"
-    SettingsPage.DOWNLOAD -> "画质 清晰度 自动最佳 best quality 并发 连接数 队列 同时任务 wifi 流量 计费网络 通知 失败 临时文件 归档 重复 覆盖 跳过"
-    SettingsPage.NETWORK -> "代理 proxy ipv4 ipv6 超时 timeout socket 重试 retry 速度 限速 缓冲 buffer 证书 tls 网络"
-    SettingsPage.PROCESSING -> "音频 仅音频 mp3 m4a opus wav flac 码率 容器 mp4 mkv webm 字幕 手动 自动 语言 封面 缩略图 元数据 章节 描述 sponsorblock 歌词 lrc 烧录 dearrow"
-    SettingsPage.FOLDERS -> "路径 目录 保存位置 文件名 命名 模板 后缀 输出 字符"
+    SettingsPage.DOWNLOAD -> "画质 清晰度 自动最佳 best quality 并发 分段数 队列 同时任务 wifi 流量 计费网络 通知 失败 临时文件 归档 重复 覆盖 跳过 下载延迟 sleep"
+    SettingsPage.NETWORK -> "代理 proxy ipv4 ipv6 超时 timeout socket 重试 retry 速度 限速 缓冲 buffer 证书 tls 网络 cookies cookie User-Agent header 请求间隔"
+    SettingsPage.PROCESSING -> "音频 仅音频 mp3 m4a opus wav flac 码率 编码器 format id 格式排序 容器 mp4 mkv webm 字幕 手动 自动 语言 封面 缩略图 元数据 章节 分章 keyframe 描述 sponsorblock 歌词 lrc 烧录 dearrow"
+    SettingsPage.FOLDERS -> "路径 目录 保存位置 文件名 命名 模板 后缀 输出 字符 音频模板 视频模板 按站点分目录 播放列表目录"
     SettingsPage.ADVANCED -> "播放器客户端 player client web safari android tv po token botguard ejs javascript quickjs extractor 参数 格式排序 format sort 命令模板 aria2c"
     SettingsPage.APPEARANCE -> "主题 亮色 暗色 深色 oled 系统 动态颜色 壁纸 强调色 accent"
     SettingsPage.UPDATING -> "版本 更新 release github yt-dlp python 组件 runtime quickjs"
@@ -258,13 +258,13 @@ fun SettingsScreen(
                                 value = concurrentDraft,
                                 onValueChange = { concurrentDraft = it },
                                 onValueChangeFinished = {
-                                    val value = concurrentDraft.toInt().coerceIn(1, 8)
+                                    val value = concurrentDraft.toInt().coerceIn(1, 10)
                                     if (value != youtubeSettings.maxConcurrentDownloads) {
                                         onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentDownloads = value))
                                     }
                                 },
-                                valueRange = 1f..8f,
-                                steps = 6
+                                valueRange = 1f..10f,
+                                steps = 8
                             )
                         }
 
@@ -346,7 +346,39 @@ fun SettingsScreen(
                                         outputTemplateError = null
                                     }
                                     .onFailure { outputTemplateError = it.message ?: "文件名模板无效" }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("保存 YouTube 文件名模板") }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("保存视频输出模板") }
+                            var audioTemplate by remember(youtubeSettings.youtubeAudioOutputTemplate) {
+                                mutableStateOf(youtubeSettings.youtubeAudioOutputTemplate)
+                            }
+                            OutlinedTextField(
+                                value = audioTemplate,
+                                onValueChange = { audioTemplate = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("音频输出模板") },
+                                supportingText = { Text("音频模式单独使用；支持 yt-dlp 字段，不允许路径分隔符。") },
+                                singleLine = true
+                            )
+                            Button(onClick = {
+                                runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(audioTemplate) }
+                                    .onSuccess {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(youtubeAudioOutputTemplate = it))
+                                        audioTemplate = it
+                                    }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("保存音频输出模板") }
+                            SettingsSwitchRow(
+                                "按站点建立子目录",
+                                "使用 yt-dlp 的 extractor_key 字段建立子目录。",
+                                youtubeSettings.splitOutputByExtractor
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(splitOutputByExtractor = it))
+                            }
+                            SettingsSwitchRow(
+                                "按播放列表标题建立子目录",
+                                "播放列表任务会使用 playlist_title 字段建立子目录；单视频仍保存在当前下载目录。",
+                                youtubeSettings.splitOutputByPlaylist
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(splitOutputByPlaylist = it))
+                            }
                         }
                     }
                     SettingsPage.NETWORK -> {
@@ -359,6 +391,36 @@ fun SettingsScreen(
                         }
                         var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
                         var proxyError by remember { mutableStateOf<String?>(null) }
+                        SettingsGroup("YouTube 身份与请求头") {
+                            SettingsSwitchRow(
+                                "解析与下载时使用已保存 Cookie",
+                                "关闭后仍保留已保存登录信息，但 yt-dlp 不会在请求中携带它。",
+                                youtubeSettings.useCookies
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(useCookies = it))
+                            }
+                            var customUserAgent by remember(youtubeSettings.customUserAgent) {
+                                mutableStateOf(youtubeSettings.customUserAgent)
+                            }
+                            OutlinedTextField(
+                                value = customUserAgent,
+                                onValueChange = { customUserAgent = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("自定义 User-Agent") },
+                                placeholder = { Text("留空使用 yt-dlp 默认值") },
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeUserAgent(customUserAgent) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(customUserAgent = it))
+                                            customUserAgent = it
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存 User-Agent") }
+                        }
                                                 SettingsGroup("YouTube 网络连接（应用内代理）") {
                             OutlinedTextField(
                                 value = proxyDraft,
@@ -388,6 +450,18 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                                                 SettingsGroup("YouTube 传输与重试") {
+                            Text("下载间隔：${youtubeSettings.downloadDelaySeconds} 秒", style = MaterialTheme.typography.bodyMedium)
+                            Slider(
+                                value = youtubeSettings.downloadDelaySeconds.toFloat(),
+                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(downloadDelaySeconds = it.toInt())) },
+                                valueRange = 0f..60f,
+                                steps = 59
+                            )
+                            Text(
+                                "传给 yt-dlp 的最小请求间隔，用于降低连续下载请求频率；不会改变 Bilibili 原生引擎的请求节奏。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 "以下参数控制 YouTube 和其他 yt-dlp 站点；Bilibili 的失败重试次数单独设置。",
                                 style = MaterialTheme.typography.bodySmall,
@@ -502,6 +576,124 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                        SettingsGroup("Seal / YTDLnis 格式偏好") {
+                            SettingsSwitchRow(
+                                "仅在音频模式转换格式",
+                                "关闭时保留源站音轨容器；开启后按上方选择的 MP3、M4A、Opus 等格式转换。",
+                                youtubeSettings.convertAudioFormat
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(convertAudioFormat = it))
+                            }
+                            Text("视频编码偏好", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("any" to "不限", "avc" to "H.264", "vp9" to "VP9", "av1" to "AV1", "hevc" to "HEVC")
+                                    .forEach { (key, label) ->
+                                        FilterChip(
+                                            selected = youtubeSettings.preferredYoutubeVideoCodec == key,
+                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(preferredYoutubeVideoCodec = key)) },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                            }
+                            Text("音频编码偏好", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("any" to "不限", "aac" to "AAC", "opus" to "Opus", "vorbis" to "Vorbis", "mp3" to "MP3", "flac" to "FLAC")
+                                    .forEach { (key, label) ->
+                                        FilterChip(
+                                            selected = youtubeSettings.preferredYoutubeAudioCodec == key,
+                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(preferredYoutubeAudioCodec = key)) },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                            }
+                            var preferredVideoId by remember(youtubeSettings.preferredVideoFormatId) {
+                                mutableStateOf(youtubeSettings.preferredVideoFormatId)
+                            }
+                            OutlinedTextField(
+                                value = preferredVideoId,
+                                onValueChange = { preferredVideoId = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("首选视频格式 ID / 选择器") },
+                                supportingText = { Text("留空自动选择；可填 137，也可填 yt-dlp 格式选择器。") },
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatId(preferredVideoId) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(preferredVideoFormatId = it))
+                                            preferredVideoId = it
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存视频格式偏好") }
+                            var preferredAudioId by remember(youtubeSettings.preferredAudioFormatId) {
+                                mutableStateOf(youtubeSettings.preferredAudioFormatId)
+                            }
+                            OutlinedTextField(
+                                value = preferredAudioId,
+                                onValueChange = { preferredAudioId = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("首选音频格式 ID / 选择器") },
+                                supportingText = { Text("留空自动选择；可填 251 等源站格式 ID。") },
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatId(preferredAudioId) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(preferredAudioFormatId = it))
+                                            preferredAudioId = it
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存音频格式偏好") }
+                            SettingsSwitchRow(
+                                "按音频 / 视频分别排序",
+                                "将不同排序表达式应用于音频下载和视频下载。任务级手动格式选择优先级更高。",
+                                youtubeSettings.formatSortingEnabled
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(formatSortingEnabled = it))
+                            }
+                            if (youtubeSettings.formatSortingEnabled) {
+                                var videoSort by remember(youtubeSettings.videoFormatSort) {
+                                    mutableStateOf(youtubeSettings.videoFormatSort)
+                                }
+                                OutlinedTextField(
+                                    value = videoSort,
+                                    onValueChange = { videoSort = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("视频格式排序") },
+                                    placeholder = { Text("+res,+fps,+vcodec") },
+                                    singleLine = true
+                                )
+                                Button(onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatSort(videoSort) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(videoFormatSort = it))
+                                            videoSort = it
+                                        }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("保存视频排序") }
+                                var audioSort by remember(youtubeSettings.audioFormatSort) {
+                                    mutableStateOf(youtubeSettings.audioFormatSort)
+                                }
+                                OutlinedTextField(
+                                    value = audioSort,
+                                    onValueChange = { audioSort = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("音频格式排序") },
+                                    placeholder = { Text("+abr,+asr,+acodec") },
+                                    singleLine = true
+                                )
+                                Button(onClick = {
+                                    runCatching { YoutubeSettingsValidation.normalizeFormatSort(audioSort) }
+                                        .onSuccess {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(audioFormatSort = it))
+                                            audioSort = it
+                                        }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("保存音频排序") }
+                            }
+                        }
                         SettingsGroup("字幕") {
                             SettingsSwitchRow(
                                 "保存手动字幕",
@@ -534,6 +726,23 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("保存手动字幕语言") }
+                            Text("字幕转换格式", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("" to "保留源格式", "srt" to "SRT", "ass" to "ASS", "vtt" to "VTT").forEach { (value, label) ->
+                                    FilterChip(
+                                        selected = youtubeSettings.subtitleFormat == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(subtitleFormat = value)) },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                            SettingsSwitchRow(
+                                "嵌入后保留外部字幕文件",
+                                "同时保留下载的字幕文件并嵌入媒体。",
+                                youtubeSettings.keepSubtitleFiles
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(keepSubtitleFiles = it))
+                            }
                         }
                                                 SettingsGroup("媒体处理") {
                             SettingsSwitchRow("嵌入媒体元数据", "将标题、上传者等信息写入媒体文件。", youtubeSettings.embedMetadata) {
@@ -556,6 +765,15 @@ fun SettingsScreen(
                             }
                             SettingsSwitchRow("嵌入章节", "保留视频章节标记并写入媒体文件。", youtubeSettings.embedChapters) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(embedChapters = it))
+                            }
+                            SettingsSwitchRow("按章节拆分文件", "按视频章节分别输出文件；源视频需要提供章节信息。", youtubeSettings.splitByChapters) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(splitByChapters = it))
+                            }
+                            SettingsSwitchRow("保留多个音轨", "当源视频提供多个音轨时允许合并多个音轨。", youtubeSettings.audioMultiStreams) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(audioMultiStreams = it))
+                            }
+                            SettingsSwitchRow("剪切时强制关键帧", "为下载片段边界请求关键帧；只在使用视频片段裁剪时有影响。", youtubeSettings.forceKeyframesAtCuts) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(forceKeyframesAtCuts = it))
                             }
                             SettingsSwitchRow("保留源文件修改时间", "尝试将输出文件时间设置为源站媒体时间。", youtubeSettings.mtime) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(mtime = it))
