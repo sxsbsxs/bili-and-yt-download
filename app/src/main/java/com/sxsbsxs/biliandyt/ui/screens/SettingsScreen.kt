@@ -86,6 +86,7 @@ fun SettingsScreen(
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     BackHandler { if (page != null) page = null else onBack() }
@@ -165,7 +166,7 @@ fun SettingsScreen(
                                 Text(if (biliCookieSaved) "重新扫码登录" else "扫码登录")
                             }
                             if (biliCookieSaved) {
-                                TextButton(onClick = onClearBiliCookie, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = { confirmClearAccount = "bili" }, modifier = Modifier.fillMaxWidth()) {
                                     Text("退出登录并清除凭证")
                                 }
                             }
@@ -182,7 +183,7 @@ fun SettingsScreen(
                                 Text("管理 Cookie 配置")
                             }
                             if (youtubeCookieSaved) {
-                                TextButton(onClick = onClearYoutubeCookie, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = { confirmClearAccount = "youtube" }, modifier = Modifier.fillMaxWidth()) {
                                     Text("退出登录并清除凭证")
                                 }
                             }
@@ -820,33 +821,53 @@ fun SettingsScreen(
                     }
                     SettingsPage.APPEARANCE -> {
                         SettingsGroup("主题模式") {
-                            listOf(
-                                AppThemeMode.SYSTEM to "跟随系统",
-                                AppThemeMode.LIGHT to "浅色",
-                                AppThemeMode.DARK to "深色",
-                                AppThemeMode.OLED to "纯黑 OLED"
-                            ).forEach { (mode, label) ->
-                                Row(Modifier.fillMaxWidth().clickable { onThemeChange(mode) }
-                                    .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(themeMode == mode, { onThemeChange(mode) })
-                                    Text(label)
+                            FlowRowCompat {
+                                listOf(
+                                    AppThemeMode.LIGHT to "浅色",
+                                    AppThemeMode.DARK to "深色",
+                                    AppThemeMode.OLED to "纯黑 OLED",
+                                    AppThemeMode.SYSTEM to "跟随系统"
+                                ).forEach { (mode, label) ->
+                                    FilterChip(
+                                        selected = themeMode == mode,
+                                        onClick = { onThemeChange(mode) },
+                                        label = { Text(label) }
+                                    )
                                 }
                             }
                         }
                         SettingsGroup("动态取色") {
-                            SettingsSwitchRow("跟随系统壁纸颜色", "Android 12 及以上设备可用。",
-                                dynamicColor, onDynamicColorChange)
+                            SettingsSwitchRow("跟随系统壁纸颜色", "Android 12 及以上设备可用。", dynamicColor, onDynamicColorChange)
                         }
                         SettingsGroup("强调色") {
+                            Text(
+                                if (dynamicColor) "跟随壁纸配色中，关闭动态取色后可手动选择。"
+                                else "选择应用的强调色。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             FlowRowCompat {
                                 listOf(
-                                    "默认" to null,
-                                    "B站粉" to BilibiliPink,
-                                    "B站蓝" to BilibiliBlue,
-                                    "靛蓝" to AccentIndigo
-                                ).forEach { (label, color) ->
-                                    FilterChip(selected = accent == color, onClick = { onAccentChange(color) },
-                                        label = { Text(label) })
+                                    Triple("粉（默认）", BilibiliPink, "粉"),
+                                    Triple("B站蓝", BilibiliBlue, "蓝"),
+                                    Triple("靛蓝", AccentIndigo, "靛")
+                                ).forEach { (label, color, short) ->
+                                    FilterChip(
+                                        selected = accent == color || (accent == null && color == BilibiliPink),
+                                        onClick = { onAccentChange(color) },
+                                        enabled = !dynamicColor,
+                                        label = {
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Surface(
+                                                    modifier = Modifier.size(12.dp),
+                                                    shape = MaterialTheme.shapes.small,
+                                                    color = color
+                                                ) {}
+                                                Text(label)
+                                            }
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -1310,6 +1331,24 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(20.dp))
             }
+        }
+        if (confirmClearAccount != null) {
+            val accountLabel = if (confirmClearAccount == "bili") "Bilibili" else "YouTube"
+            AlertDialog(
+                onDismissRequest = { confirmClearAccount = null },
+                title = { Text("退出 $accountLabel 登录？") },
+                text = { Text("将清除本机保存的 $accountLabel 登录凭证。之后需要重新登录才能使用账号权限。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val target = confirmClearAccount
+                        confirmClearAccount = null
+                        if (target == "bili") onClearBiliCookie() else onClearYoutubeCookie()
+                    }) { Text("退出并清除") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearAccount = null }) { Text("取消") }
+                }
+            )
         }
     }
 }
