@@ -24,6 +24,8 @@ class YtDlpPlaylistProbe(
     private val settingsStore = AppSettingsStore(appContext)
     private val youtubeCookieProfiles = YoutubeCookieProfileStore(appContext)
 
+    private companion object { const val MAX_FORMAT_PREFETCH = 100 }
+
     suspend fun probe(url: String): YtDlpPlaylistInfo {
         require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
             "链接必须是有效的 HTTP 或 HTTPS 地址。"
@@ -118,13 +120,32 @@ class YtDlpPlaylistProbe(
             val safeInfo = ydl.callAttr("sanitize_info", rawInfo)
             val json = python.getModule("json").callAttr("dumps", safeInfo).toString()
             val result = YtDlpPlaylistParser.parse(JSONObject(json), fallbackUrl)
+            // Flat playlist entries do not contain format IDs. Probe each item independently
+            // before queueing so one unavailable quality on one video cannot break the batch.
+            val enrichedEntries = result.entries.mapIndexed { index, entry ->
+                if (index >= MAX_FORMAT_PREFETCH) return@mapIndexed entry
+                runCatching {
+                    val rawEntry = ydl.callAttr("extract_info", entry.webpageUrl, false) ?: return@runCatching entry
+                    val safeEntry = ydl.callAttr("sanitize_info", rawEntry)
+                    val entryJson = python.getModule("json").callAttr("dumps", safeEntry).toString()
+                    val formats = YtDlpFormatParser.parse(JSONObject(entryJson))
+                    val choice = YtDlpFormatChoices.from(formats)
+                        .firstOrNull { it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY }
+                        ?: YtDlpFormatChoices.from(formats).firstOrNull()
+                    if (choice == null) entry else entry.copy(
+                        formatSelector = choice.selector,
+                        formatSummary = choice.displayName
+                    )
+                }.getOrDefault(entry)
+            }
+            val enriched = result.copy(entries = enrichedEntries)
             if (searchQuery != null) {
-                result.copy(
+                enriched.copy(
                     title = "搜索结果：$searchQuery",
                     sourceUrl = fallbackUrl
                 )
             } else {
-                result
+                enriched
             }
         } catch (error: Exception) {
             if (error is YtDlpNotPlaylistException && searchQuery == null) throw error
