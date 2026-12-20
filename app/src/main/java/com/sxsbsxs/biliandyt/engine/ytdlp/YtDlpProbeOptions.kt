@@ -62,7 +62,12 @@ object YtDlpProbeOptions {
             val clients = linkedSetOf<String>()
             if (settings.playerClient == "default") {
                 clients += "default"
+                // YouTube rotates player clients independently. Keep an ordered
+                // fallback set so one missing player URL does not fail extraction.
                 clients += "web_safari"
+                clients += "android"
+                clients += "tv"
+                clients += "mweb"
             } else {
                 clients += settings.playerClient
             }
