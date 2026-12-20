@@ -32,12 +32,7 @@ object MediaStoreDownloadStorage {
                 }
             }
             .joinToString("/")
-        val subdirectories = relativeDirectory.orEmpty().replace('\\', '/').split('/').filter(String::isNotBlank)
-        require(subdirectories.all { it != "." && it != ".." && !it.contains(':') }) {
-            "保存目录包含无效路径片段。"
-        }
         val relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + DIRECTORY_NAME + "/" +
-            subdirectories.joinToString("/") + if (subdirectories.isEmpty()) "" else "/" +
             (if (subPath.isBlank()) "" else "$subPath/")
         val displayName = uniqueDisplayName(context, source.name, relativePath)
         val mime = MimeTypeMap.getSingleton()
