@@ -63,12 +63,18 @@ object FileNameTemplate {
         bilibiliMixedTemplate: String = ""
     ): String {
         val bili = bilibiliTemplate.trim()
-        val legacyBiliDefault = "视频-{视频标题}-{分P标题}"
-        if (bili.isNotBlank() && bili != legacyBiliDefault) return bili
         val mixed = bilibiliMixedTemplate.trim()
-        if (mixed.isNotBlank() && mixed != "{视频标题}-{分P标题}") return mixed
+        val biliDefaults = setOf("", "{title}", "视频-{视频标题}-{分P标题}")
+        val mixedDefaults = setOf("", "{title}", "{视频标题}-{分P标题}")
+
+        // The current app initializes both site-specific editors to {title}.
+        // Treat that value as a default, not as a deliberate Bilibili override,
+        // otherwise a customized YouTube template is silently discarded.
+        if (bili !in biliDefaults) return bili
+        if (mixed !in mixedDefaults) return mixed
+
         val youtube = fromYtDlpTemplate(youtubeTemplate.trim())
-        return youtube.takeIf { it.isNotBlank() && it != "%(title).150B" } ?: "{title}"
+        return youtube.takeIf { it.isNotBlank() } ?: "{title}"
     }
 
     /** Converts the same user-facing token vocabulary to yt-dlp's output-template syntax. */
