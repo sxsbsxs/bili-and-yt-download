@@ -141,7 +141,14 @@ class YtDlpPlaylistProbe(
                     }
                     if (choice == null) entry else entry.copy(
                         formatSelector = choice.selector,
-                        formatSummary = choice.displayName
+                        formatSummary = choice.displayName,
+                        formatOptions = choices.map {
+                            com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistFormatOption(
+                                selector = it.selector,
+                                label = it.displayName,
+                                detail = it.detail
+                            )
+                        }
                     )
                 } catch (failure: Exception) {
                     if (failure is java.util.concurrent.CancellationException) throw failure
