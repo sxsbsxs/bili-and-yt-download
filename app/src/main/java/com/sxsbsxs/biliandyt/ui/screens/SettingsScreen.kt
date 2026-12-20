@@ -120,6 +120,35 @@ fun SettingsScreen(
     val settingsStore = remember(context) { AppSettingsStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    var transferMessage by remember { mutableStateOf("尚未导入或导出") }
+    val exportSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val json = withContext(Dispatchers.IO) { settingsStore.exportSettingsJson() }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                        ?: error("无法创建设置备份文件")
+                }
+            }.onSuccess { transferMessage = "设置备份已导出。" }
+             .onFailure { transferMessage = "导出失败：" + (it.message ?: "未知错误") }
+        }
+    }
+    val importSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val json = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("无法读取设置文件")
+                }
+                settingsStore.importSettingsJson(json)
+            }.onSuccess { count -> transferMessage = "已读取 $count 项设置；无效或不支持的项目保留原值。" }
+             .onFailure { transferMessage = "导入失败：" + (it.message ?: "文件格式无效") }
+        }
+    }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             runCatching {
@@ -1021,6 +1050,24 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.ADVANCED -> {
+                        SettingsGroup("配置迁移与备份") {
+                            Text(
+                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也不会导入账号 Cookie 或登录令牌。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = { exportSettingsLauncher.launch("bili-and-yt-settings.json") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("导出全部设置为 JSON") }
+                            Button(
+                                onClick = { importSettingsLauncher.launch(arrayOf("application/json", "text/*", "*/*")) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("导入 Seal / YTDLnis / 本应用 JSON") }
+                            Text(transferMessage, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+
                                                 SettingsGroup("YouTube 高级解析") {
                             Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
                             Text(
