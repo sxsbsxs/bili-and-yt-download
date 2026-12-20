@@ -526,16 +526,23 @@ class BiliDownloadEngine(
 
         if (settings.biliDownloadDanmaku) {
             val xml = fetchBytes("https://comment.bilibili.com/${video.cid}.xml", 50L * 1024 * 1024)
+            if (xml == null && allowBurn && settings.biliBurnDanmaku) {
+                throw IllegalStateException("无法获取 B站弹幕 XML，已取消弹幕烧录。")
+            }
             if (xml != null) {
                 val text = xml.toString(Charsets.UTF_8)
                 if (settings.biliDanmakuFormat == "ass") {
-                    val assFile = runCatching {
+                    val assFile = try {
                         File(directory, "$base.danmaku.ass").apply {
                             writeText(BiliSidecarConverter.danmakuXmlToAss(text), Charsets.UTF_8)
                         }
-                    }.onFailure {
-                        Log.w(TAG, "Unable to convert Bilibili danmaku to ASS", it)
-                    }.getOrNull()
+                    } catch (failure: Exception) {
+                        if (allowBurn && settings.biliBurnDanmaku) {
+                            throw IllegalStateException("B站弹幕转换为 ASS 失败，无法完成烧录：${failure.message}", failure)
+                        }
+                        Log.w(TAG, "Unable to convert Bilibili danmaku to ASS", failure)
+                        null
+                    }
                     if (assFile != null) {
                         if (allowBurn && settings.biliBurnDanmaku) {
                             finalOutputPath = burnDanmaku(output, assFile)
