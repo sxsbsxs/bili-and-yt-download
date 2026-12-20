@@ -38,6 +38,7 @@ import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionProbe
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
+import com.sxsbsxs.biliandyt.security.YoutubeAccountProfileService
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
@@ -64,9 +65,27 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     val store = remember(context) { AppSettingsStore(context) }
     val cookieVault = remember(context) { CookieVault(context) }
     val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
+    val youtubeAccountProfileService = remember { YoutubeAccountProfileService() }
+    var youtubeAccountName by remember(context) { mutableStateOf<String?>(null) }
+    var youtubeAccountHandle by remember(context) { mutableStateOf<String?>(null) }
+    var youtubeAccountAvatar by remember(context) { mutableStateOf<String?>(null) }
     var youtubeCookieProfiles by remember(context) {
         mutableStateOf(youtubeCookieProfileStore.listProfiles())
     }
+    LaunchedEffect(youtubeCookieProfiles, youtubeCookieProfileStore, youtubeAccountProfileService) {
+        val cookieText = withContext(Dispatchers.IO) {
+            runCatching { youtubeCookieProfileStore.readEnabledCookieText() }.getOrNull()
+        }
+        val profile = if (!cookieText.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                runCatching { youtubeAccountProfileService.fetch(cookieText) }.getOrNull()
+            }
+        } else null
+        youtubeAccountName = profile?.name
+        youtubeAccountHandle = profile?.handle
+        youtubeAccountAvatar = profile?.avatarUrl
+    }
+
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val dynamicColor by store.dynamicColor.collectAsState(initial = false)
     val accentPreference by store.accent.collectAsState(initial = null)
@@ -426,6 +445,9 @@ private fun AppContent(
                         youtubeSettings = youtubeSettings,
                         onYoutubeSettingsChange = onYoutubeSettingsChange,
                         youtubeCookieSaved = youtubeCookieSaved,
+                        youtubeAccountName = youtubeAccountName,
+                        youtubeAccountHandle = youtubeAccountHandle,
+                        youtubeAccountAvatar = youtubeAccountAvatar,
                         onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
                         onManageYoutubeCookies = { subPage = SubPage.YOUTUBE_COOKIES },
                         onYoutubeCookieImported = {
