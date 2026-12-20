@@ -649,7 +649,7 @@ class BiliDownloadEngine(
     private fun parseRateLimit(value: String): Long {
         val normalized = value.trim()
         if (normalized.isBlank()) return 0L
-        val match = Regex("""^([0-9]+(?:\\.[0-9]+)?)([KMGkmg]?)$""")
+        val match = Regex("""^([0-9]+(?:\.[0-9]+)?)([KMGkmg]?)$""")
             .matchEntire(normalized) ?: return 0L
         val amount = match.groupValues[1].toDoubleOrNull() ?: return 0L
         val multiplier = when (match.groupValues[2].uppercase()) {
