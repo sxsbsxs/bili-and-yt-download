@@ -87,18 +87,18 @@ class YoutubeAccountProfileService(
         return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             val json = JSONObject(response.body?.string().orEmpty())
-            val name = json.optString("accountName").trim()
-                .takeIf(String::isNotBlank) ?: return null
-            val handle = json.optString("channelHandle").trim().takeIf(String::isNotBlank)
-            val photo = json.opt("accountPhoto")
-            val avatar = when (photo) {
-                is String -> photo
-                is JSONObject -> photo.optString("url").takeIf(String::isNotBlank)
-                    ?: photo.optJSONArray("thumbnails")?.let { values ->
-                        values.optJSONObject(values.length() - 1)?.optString("url")
-                    }
-                else -> null
-            }?.takeIf { it.startsWith("https://") }
+            val header = json.optJSONArray("actions")?.optJSONObject(0)
+                ?.optJSONObject("openPopupAction")?.optJSONObject("popup")
+                ?.optJSONObject("multiPageMenuRenderer")?.optJSONObject("header")
+                ?.optJSONObject("activeAccountHeaderRenderer") ?: return null
+            fun runsText(value: JSONObject?): String? =
+                value?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
+                    ?.trim()?.takeIf(String::isNotBlank)
+            val name = runsText(header.optJSONObject("accountName")) ?: return null
+            val handle = runsText(header.optJSONObject("channelHandle"))
+            val avatar = header.optJSONObject("accountPhoto")
+                ?.optJSONArray("thumbnails")?.optJSONObject(0)?.optString("url")
+                ?.takeIf { it.startsWith("https://") }
             YoutubeAccountProfile(name, handle, avatar)
         }
     }
