@@ -184,7 +184,9 @@ class BiliDownloadEngine(
             partTitle = page?.optString("part")?.takeIf(String::isNotBlank).orEmpty(),
             uploader = data.optJSONObject("owner")?.optString("name")?.takeIf(String::isNotBlank),
             uploadDate = data.optLong("pubdate").takeIf { it > 0L }?.let {
-                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(it * 1000L))
+                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }.format(java.util.Date(it * 1000L))
             },
             referer = "https://www.bilibili.com/video/" + (bvid ?: "av${data.optLong("aid")}"),
             coverUrl = data.optString("pic").takeIf { it.startsWith("http") },
