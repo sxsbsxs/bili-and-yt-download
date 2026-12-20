@@ -125,8 +125,8 @@ class YtDlpDownloadEngine(
             request.addOption("--use-postprocessor", "BurnSubs:when=after_move;preset=${settings.burnSubtitlePreset}")
         }
         if (settings.splitByChapters) request.addOption("--split-chapters")
-        if (settings.videoClipStart.isNotBlank() && settings.videoClipEnd.isNotBlank()) {
-            request.addOption("--download-sections", "*${settings.videoClipStart}-${settings.videoClipEnd}")
+        if (settings.videoClipStart.isNotBlank() || settings.videoClipEnd.isNotBlank()) {
+            request.addOption("--download-sections", "*${settings.videoClipStart.ifBlank { "0" }}-${settings.videoClipEnd}")
             request.addOption("--force-keyframes-at-cuts")
         } else if (settings.forceKeyframesAtCuts) {
             request.addOption("--force-keyframes-at-cuts")
