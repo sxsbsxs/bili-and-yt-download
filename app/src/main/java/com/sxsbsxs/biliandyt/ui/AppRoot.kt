@@ -667,7 +667,12 @@ private fun resolveDownloadedMedia(context: android.content.Context, path: Strin
     val displayName: String
     if (value.startsWith("content://", ignoreCase = true)) {
         uri = Uri.parse(value)
-        displayName = uri.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { "download" }
+        displayName = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+        }.getOrNull()?.takeIf(String::isNotBlank) ?: "download"
         check(runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrDefault(false)) {
             "无法读取公共目录中的媒体文件，请检查目录授权。"
         }
