@@ -43,9 +43,9 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 - Bilibili collection expansion supports the currently mapped season, series and favorite endpoints, with a bounded maximum of 500 expanded tasks per batch; it is not a complete parser for every Bilibili list/share-link type.
 - The selected Bilibili quality is limited to formats returned by the account's current playurl response. An unauthenticated qn=80 attempt includes `try_look=1`; the single fallback removes it and requests qn=64 so the flow stays within two playurl requests. It does not bypass login, membership, paid-content or regional permissions.
 - YouTube playlist entries use a per-video quality ceiling; they are not all individually probed for exact format IDs before enqueue.
-- Automatic subtitles, per-language subtitle selection, subtitle burn-in and arbitrary FFmpeg arguments are not wired.
-- The bundled yt-dlp Android wrapper does not currently expose every upstream option, including configurable rate limiting, all retry controls and fragment concurrency. Unsupported switches are not shown as working settings.
-- SAF output-directory selection, MediaStore integration and speed limiting are not yet implemented.
+- Automatic/manual YouTube subtitle downloads, language selection and subtitle burn-in are wired through yt-dlp and the bundled FFmpeg postprocessor. Subtitle availability still depends on each source video; arbitrary FFmpeg command arguments are not exposed.
+- The bundled yt-dlp Android wrapper exposes an audited subset of upstream options. The app maps supported retry, fragment concurrency, timeout, rate-limit, proxy and media-processing options; arbitrary upstream switches are not assumed to work.
+- SAF output-directory selection and public MediaStore integration are not yet implemented. YouTube rate limiting is handled by yt-dlp; the native Bilibili range downloader does not currently expose an independent speed limiter.
 - In-app playback supports formats/codecs provided by the installed Media3 decoder stack; an unsupported codec can still fail to play on a particular device.
 - Full instrumentation/Compose UI test coverage is not yet complete.
 
@@ -76,7 +76,7 @@ A queued task is not proof that a site is supported or that its media is downloa
 ## Android compatibility and APK variants
 
 - **Minimum OS:** Android 7.0 (API 24) and newer. This is the app's minimum API level; it does not mean a separate APK is built for every Android release.
-- **CPU ABI variants:** `arm64-v8a` (64-bit ARM), `armeabi-v7a` (32-bit ARM), `x86_64` (64-bit Intel/AMD), and `x86` (32-bit Intel).
+- **CPU ABI variants:** `arm64-v8a` (64-bit ARM) and `x86_64` (64-bit Intel/AMD). The current QuickJS runtime build and yt-dlp Android AAR do not include 32-bit ABIs.
 - **Universal APK:** an additional APK containing the native libraries for all ABIs packaged by the build. It is larger than an ABI-specific APK.
 - **Device selection:** install the ABI-specific APK matching the device when available; use the universal APK as the fallback.
 - **Compatibility caveat:** an ABI split is useful only when every bundled native dependency provides that ABI. The CI/release build must validate the actual native-library contents before declaring an ABI supported.
