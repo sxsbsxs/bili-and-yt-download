@@ -214,6 +214,16 @@ fun SettingsScreen(
             }
         }
     }
+    var hasObservedSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(youtubeSettings, themeMode, dynamicColor, accent, defaultQuality, downloadTreeUri) {
+        if (!hasObservedSettings) {
+            hasObservedSettings = true
+        } else {
+            kotlinx.coroutines.delay(700)
+            android.widget.Toast.makeText(context, "设置已保存", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     BackHandler { if (page != null) page = null else onBack() }
 
     Column(Modifier.fillMaxSize()) {
@@ -243,13 +253,18 @@ fun SettingsScreen(
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
                     },
-                    shape = MaterialTheme.shapes.large,
+                    shape = MaterialTheme.shapes.medium,
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedBorderColor = Color.Transparent,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = .55f),
+                        focusedBorderColor = Color.Transparent,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
                     )
+                )
+                Text(
+                    "可搜索：代理、字幕、文件名、主题、并发和账号。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 val matches: (SettingsPage) -> Boolean = {
                     searchQuery.isBlank() ||
@@ -1444,7 +1459,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = profileClient.isNotBlank()
-                            ) { Text(if (editingProfileId == null) "保存 Player Client 配置" else "保存 Player Client 修改") }
+                            ) { Text(if (editingProfileId == null) "添加匹配规则" else "应用规则修改") }
 
                             if (youtubeSettings.playerClientProfiles.isEmpty()) {
                                 Text(
@@ -1707,7 +1722,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
-                            InfoRow("更新方式", "可独立更新；PyPI wheel 经 SHA-256 校验，重启应用后生效。")
+                            InfoRow("更新方式", "默认随安装包提供；也可独立更新。PyPI wheel 经 SHA-256 校验，重启应用后生效。")
                             OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
                                 scope.launch {
                                     checkingYtDlpUpdate = true
