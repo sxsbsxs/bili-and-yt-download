@@ -78,7 +78,7 @@ object YtDlpProbeOptions {
                 profile.enabled && (
                     profile.urlRegex.isEmpty() ||
                         profile.urlRegex.any { pattern ->
-                            runCatching { Regex(pattern).matches(url) }.getOrDefault(false)
+                            runCatching { Regex(pattern).containsMatchIn(url) }.getOrDefault(false)
                         }
                     )
             }.forEach { profile ->
