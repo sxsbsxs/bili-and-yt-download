@@ -103,7 +103,7 @@ class YtDlpDownloadEngine(
         }
         val outputTemplate = File(directory, outputSegments.joinToString(File.separator)).absolutePath
         val request = YtDlpRequest(task.sourceUrl)
-            .addOption("--no-playlist")
+            .addOption(if (Regex("[?&]list=").containsMatchIn(task.sourceUrl)) "--yes-playlist" else "--no-playlist")
             .addOption("--newline")
             // Applies to HLS/DASH fragment streams; plain HTTP files may not be splittable.
             .addOption("--concurrent-fragments", settings.maxConcurrentConnections.toString())
