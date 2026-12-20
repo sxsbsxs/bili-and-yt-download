@@ -87,8 +87,8 @@ object YtDlpRuntimeUpdater {
         val cache = File(app.cacheDir, "ytdlp-runtime-update").apply {
             check(isDirectory || mkdirs()) { "无法创建 yt-dlp 更新缓存。" }
         }
-        val ytWheel = downloadWheel(ytDlp, cache)
-        val ejsWheel = downloadWheel(ejs, cache)
+        val ytWheel = withRetry { downloadWheelOnce(ytDlp, cache) }
+        val ejsWheel = withRetry { downloadWheelOnce(ejs, cache) }
         val staging = File(app.filesDir, "ytdlp-runtime.next")
         val backup = File(app.filesDir, "ytdlp-runtime.previous")
         staging.deleteRecursively()
@@ -194,7 +194,7 @@ object YtDlpRuntimeUpdater {
         }
     }
 
-    private fun downloadWheel(metadata: WheelMetadata, cache: File): File {
+    private fun downloadWheelOnce(metadata: WheelMetadata, cache: File): File {
         val connection = openHttps(metadata.url)
         val target = File(cache, metadata.filename)
         val partial = File(cache, metadata.filename + ".part")
@@ -235,6 +235,19 @@ object YtDlpRuntimeUpdater {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun <T> withRetry(attempts: Int = 2, action: () -> T): T {
+        var lastFailure: Exception? = null
+        repeat(attempts.coerceAtLeast(1)) { attempt ->
+            try {
+                return action()
+            } catch (failure: Exception) {
+                lastFailure = failure
+                if (attempt + 1 < attempts) Thread.sleep(500L * (attempt + 1))
+            }
+        }
+        throw lastFailure ?: IllegalStateException("运行时更新失败。")
     }
 
     private fun extractWheel(wheel: File, destination: File) {
