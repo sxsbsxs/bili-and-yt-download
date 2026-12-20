@@ -40,6 +40,26 @@ object FileNameTemplate {
         return (safe.ifBlank { "video" }.take(160) + "." + ext).take(180)
     }
 
+    /** Converts the same user-facing token vocabulary to yt-dlp's output-template syntax. */
+    fun toYtDlpTemplate(template: String): String {
+        val aliases = mapOf(
+            "title" to "%(title).150B",
+            "视频标题" to "%(title).150B",
+            "uploader" to "%(uploader).80B",
+            "UP主" to "%(uploader).80B",
+            "part" to "%(playlist_index)02d",
+            "分P标题" to "%(playlist_title).80B",
+            "quality" to "%(height)sp",
+            "质量" to "%(height)sp",
+            "date" to "%(upload_date)s",
+            "日期" to "%(upload_date)s",
+            "id" to "%(id)s",
+            "视频ID" to "%(id)s"
+        )
+        val placeholders = Regex("""\{(title|uploader|part|quality|date|id|视频标题|分P标题|UP主|质量|日期|视频ID)\}""")
+        return placeholders.replace(template) { aliases[it.groupValues[1]].orEmpty() }
+    }
+
     fun sanitize(value: String): String =
         value.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
             .replace(Regex("""\s+"""), " ")
