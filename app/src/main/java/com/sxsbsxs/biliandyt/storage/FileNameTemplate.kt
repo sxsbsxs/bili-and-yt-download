@@ -48,7 +48,7 @@ object FileNameTemplate {
             "uploader" to "%(uploader).80B",
             "UP主" to "%(uploader).80B",
             "part" to "%(playlist_index)02d",
-            "分P标题" to "%(playlist_title).80B",
+            "分P标题" to "%(title).150B",
             "quality" to "%(height)sp",
             "质量" to "%(height)sp",
             "date" to "%(upload_date)s",
