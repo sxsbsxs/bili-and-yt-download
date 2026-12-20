@@ -1,0 +1,105 @@
+package com.sxsbsxs.biliandyt.security
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+data class YoutubeAccountProfile(
+    val name: String,
+    val handle: String?,
+    val avatarUrl: String?
+)
+
+/** Reads the signed-in YouTube account identity from the authenticated InnerTube account menu. */
+class YoutubeAccountProfileService(
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(18, TimeUnit.SECONDS)
+        .build()
+) {
+    fun fetch(cookieText: String): YoutubeAccountProfile? {
+        val cookies = NetscapeCookieCodec.parse(cookieText)
+            .filter { it.domain.trimStart('.').endsWith("youtube.com", ignoreCase = true) }
+            .filter { it.expiresEpochSeconds == 0L || it.expiresEpochSeconds > System.currentTimeMillis() / 1000L }
+        val cookieHeader = cookies.distinctBy { it.name }.joinToString("; ") { it.name + "=" + it.value }
+        if (cookieHeader.isBlank()) return null
+
+        val homepage = Request.Builder()
+            .url("https://music.youtube.com/")
+            .header("User-Agent", USER_AGENT)
+            .header("Cookie", cookieHeader)
+            .get().build()
+        val html = client.newCall(homepage).execute().use { response ->
+            if (!response.isSuccessful) return null
+            response.body?.string().orEmpty()
+        }
+        val apiKey = Regex("""INNERTUBE_API_KEY["']?\s*:\s*["']([^"']+)""")
+            .find(html)?.groupValues?.getOrNull(1) ?: return null
+        val clientVersion = Regex("""INNERTUBE_CLIENT_VERSION["']?\s*:\s*["']([^"']+)""")
+            .find(html)?.groupValues?.getOrNull(1) ?: "1.20261201.01.00"
+
+        val origin = "https://music.youtube.com"
+        val sapisid = sequenceOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
+            .mapNotNull { name -> cookies.firstOrNull { it.name == name }?.value }
+            .firstOrNull()
+        val authorization = sapisid?.let { value ->
+            val timestamp = System.currentTimeMillis() / 1000L
+            val input = "$timestamp $value $origin"
+            val hash = MessageDigest.getInstance("SHA-1")
+                .digest(input.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            "SAPISIDHASH ${timestamp}_$hash"
+        }
+
+        val requestBody = JSONObject()
+            .put(
+                "context",
+                JSONObject().put(
+                    "client",
+                    JSONObject()
+                        .put("clientName", "WEB_REMIX")
+                        .put("clientVersion", clientVersion)
+                        .put("hl", "en")
+                        .put("gl", "US")
+                )
+            ).toString()
+            .toRequestBody("application/json; charset=utf-8".toMediaType())
+        val request = Request.Builder()
+            .url("$origin/youtubei/v1/account/account_menu?key=$apiKey")
+            .header("User-Agent", USER_AGENT)
+            .header("Origin", origin)
+            .header("Referer", "$origin/")
+            .header("Cookie", cookieHeader)
+            .header("X-Goog-Api-Key", apiKey)
+            .header("Content-Type", "application/json")
+            .apply { authorization?.let { header("Authorization", it) } }
+            .post(requestBody)
+            .build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val json = JSONObject(response.body?.string().orEmpty())
+            val name = json.optString("accountName").trim()
+                .takeIf(String::isNotBlank) ?: return null
+            val handle = json.optString("channelHandle").trim().takeIf(String::isNotBlank)
+            val photo = json.opt("accountPhoto")
+            val avatar = when (photo) {
+                is String -> photo
+                is JSONObject -> photo.optString("url").takeIf(String::isNotBlank)
+                    ?: photo.optJSONArray("thumbnails")?.let { values ->
+                        values.optJSONObject(values.length() - 1)?.optString("url")
+                    }
+                else -> null
+            }?.takeIf { it.startsWith("https://") }
+            YoutubeAccountProfile(name, handle, avatar)
+        }
+    }
+
+    private companion object {
+        const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
+    }
+}
