@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.sxsbsxs.biliandyt.BuildConfig
 import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
@@ -73,6 +74,8 @@ fun SettingsScreen(
 ) {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var confirmClearBili by remember { mutableStateOf(false) }
+    var confirmClearYoutube by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     BackHandler { if (page != null) page = null else onBack() }
@@ -142,7 +145,7 @@ fun SettingsScreen(
                 when (page) {
                     SettingsPage.ACCOUNTS -> {
                         SettingsGroup("Bilibili") {
-                            AccountStatusRow("登录状态", if (biliCookieSaved) "已保存" else "未登录", biliCookieSaved)
+                            AccountStatusRow("登录状态", if (biliCookieSaved) "已保存 Cookie" else "未登录", biliCookieSaved)
                             Text("使用手机客户端扫描二维码登录。登录凭证经过 Android Keystore 加密后保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -150,13 +153,13 @@ fun SettingsScreen(
                                 Text(if (biliCookieSaved) "重新扫码登录" else "扫码登录")
                             }
                             if (biliCookieSaved) {
-                                TextButton(onClick = onClearBiliCookie, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = { confirmClearBili = true }, modifier = Modifier.fillMaxWidth()) {
                                     Text("退出登录并清除凭证")
                                 }
                             }
                         }
                         SettingsGroup("YouTube") {
-                            AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存" else "未登录", youtubeCookieSaved)
+                            AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存 Cookie" else "未登录", youtubeCookieSaved)
                             Text("在应用内打开 YouTube 登录页面，登录状态加密保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -167,7 +170,7 @@ fun SettingsScreen(
                                 Text("导入 cookies.txt")
                             }
                             if (youtubeCookieSaved) {
-                                TextButton(onClick = onClearYoutubeCookie, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = { confirmClearYoutube = true }, modifier = Modifier.fillMaxWidth()) {
                                     Text("退出登录并清除凭证")
                                 }
                             }
@@ -781,6 +784,7 @@ fun SettingsScreen(
                     }
                     SettingsPage.UPDATING -> {
                         SettingsGroup("应用更新") {
+                            InfoRow("当前版本", BuildConfig.VERSION_NAME)
                             InfoRow("更新来源", "应用版本由本项目 GitHub Actions 构建并发布。")
                             TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/releases") },
                                 modifier = Modifier.fillMaxWidth()) { Text("打开 GitHub Releases") }
@@ -794,6 +798,7 @@ fun SettingsScreen(
                     SettingsPage.ABOUT -> {
                         SettingsGroup("应用信息") {
                             InfoRow("项目", "Bili & YT Download")
+                            InfoRow("版本", BuildConfig.VERSION_NAME)
                             InfoRow("下载引擎", "Bilibili 原生引擎 + yt-dlp")
                             InfoRow("开源许可", "GPL-3.0")
                         }
@@ -808,6 +813,24 @@ fun SettingsScreen(
                 Spacer(Modifier.height(20.dp))
             }
         }
+    }
+    if (confirmClearBili) {
+        AlertDialog(
+            onDismissRequest = { confirmClearBili = false },
+            title = { Text("退出 Bilibili 登录？") },
+            text = { Text("将清除本机加密保存的登录凭证。之后需要重新扫码登录。") },
+            confirmButton = { TextButton(onClick = { confirmClearBili = false; onClearBiliCookie() }) { Text("确认退出") } },
+            dismissButton = { TextButton(onClick = { confirmClearBili = false }) { Text("取消") } }
+        )
+    }
+    if (confirmClearYoutube) {
+        AlertDialog(
+            onDismissRequest = { confirmClearYoutube = false },
+            title = { Text("退出 YouTube 登录？") },
+            text = { Text("将清除本机保存的 Cookie 和 WebView 登录状态。") },
+            confirmButton = { TextButton(onClick = { confirmClearYoutube = false; onClearYoutubeCookie() }) { Text("确认退出") } },
+            dismissButton = { TextButton(onClick = { confirmClearYoutube = false }) { Text("取消") } }
+        )
     }
 }
 
