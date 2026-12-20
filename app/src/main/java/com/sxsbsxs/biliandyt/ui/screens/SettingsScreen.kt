@@ -1,5 +1,11 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -89,6 +95,21 @@ fun SettingsScreen(
     var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val settingsStore = remember(context) { AppSettingsStore(context) }
+    val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }.onSuccess {
+                scope.launch { settingsStore.setDownloadTreeUri(uri.toString()) }
+            }
+        }
+    }
     BackHandler { if (page != null) page = null else onBack() }
 
     Column(Modifier.fillMaxSize()) {
@@ -306,10 +327,27 @@ fun SettingsScreen(
 
                     }
                     SettingsPage.FOLDERS -> {
-                        SettingsGroup("当前保存位置") {
-                            InfoRow("应用下载目录",
-                                context.getExternalFilesDir("downloads")?.absolutePath ?: context.filesDir.absolutePath)
-                            Text("当前版本仍使用应用专属目录。公共目录选择器尚未接入，因此这里不会显示一个无法生效的目录选择开关。",
+                        SettingsGroup("下载保存位置") {
+                            InfoRow(
+                                "当前保存方式",
+                                if (downloadTreeUri.isNullOrBlank()) "应用专属目录（仅本应用可直接访问）" else "已授权公共目录（下载完成后自动复制）"
+                            )
+                            if (downloadTreeUri.isNullOrBlank()) {
+                                InfoRow("默认目录", context.getExternalFilesDir("downloads")?.absolutePath ?: context.filesDir.absolutePath)
+                            } else {
+                                InfoRow("所选目录", runCatching {
+                                    Uri.parse(downloadTreeUri).lastPathSegment.orEmpty().substringAfterLast(':').ifBlank { "已授权目录" }
+                                }.getOrDefault("已授权目录"))
+                            }
+                            OutlinedButton(onClick = { folderPicker.launch(downloadTreeUri?.let(Uri::parse)) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (downloadTreeUri.isNullOrBlank()) "选择公共下载目录" else "更改保存目录")
+                            }
+                            if (!downloadTreeUri.isNullOrBlank()) {
+                                TextButton(onClick = {
+                                    scope.launch { settingsStore.setDownloadTreeUri(null) }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("恢复应用专属目录") }
+                            }
+                            Text("下载和音视频合并仍在应用内部临时目录完成，成功后自动复制到这里；所选目录权限失效或写入失败时，任务会明确报错，不会静默改存到其他位置。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
