@@ -3,6 +3,7 @@ package com.sxsbsxs.biliandyt.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -340,7 +341,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("代理地址") },
                                 placeholder = { Text("http://主机:端口 或 socks5://主机:端口") },
-                                supportingText = { Text("支持 HTTP、HTTPS、SOCKS5。填写可访问 YouTube 的代理服务器地址；代理会同时用于视频解析、播放列表读取和下载。留空为直连。应用不内置代理服务器。") },
+                                supportingText = { Text("支持 HTTP(S) 和 SOCKS5，留空为直连。") },
                                 singleLine = true
                             )
                             if (proxyError != null) Text(proxyError.orEmpty(), color = MaterialTheme.colorScheme.error,
@@ -369,15 +370,15 @@ fun SettingsScreen(
                             Text("下载重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.retries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
-                                valueRange = 0f..100f, steps = 99)
+                                valueRange = 0f..100f)
                             Text("分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.fragmentRetries.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
-                                valueRange = 0f..100f, steps = 99)
+                                valueRange = 0f..100f)
                             Text("Socket 超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
-                                valueRange = 5f..300f, steps = 58)
+                                valueRange = 5f..300f)
                             SettingsSwitchRow("强制 IPv4", "禁用 IPv6 地址解析尝试。", youtubeSettings.forceIpv4) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
                             }
@@ -425,7 +426,7 @@ fun SettingsScreen(
                             Text("重试次数：${youtubeSettings.biliRetryCount}", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.biliRetryCount.toFloat(),
                                 onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(biliRetryCount = it.toInt())) },
-                                valueRange = 0f..20f, steps = 19)
+                                valueRange = 0f..20f)
                         }
                                                 SettingsGroup("媒体格式") {
                             Text("下载类型", style = MaterialTheme.typography.titleSmall)
@@ -519,16 +520,15 @@ fun SettingsScreen(
                     }
                     SettingsPage.APPEARANCE -> {
                         SettingsGroup("主题模式") {
-                            listOf(
-                                AppThemeMode.SYSTEM to "跟随系统",
-                                AppThemeMode.LIGHT to "浅色",
-                                AppThemeMode.DARK to "深色",
-                                AppThemeMode.OLED to "纯黑 OLED"
-                            ).forEach { (mode, label) ->
-                                Row(Modifier.fillMaxWidth().clickable { onThemeChange(mode) }
-                                    .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(themeMode == mode, { onThemeChange(mode) })
-                                    Text(label)
+                            FlowRowCompat {
+                                listOf(
+                                    AppThemeMode.LIGHT to "浅色",
+                                    AppThemeMode.DARK to "深色",
+                                    AppThemeMode.OLED to "纯黑 OLED",
+                                    AppThemeMode.SYSTEM to "跟随系统"
+                                ).forEach { (mode, label) ->
+                                    FilterChip(selected = themeMode == mode, onClick = { onThemeChange(mode) },
+                                        label = { Text(label) })
                                 }
                             }
                         }
@@ -537,15 +537,29 @@ fun SettingsScreen(
                                 dynamicColor, onDynamicColorChange)
                         }
                         SettingsGroup("强调色") {
+                            if (dynamicColor) {
+                                Text("跟随壁纸配色中；关闭动态取色后可手动选择强调色。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             FlowRowCompat {
                                 listOf(
-                                    "默认" to null,
-                                    "B站粉" to BilibiliPink,
+                                    "粉（默认）" to BilibiliPink,
                                     "B站蓝" to BilibiliBlue,
-                                    "靛蓝" to AccentIndigo
+                                    "靛蓝" to AccentIndigo,
+                                    "青绿" to Color(0xFF008577),
+                                    "橙色" to Color(0xFFB65F00),
+                                    "紫色" to Color(0xFF7656B5)
                                 ).forEach { (label, color) ->
-                                    FilterChip(selected = accent == color, onClick = { onAccentChange(color) },
-                                        label = { Text(label) })
+                                    FilterChip(selected = accent == color, enabled = !dynamicColor,
+                                        onClick = { onAccentChange(color) },
+                                        label = {
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Box(Modifier.size(12.dp).background(color, CircleShape))
+                                                Text(label)
+                                            }
+                                        })
                                 }
                             }
                         }
@@ -564,11 +578,28 @@ fun SettingsScreen(
                                 youtubeSettings.sponsorBlock) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
                             }
-                            var categories by remember(youtubeSettings.sponsorBlockCategories) { mutableStateOf(youtubeSettings.sponsorBlockCategories) }
-                            OutlinedTextField(categories, { categories = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("SponsorBlock 类别") }, supportingText = { Text("逗号分隔：sponsor,selfpromo,interaction,intro,outro 等") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlockCategories = categories)) },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存 SponsorBlock 类别") }
+                            val categoryOptions = listOf(
+                                "sponsor" to "广告",
+                                "selfpromo" to "自我推广",
+                                "interaction" to "互动引导",
+                                "intro" to "片头",
+                                "outro" to "片尾"
+                            )
+                            val selectedCategories = remember(youtubeSettings.sponsorBlockCategories) {
+                                youtubeSettings.sponsorBlockCategories.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+                            }
+                            FlowRowCompat {
+                                categoryOptions.forEach { (key, label) ->
+                                    FilterChip(
+                                        selected = key in selectedCategories,
+                                        onClick = {
+                                            val next = if (key in selectedCategories) selectedCategories - key else selectedCategories + key
+                                            onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlockCategories = next.joinToString(",")))
+                                        },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
                             var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
                             OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
