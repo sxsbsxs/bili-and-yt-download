@@ -21,13 +21,13 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | Link intake | Mixed text, multiple adjacent/newline/Markdown links, raw BV/av identifiers and duplicate removal |
 | Bilibili URL routing | bilibili.com, b23.tv, bili2233.cn and bili2233.ch |
 | Bilibili login | QR generation, scan/confirm polling, live expiry countdown, one automatic QR refresh after expiry and local credential clearing; login success requires the expected session cookies |
-| Bilibili media | WBI-signed `/x/player/wbi/playurl`, unauthenticated qn=80 request with `fnval=4048` and `try_look=1`, one bounded qn=64 fallback, live quality list, P-page selection, DURL and DASH download |
+| Bilibili media | WBI-signed `/x/player/wbi/playurl`, unauthenticated qn=80 request with `fnval=4048` and `try_look=1`, one bounded qn=64 fallback, live quality list, P-page selection, DURL, DASH and audio-only download |
 | Bilibili WBI | In-memory img/sub key cache, fixed-table mixin key, sorted and filtered URL-encoded parameters, MD5 `w_rid`, seconds-based `wts`; qn=80 prefers H.264/codecid=7 and highest-bandwidth audio |
 | Bilibili collections | Bounded expansion for uploader seasons/series and favorites, with selectable entries and P-page expansion |
-| Media muxing | FFmpegKit muxes downloaded DASH tracks into MP4; task state and progress report merge phase |
+| Media muxing | FFmpegKit muxes Bilibili DASH/DURL into MP4, MKV, FLV, TS, MOV, AVI, M4V, WebM, WMV or MPG; WebM/WMV/MPG use codec conversion when stream-copy is incompatible |
 | General sites | Embedded yt-dlp runtime with per-task format selector and output discovery |
 | YouTube source formats | Live single-video metadata and available format list; selected format IDs are revalidated before enqueue |
-| YouTube playlists | Playlist expansion, item selection and per-video queue tasks (up to 500 entries per batch) |
+| YouTube playlists | Playlist expansion, item selection and individual format pre-probing for every expanded entry (up to 500 entries per batch) |
 | YouTube preferences | Format IDs, codec preferences, separate format sorting, containers, subtitles, chapter splitting, multi-audio, request headers, proxy and independent audio/video output templates |
 | YouTube scheduling | Configurable 1–10 active yt-dlp tasks, inter-download spacing and unmetered-network WorkManager constraint |
 | YouTube credentials | Google/YouTube WebView login; Chromium Cookie database export with CookieManager fallback; multiple encrypted profiles with import/export and enable/disable controls |
@@ -35,8 +35,10 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | YouTube extraction | URL-matched Player Client profiles, manual GVS/Player/Subs PO Tokens and automatic Web PO Token generation through a local BotGuard WebView provider shared by probing and downloading |
 | Progress | yt-dlp percentage/size/speed/ETA parsing; native Bilibili transfer byte counts, speed and merge phase |
 | Resume safety | Range/validator handling, task-scoped temporary files and SHA-256 URL fingerprints instead of persisting signed CDN URLs |
-| File management | Completed items can be opened in the in-app Media3 player, shared through Android Sharesheet, removed as task-only or deleted with the local file |
-| Thumbnails | Download cards display available source thumbnails |
+| File management | Completed items can be opened in the in-app Media3 player, shared through Android Sharesheet, removed as task-only or deleted from MediaStore/SAF |
+| Thumbnails and sidecars | Source thumbnails, info/description files, subtitles and lyrics are published beside completed media in the selected output location |
+| Bilibili danmaku | Save original XML or convert to ASS; optional FFmpeg burn-in; subtitle JSON can be kept or converted to SRT/ASS |
+| Output storage | Android 10+ defaults to public `Download/BiliAndYtDownload` through MediaStore; SAF can select another public folder; Android 9 and earlier retain app-specific storage |
 | UI | Home, queue, completed and settings tabs; batch-link preview; pause/resume/retry/cancel and completed-file actions |
 
 ## Known limitations
@@ -44,11 +46,15 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 - Bilibili QR login and collection endpoints are implemented but still require real-device/account verification against current platform responses.
 - Bilibili collection expansion supports the currently mapped season, series and favorite endpoints, with a bounded maximum of 500 expanded tasks per batch; it is not a complete parser for every Bilibili list/share-link type.
 - The selected Bilibili quality is limited to formats returned by the account's current playurl response. An unauthenticated qn=80 attempt includes `try_look=1`; the single fallback removes it and requests qn=64 so the flow stays within two playurl requests. It does not bypass login, membership, paid-content or regional permissions.
-- YouTube playlist entries use a per-video quality ceiling; they are not all individually probed for exact format IDs before enqueue.
+- YouTube playlist format probing is performed per entry for up to 500 expanded items. A failed/private/unavailable entry falls back to yt-dlp's automatic-best selection; large playlists can take longer to prepare because each entry is independently inspected.
 - Automatic Web PO Tokens use YTDLnis's BotGuard WebView/provider flow. The separate BGUtils provider is not included; automatic token generation still depends on YouTube's current challenge format, Android System WebView support and network availability.
 - Automatic/manual YouTube subtitle downloads, language selection and subtitle burn-in are wired through yt-dlp and the bundled FFmpeg postprocessor. Subtitle availability still depends on each source video; arbitrary FFmpeg command arguments are not exposed.
 - The bundled yt-dlp Android wrapper exposes an audited subset of upstream options. The app maps supported retry, fragment concurrency, timeout, rate-limit, proxy and media-processing options; arbitrary upstream switches are not assumed to work.
-- SAF output-directory selection is implemented: users can grant a public folder through Android's system picker, and completed downloads are copied there with the resulting content URI used for open/share/delete. The app-private working file remains the recovery source during transfer; provider-specific behavior still requires device testing. Public MediaStore indexing for the default app-private location is not implemented. YouTube rate limiting is handled by yt-dlp; the native Bilibili range downloader does not currently expose an independent speed limiter.
+- Output storage uses public MediaStore Downloads by default on Android 10+, or a user-granted SAF tree when selected. Sidecar files are also published. Android 9 and earlier retain app-specific output unless a SAF folder is selected; SAF provider behavior still requires device testing.
+- The global rate limit is applied by yt-dlp and by the native Bilibili range downloader. The Bilibili rate limiter is shared across parallel range requests within each media transfer.
+- Bilibili final output choices include MP4, MKV, FLV, TS, MOV, AVI, M4V, WebM, WMV and MPG. HLV/BLV/M4S are source/segment formats rather than general-purpose final containers; RealMedia RM/RMVB output is not provided, and MPEG-4 is a codec name rather than a standalone muxer format.
+- Danmaku ASS conversion uses a simplified layout model; complex collision avoidance and per-user style fidelity are not guaranteed. Burn-in re-encodes video and can substantially increase processing time.
+- The reported YouTube video `rrR2t9VhHUM` still needs a real-device test with the user's account/network; CI cannot confirm that this specific source now returns playable formats.
 - In-app playback supports formats/codecs provided by the installed Media3 decoder stack; an unsupported codec can still fail to play on a particular device.
 - Full instrumentation/Compose UI test coverage is not yet complete.
 
