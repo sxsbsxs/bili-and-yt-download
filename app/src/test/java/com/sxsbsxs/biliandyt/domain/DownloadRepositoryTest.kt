@@ -118,6 +118,24 @@ class DownloadRepositoryTest {
     }
 
     @Test
+    fun completionPublishesOutputOnlyWhileTaskIsActive() = runBlocking {
+        val dao = InMemoryDownloadTaskDao()
+        val repository = DownloadRepository(dao)
+        repository.create(task(status = DownloadStatus.DOWNLOADING))
+
+        assertTrue(repository.completeIfActive("task-1", "content://media/external/downloads/1"))
+        val completed = repository.getTask("task-1")!!
+        assertEquals(DownloadStatus.COMPLETED, completed.status)
+        assertEquals("content://media/external/downloads/1", completed.outputPath)
+        assertEquals(100f, completed.progress)
+        assertEquals(0L, completed.speed)
+
+        repository.create(task(id = "task-2", status = DownloadStatus.PAUSED))
+        assertEquals(false, repository.completeIfActive("task-2", "content://media/external/downloads/2"))
+        assertEquals(DownloadStatus.PAUSED, repository.getTask("task-2")!!.status)
+    }
+
+    @Test
     fun progressCannotBeWrittenWhenTaskIsPaused() = runBlocking {
         val dao = InMemoryDownloadTaskDao()
         val repository = DownloadRepository(dao)
@@ -177,6 +195,24 @@ class DownloadRepositoryTest {
                 return 0
             }
             update(current.copy(status = DownloadStatus.DOWNLOADING, speed = 0L, updatedAt = updatedAt))
+            return 1
+        }
+
+        override suspend fun completeIfActive(id: String, outputPath: String, completedAt: Long): Int {
+            val current = getById(id) ?: return 0
+            if (current.status !in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)) return 0
+            update(
+                current.copy(
+                    status = DownloadStatus.COMPLETED,
+                    outputPath = outputPath,
+                    progress = 100f,
+                    speed = 0L,
+                    errorCode = null,
+                    errorMessage = null,
+                    updatedAt = completedAt,
+                    completedAt = completedAt
+                )
+            )
             return 1
         }
 
