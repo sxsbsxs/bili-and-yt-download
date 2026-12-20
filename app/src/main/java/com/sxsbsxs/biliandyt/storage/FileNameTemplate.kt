@@ -55,11 +55,11 @@ object FileNameTemplate {
         )
         return fields.fold(template) { result, (field, token) ->
             val format = when (field) {
-                "playlist_index" -> """(?:0?\\d*d)?"""
+                "playlist_index" -> """(?:0?\d*d)?"""
                 "height" -> """s?p?"""
-                else -> """(?:\\.\\d+B)?"""
+                else -> """(?:\.\d+B)?"""
             }
-            Regex("""%\\($field\\)$format""").replace(result, "{$token}")
+            Regex("""%\($field\)$format""").replace(result, "{$token}")
         }
     }
 
