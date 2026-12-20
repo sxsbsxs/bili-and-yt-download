@@ -528,6 +528,41 @@ fun SettingsScreen(
                                 onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
                             }
                         }
+                        SettingsGroup("Bilibili 文件名模板") {
+                            var biliVideoTemplate by remember(youtubeSettings.biliVideoNameTemplate) {
+                                mutableStateOf(youtubeSettings.biliVideoNameTemplate)
+                            }
+                            OutlinedTextField(
+                                value = biliVideoTemplate,
+                                onValueChange = {
+                                    biliVideoTemplate = it
+                                    onYoutubeSettingsChange(youtubeSettings.copy(biliVideoNameTemplate = it))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("视频文件名模板") },
+                                supportingText = { Text("视频与音视频合并文件使用；支持 {title}、{uploader}、{part}、{quality}、{date}、{id}。") },
+                                singleLine = true
+                            )
+                            var biliAudioTemplate by remember(youtubeSettings.biliAudioNameTemplate) {
+                                mutableStateOf(youtubeSettings.biliAudioNameTemplate)
+                            }
+                            OutlinedTextField(
+                                value = biliAudioTemplate,
+                                onValueChange = {
+                                    biliAudioTemplate = it
+                                    onYoutubeSettingsChange(youtubeSettings.copy(biliAudioNameTemplate = it))
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("音频文件名模板") },
+                                supportingText = { Text("仅音频模式使用；与视频模板共用变量。") },
+                                singleLine = true
+                            )
+                            Text(
+                                "旧版中文变量仍兼容：{视频标题}、{分P标题}、{UP主}、{质量}、{日期}、{视频ID}。AV 号前缀会自动保留。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         SettingsGroup("YouTube 文件名模板") {
                             var outputTemplate by remember(youtubeSettings.youtubeOutputTemplate) {
                                 mutableStateOf(youtubeSettings.youtubeOutputTemplate)
@@ -547,13 +582,13 @@ fun SettingsScreen(
                                 singleLine = true,
                                 isError = outputTemplateError != null,
                                 supportingText = {
-                                    Text(outputTemplateError ?: "支持 yt-dlp 字段；不允许路径分隔符。有效输入自动保存。")
+                                    Text(outputTemplateError ?: "Bilibili 与 YouTube 共用变量：{title}、{uploader}、{part}、{quality}、{date}、{id}；仍兼容 yt-dlp 原生字段。")
                                 }
                             )
                             Text("点击片段可追加到模板：", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
-                                listOf("%(title).150B" to "标题", "%(uploader).30B" to "上传者", "%(playlist_index)s" to "列表序号", "%(id)s" to "视频 ID").forEach { (token, label) ->
+                                listOf("{title}" to "标题", "{uploader}" to "上传者", "{part}" to "分P/序号", "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID").forEach { (token, label) ->
                                     FilterChip(selected = false, onClick = {
                                         outputTemplate += token
                                         runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(outputTemplate) }
@@ -575,7 +610,7 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("音频输出模板") },
-                                supportingText = { Text("音频模式单独使用；支持 yt-dlp 字段，不允许路径分隔符。") },
+                                supportingText = { Text("音频模式单独使用；与 Bilibili 模板共用变量，也兼容 yt-dlp 原生字段。") },
                                 singleLine = true
                             )
                             SettingsSwitchRow(
