@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -25,6 +26,7 @@ import com.sxsbsxs.biliandyt.engine.EnginePhase
 import com.sxsbsxs.biliandyt.engine.EngineResult
 import com.sxsbsxs.biliandyt.engine.EngineErrorMapper
 import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
+import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpConcurrencyGate
 import java.io.File
 import com.sxsbsxs.biliandyt.security.SafeLog
@@ -101,6 +103,14 @@ class DownloadWorker(
             ) {
                 if (result.requiresMerge && current.status == DownloadStatus.DOWNLOADING) {
                     repository.transition(task.id, DownloadStatus.MERGING)
+                }
+                val selectedTree = AppSettingsStore(applicationContext).downloadTreeUri.first()
+                if (!selectedTree.isNullOrBlank()) {
+                    SafDownloadStorage.copyIntoTree(
+                        applicationContext,
+                        Uri.parse(selectedTree),
+                        File(result.outputPath)
+                    )
                 }
                 repository.updateOutputPath(task.id, result.outputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
