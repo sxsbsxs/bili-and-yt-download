@@ -59,6 +59,7 @@ fun BiliQrLoginScreen(
     var challenge by remember { mutableStateOf<BiliQrChallenge?>(null) }
     var status by remember { mutableStateOf("正在申请二维码…") }
     var expired by remember { mutableStateOf(false) }
+    var remainingSeconds by remember { mutableIntStateOf(180) }
     var error by remember { mutableStateOf<String?>(null) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
@@ -66,14 +67,16 @@ fun BiliQrLoginScreen(
         challenge = null
         qrBitmap = null
         expired = false
+        remainingSeconds = 180
         error = null
         status = "正在申请二维码…"
         try {
             val next = withContext(Dispatchers.IO) { service.generate() }
             challenge = next
             status = "请使用哔哩哔哩手机客户端扫描二维码。"
-            repeat(90) {
+            repeat(90) { attempt ->
                 delay(2_000)
+                remainingSeconds = (180 - (attempt + 1) * 2).coerceAtLeast(0)
                 val result = withContext(Dispatchers.IO) { service.poll(next) }
                 status = result.message
                 when (result.state) {
@@ -147,6 +150,13 @@ fun BiliQrLoginScreen(
             }
         }
         Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (!expired && challenge != null) {
+            Text(
+                "二维码剩余有效时间：${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (remainingSeconds <= 30) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
