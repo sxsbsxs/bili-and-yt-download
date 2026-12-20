@@ -248,7 +248,13 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val output = uniqueOutputFile(directory, buildFileName(video.title, video.aid, settings.biliMp4Extension, settings), task.id)
+        val outputExtension = settings.biliMp4Extension
+            .takeIf { it in setOf("mp4", "mkv") } ?: "mp4"
+        val output = uniqueOutputFile(
+            directory,
+            buildFileName(video.title, video.aid, outputExtension, settings),
+            task.id
+        )
         val videoFile = File(directory, task.id + ".video.m4s.part")
         val audioFile = File(directory, task.id + ".audio.m4s.part")
         val total = (videoTrack.size + audioTrack.size).takeIf { it > 0L }
@@ -283,14 +289,18 @@ class BiliDownloadEngine(
                 phase = EnginePhase.MERGING
             )
         )
-            val session = try {
-                executeFfmpegCancellable(
-                    arrayOf(
+            val muxArguments = buildList {
+                addAll(
+                    listOf(
                         "-y", "-i", videoFile.absolutePath, "-i", audioFile.absolutePath,
-                        "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
-                        "-movflags", "+faststart", output.absolutePath
+                        "-map", "0:v:0", "-map", "1:a:0", "-c", "copy"
                     )
                 )
+                if (outputExtension == "mp4") addAll(listOf("-movflags", "+faststart"))
+                add(output.absolutePath)
+            }.toTypedArray()
+            val session = try {
+                executeFfmpegCancellable(muxArguments)
             } catch (cancelled: CancellationException) {
                 output.delete()
                 throw cancelled
@@ -302,7 +312,9 @@ class BiliDownloadEngine(
                 }
                 throw IllegalStateException("FFmpeg音视频封装失败：" + (session.failStackTrace ?: session.returnCode))
             }
-            check(output.isFile && output.length() > 0L) { "FFmpeg没有生成有效MP4文件" }
+            check(output.isFile && output.length() > 0L) {
+                "FFmpeg没有生成有效${outputExtension.uppercase()}文件"
+            }
             onProgress(EngineProgress(downloaded, total ?: downloaded, 0L, 100f))
             return EngineResult(output.absolutePath)
     }
@@ -394,7 +406,7 @@ class BiliDownloadEngine(
             .replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
             .trim().trim('.').take(100).ifBlank { "bilibili_video" }
         val safeExtension = extension.lowercase().takeIf {
-            it in setOf("mp4", "flv", "ts", "m4s", "blv")
+            it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv")
         } ?: "mp4"
         return "av${aid}-${safe}.${safeExtension}"
     }
