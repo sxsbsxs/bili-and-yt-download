@@ -99,8 +99,17 @@ fun BiliQrLoginScreen(
                     }
                 }
             }
-            expired = true
-            status = "二维码等待超时，请重新生成。"
+            // The polling endpoint can return WAITING until its local retry
+            // budget is exhausted without ever emitting EXPIRED. Treat that
+            // terminal timeout exactly like an expired QR code and refresh once.
+            if (automaticRefreshCount < 1) {
+                automaticRefreshCount++
+                status = "二维码等待超时，正在自动刷新…"
+                reload++
+            } else {
+                expired = true
+                status = "二维码等待超时，请手动重新生成。"
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
