@@ -273,39 +273,40 @@ fun YoutubeCookieLoginScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(onClick = {
-                desktopMode = !desktopMode
-                webView?.let { browser ->
-                    browser.settings.apply {
-                        userAgentString = if (desktopMode) {
-                            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                        } else {
-                            WebSettings.getDefaultUserAgent(context)
+            FilterChip(
+                selected = !desktopMode,
+                onClick = {
+                    desktopMode = false
+                    webView?.let { browser ->
+                        browser.settings.apply {
+                            userAgentString = WebSettings.getDefaultUserAgent(context)
+                            useWideViewPort = false
+                            loadWithOverviewMode = false
                         }
-                        useWideViewPort = desktopMode
-                        loadWithOverviewMode = desktopMode
+                        browser.reload()
                     }
-                    browser.reload()
-                }
-            }) {
-                Text(if (desktopMode) "切回移动版" else "桌面版")
-            }
+                },
+                label = { Text("移动模式") }
+            )
+            FilterChip(
+                selected = desktopMode,
+                onClick = {
+                    desktopMode = true
+                    webView?.let { browser ->
+                        browser.settings.apply {
+                            userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                        }
+                        browser.reload()
+                    }
+                },
+                label = { Text("桌面模式") }
+            )
             OutlinedButton(onClick = { webView?.reload() }) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("刷新")
-            }
-            Spacer(Modifier.weight(1f))
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Text(
-                    if (desktopMode) "当前：桌面版" else "当前：移动版",
-                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
         AndroidView(
