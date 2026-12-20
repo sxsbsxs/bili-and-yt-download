@@ -70,6 +70,21 @@ class FileNameTemplateTest {
     }
 
     @Test
+    fun convertsVariableLengthLegacyYtDlpTokensAndIgnoresLegacyDefault() {
+        assertEquals(
+            "{title}-{uploader}",
+            FileNameTemplate.fromYtDlpTemplate("%(title).140B-%(uploader).30B")
+        )
+        assertEquals(
+            "{title}",
+            FileNameTemplate.unifiedUserTemplate(
+                "%(uploader).30B_%(title).120B",
+                "%(title).140B"
+            )
+        )
+    }
+
+    @Test
     fun keepsNativeYtDlpTemplateExpressions() {
         assertEquals("%(title).150B-%(id)s", FileNameTemplate.toYtDlpTemplate("%(title).150B-{id}"))
     }
