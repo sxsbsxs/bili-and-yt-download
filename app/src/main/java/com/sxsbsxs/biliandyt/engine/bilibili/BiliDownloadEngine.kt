@@ -131,7 +131,7 @@ class BiliDownloadEngine(
         } else {
             val remuxArguments = buildList {
                 addAll(listOf("-y", "-i", assembled.absolutePath, "-map", "0", "-c", "copy"))
-                if (outputExtension == "mp4") addAll(listOf("-movflags", "+faststart"))
+                if (outputExtension in setOf("mp4", "mov", "m4v")) addAll(listOf("-movflags", "+faststart"))
                 add(output.absolutePath)
             }.toTypedArray()
             val remux = try {
@@ -625,7 +625,7 @@ class BiliDownloadEngine(
         quality: String = ""
     ): String {
         val safeExtension = extension.lowercase().takeIf {
-            it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
+            it in setOf("mp4", "mkv", "flv", "ts", "mov", "avi", "m4v", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
         } ?: "mp4"
         val videoTemplate = settings.biliVideoNameTemplate.let { configured ->
             val legacy = settings.biliMixedNameTemplate
