@@ -318,10 +318,12 @@ class YtDlpDownloadEngine(
                 ?.takeIf(String::isNotBlank)
                 ?.let(Uri::parse)
             val completedBytes = output.length()
+            val relativeDirectory = output.parentFile?.relativeTo(directory)?.path
+                ?.takeIf(String::isNotBlank)
             val publishedUri = when {
-                selectedTree != null -> SafDownloadStorage.copyIntoTree(appContext, selectedTree, output)
+                selectedTree != null -> SafDownloadStorage.copyIntoTree(appContext, selectedTree, output, relativeDirectory)
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                    MediaStoreDownloadStorage.copyIntoDownloads(appContext, output)
+                    MediaStoreDownloadStorage.copyIntoDownloads(appContext, output, relativeDirectory)
                 else -> null
             }
             val finalOutputPath = if (publishedUri != null) {
@@ -359,9 +361,13 @@ class YtDlpDownloadEngine(
         sidecars.forEach { file ->
             runCatching {
                 when {
-                    tree != null -> SafDownloadStorage.copyIntoTree(appContext, tree, file)
+                    tree != null -> SafDownloadStorage.copyIntoTree(
+                        appContext, tree, file, file.parentFile?.relativeTo(directory)?.path
+                    )
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                        MediaStoreDownloadStorage.copyIntoDownloads(appContext, file)
+                        MediaStoreDownloadStorage.copyIntoDownloads(
+                            appContext, file, file.parentFile?.relativeTo(directory)?.path
+                        )
                     else -> return@forEach
                 }
                 file.delete()
