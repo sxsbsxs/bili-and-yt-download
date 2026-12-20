@@ -781,7 +781,7 @@ class AppSettingsStore(private val context: Context) {
         )
         val youtube = JSONObject()
         settings.javaClass.declaredFields
-            .filterNot { it.isSynthetic || it.name.startsWith("$") }
+            .filterNot { it.isSynthetic || it.name.startsWith("\$") }
             .forEach { field ->
                 runCatching {
                     field.isAccessible = true
@@ -1000,7 +1000,7 @@ class AppSettingsStore(private val context: Context) {
             value.forEach { array.put(settingsValueToJson(it)) }
         }
         else -> org.json.JSONObject().also { objectValue ->
-            value.javaClass.declaredFields.filterNot { it.isSynthetic || it.name.startsWith("$") }.forEach { field ->
+            value.javaClass.declaredFields.filterNot { it.isSynthetic || it.name.startsWith("\$") }.forEach { field ->
                 runCatching {
                     field.isAccessible = true
                     objectValue.put(field.name, settingsValueToJson(field.get(value)))
