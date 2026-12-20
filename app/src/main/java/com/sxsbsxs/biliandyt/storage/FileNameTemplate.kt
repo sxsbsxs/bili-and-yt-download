@@ -1,3 +1,46 @@
 package com.sxsbsxs.biliandyt.storage
-data class FileNameContext(val title:String,val uploader:String?=null,val part:String?=null,val quality:String?=null,val date:String?=null,val id:String?=null)
-object FileNameTemplate { private val token=Regex("""\{(title|uploader|part|quality|date|id)\}""");fun render(template:String,c:FileNameContext,extension:String):String{val v=mapOf("title" to c.title,"uploader" to c.uploader.orEmpty(),"part" to c.part.orEmpty(),"quality" to c.quality.orEmpty(),"date" to c.date.orEmpty(),"id" to c.id.orEmpty());val s=sanitize(token.replace(template){v[it.groupValues[1]].orEmpty()}).trim().trim('.',' ');val ext=extension.trim().removePrefix(".").filter{it.isLetterOrDigit()}.take(8).ifBlank{"mp4"};return(s.ifBlank{"video"}.take(160)+"."+ext).take(180)};fun sanitize(s:String)=s.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""),"_").replace(Regex("""\s+""")," ") }
+
+data class FileNameContext(
+    val title: String,
+    val uploader: String? = null,
+    val part: String? = null,
+    val quality: String? = null,
+    val date: String? = null,
+    val id: String? = null
+)
+
+/**
+ * One filename-token renderer shared by Bilibili and yt-dlp integrations.
+ * Chinese legacy tokens remain supported so existing user settings are not broken.
+ */
+object FileNameTemplate {
+    private val token = Regex(
+        """\{(title|uploader|part|quality|date|id|视频标题|分P标题|UP主|质量|日期|视频ID)\}"""
+    )
+
+    fun render(template: String, context: FileNameContext, extension: String): String {
+        val values = mapOf(
+            "title" to context.title,
+            "视频标题" to context.title,
+            "uploader" to context.uploader.orEmpty(),
+            "UP主" to context.uploader.orEmpty(),
+            "part" to context.part.orEmpty(),
+            "分P标题" to context.part.orEmpty(),
+            "quality" to context.quality.orEmpty(),
+            "质量" to context.quality.orEmpty(),
+            "date" to context.date.orEmpty(),
+            "日期" to context.date.orEmpty(),
+            "id" to context.id.orEmpty(),
+            "视频ID" to context.id.orEmpty()
+        )
+        val rendered = token.replace(template) { values[it.groupValues[1]].orEmpty() }
+        val safe = sanitize(rendered).trim().trim('.', ' ')
+        val ext = extension.trim().removePrefix(".")
+            .filter(Char::isLetterOrDigit).take(8).ifBlank { "mp4" }
+        return (safe.ifBlank { "video" }.take(160) + "." + ext).take(180)
+    }
+
+    fun sanitize(value: String): String =
+        value.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
+            .replace(Regex("""\s+"""), " ")
+}
