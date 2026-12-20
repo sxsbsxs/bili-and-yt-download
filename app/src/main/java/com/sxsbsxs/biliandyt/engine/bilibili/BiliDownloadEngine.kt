@@ -711,7 +711,8 @@ class BiliDownloadEngine(
                 part = partTitle,
                 quality = quality,
                 date = date,
-                id = aid.toString()
+                id = aid.toString(),
+                index = Regex("\\d+").find(partTitle)?.value
             ),
             extension = safeExtension
         ).removeSuffix(".$safeExtension")
