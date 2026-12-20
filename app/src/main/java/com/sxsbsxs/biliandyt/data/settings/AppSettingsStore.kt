@@ -451,6 +451,8 @@ class AppSettingsStore(private val context: Context) {
             biliVideoNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliVideoNameTemplate, "视频-{视频标题}-{分P标题}"),
             biliAudioNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliAudioNameTemplate, "音频-{视频标题}-{分P标题}"),
             biliMixedNameTemplate = YoutubeSettingsValidation.normalizeTemplate(value.biliMixedNameTemplate, "{视频标题}-{分P标题}"),
+            biliMp4Extension = value.biliMp4Extension.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
+            biliFlvExtension = value.biliFlvExtension.takeIf { it in setOf("flv", "mp4") } ?: "flv",
             sponsorBlockCategories = value.sponsorBlockCategories.split(',').map { it.trim() }
                 .filter { it in setOf("sponsor", "selfpromo", "interaction", "intro", "outro", "music_offtopic", "preview", "filler") }
                 .distinct().joinToString(",").ifBlank { "sponsor" }
