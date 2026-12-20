@@ -14,7 +14,7 @@ import java.io.File
 object MediaStoreDownloadStorage {
     private const val DIRECTORY_NAME = "BiliAndYtDownload"
 
-    fun copyIntoDownloads(context: Context, source: File): Uri {
+    fun copyIntoDownloads(context: Context, source: File, relativeDirectory: String? = null): Uri {
         require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "公共下载目录需要 Android 10 或更新版本。"
         }
@@ -22,7 +22,17 @@ object MediaStoreDownloadStorage {
             "待保存的媒体文件不存在或为空。"
         }
         val resolver = context.contentResolver
-        val relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + DIRECTORY_NAME + "/"
+        val subPath = relativeDirectory.orEmpty().replace('\\', '/')
+            .split('/')
+            .filter(String::isNotBlank)
+            .onEach { segment ->
+                require(segment != "." && segment != ".." && !segment.contains(':')) {
+                    "保存目录包含无效路径片段。"
+                }
+            }
+            .joinToString("/")
+        val relativePath = Environment.DIRECTORY_DOWNLOADS + "/" + DIRECTORY_NAME + "/" +
+            (if (subPath.isBlank()) "" else "$subPath/")
         val displayName = uniqueDisplayName(context, source.name, relativePath)
         val mime = MimeTypeMap.getSingleton()
             .getMimeTypeFromExtension(source.extension.lowercase())
