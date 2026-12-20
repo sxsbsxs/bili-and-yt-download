@@ -90,7 +90,7 @@ class BiliDownloadEngine(
         }
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, playUrl.container, settings),
+            buildFileName(video.title, video.aid, playUrl.container, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate),
             task.id
         )
         val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
@@ -181,6 +181,11 @@ class BiliDownloadEngine(
             aid = data.optLong("aid"),
             cid = cid,
             title = title,
+            partTitle = page?.optString("part")?.takeIf(String::isNotBlank).orEmpty(),
+            uploader = data.optJSONObject("owner")?.optString("name")?.takeIf(String::isNotBlank),
+            uploadDate = data.optLong("pubdate").takeIf { it > 0L }?.let {
+                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(it * 1000L))
+            },
             referer = "https://www.bilibili.com/video/" + (bvid ?: "av${data.optLong("aid")}"),
             coverUrl = data.optString("pic").takeIf { it.startsWith("http") },
             subtitleUrls = data.optJSONObject("subtitle")?.optJSONArray("list")?.let { list ->
@@ -268,7 +273,7 @@ class BiliDownloadEngine(
             } ?: "m4a"
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, requestedFormat, settings, audioOnly = true),
+            buildFileName(video.title, video.aid, requestedFormat, settings, audioOnly = true, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate),
             task.id
         )
         val source = File(directory, task.id + ".audio-only.m4s.part")
@@ -333,7 +338,7 @@ class BiliDownloadEngine(
             .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, outputExtension, settings),
+            buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate),
             task.id
         )
         val videoFile = File(directory, task.id + ".video.m4s.part")
@@ -477,7 +482,10 @@ class BiliDownloadEngine(
         aid: Long,
         extension: String = "mp4",
         settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings,
-        audioOnly: Boolean = false
+        audioOnly: Boolean = false,
+        partTitle: String = "",
+        uploader: String? = null,
+        date: String? = null
     ): String {
         val safeExtension = extension.lowercase().takeIf {
             it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
@@ -490,8 +498,10 @@ class BiliDownloadEngine(
                 },
             context = com.sxsbsxs.biliandyt.storage.FileNameContext(
                 title = title,
-                part = "",
+                uploader = uploader,
+                part = partTitle,
                 quality = "",
+                date = date,
                 id = aid.toString()
             ),
             extension = safeExtension
@@ -513,6 +523,9 @@ class BiliDownloadEngine(
         val aid: Long,
         val cid: Long,
         val title: String,
+        val partTitle: String = "",
+        val uploader: String? = null,
+        val uploadDate: String? = null,
         val referer: String,
         val coverUrl: String? = null,
         val subtitleUrls: List<String> = emptyList()
