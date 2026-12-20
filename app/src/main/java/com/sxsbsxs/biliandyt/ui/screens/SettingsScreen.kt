@@ -280,7 +280,7 @@ fun SettingsScreen(
                 when (page) {
                     SettingsPage.ACCOUNTS -> {
                         SettingsGroup("Bilibili") {
-                            AccountStatusRow("登录状态", if (biliCookieSaved) "已保存 Cookie" else "未登录", biliCookieSaved)
+                            AccountStatusRow("登录状态", when { !biliCookieSaved -> "未登录"; !biliAccountName.isNullOrBlank() -> "已登录 · $biliAccountName"; else -> "已保存 Cookie" }, biliCookieSaved)
                             if (biliCookieSaved && !biliAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -309,7 +309,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("YouTube") {
-                            AccountStatusRow("登录状态", if (youtubeCookieSaved) "已保存 Cookie" else "未登录", youtubeCookieSaved)
+                            AccountStatusRow("登录状态", when { !youtubeCookieSaved -> "未登录"; !youtubeAccountName.isNullOrBlank() -> "已登录 · $youtubeAccountName"; else -> "已保存 Cookie" }, youtubeCookieSaved)
                             if (youtubeCookieSaved && !youtubeAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
