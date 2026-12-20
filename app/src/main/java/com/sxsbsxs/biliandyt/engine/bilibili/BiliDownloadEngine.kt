@@ -90,7 +90,7 @@ class BiliDownloadEngine(
         }
         val output = uniqueOutputFile(
             directory,
-            buildFileName(video.title, video.aid, playUrl.container, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate),
+            buildFileName(video.title, video.aid, playUrl.container, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
             task.id
         )
         val total = playUrl.segments.sumOf { it.size }.takeIf { it > 0L }
@@ -487,7 +487,8 @@ class BiliDownloadEngine(
         audioOnly: Boolean = false,
         partTitle: String = "",
         uploader: String? = null,
-        date: String? = null
+        date: String? = null,
+        quality: String = ""
     ): String {
         val safeExtension = extension.lowercase().takeIf {
             it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
@@ -508,7 +509,7 @@ class BiliDownloadEngine(
                 title = title,
                 uploader = uploader,
                 part = partTitle,
-                quality = "",
+                quality = quality,
                 date = date,
                 id = aid.toString()
             ),
