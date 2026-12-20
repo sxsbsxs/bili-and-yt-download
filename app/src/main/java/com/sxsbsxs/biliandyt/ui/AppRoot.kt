@@ -465,7 +465,8 @@ private fun AppContent(
                         onOpen = { task -> playbackTask = task; subPage = SubPage.PLAYER },
                         onShare = { task -> runAction { shareDownloadedFile(context, task.outputPath) } },
                         onDeleteFile = { id -> runAction { manager.delete(id, true) } },
-                        onRemoveRecord = { id -> runAction { manager.delete(id, false) } }
+                        onRemoveRecord = { id -> runAction { manager.delete(id, false) } },
+                        onGoHome = { selectedTab = MainTab.HOME }
                     )
 
 
