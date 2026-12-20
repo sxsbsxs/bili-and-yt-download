@@ -563,6 +563,25 @@ fun SettingsScreen(
                                     }, label = { Text(label) })
                                 }
                             }
+                            val audioFilenamePreview = remember(biliAudioTemplate) {
+                                "AV170001-" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
+                                    biliAudioTemplate,
+                                    com.sxsbsxs.biliandyt.storage.FileNameContext(
+                                        title = "猫和老鼠名场面",
+                                        uploader = "官方频道",
+                                        part = "第 1 P",
+                                        quality = "音频",
+                                        date = "2026-12-20",
+                                        id = "170001"
+                                    ),
+                                    "m4a"
+                                )
+                            }
+                            Text(
+                                "音频效果预览：$audioFilenamePreview",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 "旧版中文变量仍兼容：{视频标题}、{分P标题}、{UP主}、{质量}、{日期}、{视频ID}。",
                                 style = MaterialTheme.typography.bodySmall,
