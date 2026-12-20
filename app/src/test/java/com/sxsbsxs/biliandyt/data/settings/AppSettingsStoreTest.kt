@@ -28,6 +28,7 @@ class AppSettingsStoreTest {
                 wifiOnly = true,
                 downloadMode = YoutubeDownloadSettings.AUDIO_ONLY,
                 container = "mkv",
+                biliMp4Extension = "mkv",
                 audioFormat = "opus",
                 audioQuality = "256",
                 writeSubtitles = true,
@@ -58,6 +59,7 @@ class AppSettingsStoreTest {
         assertTrue(reopened.wifiOnly.first())
         assertEquals(YoutubeDownloadSettings.AUDIO_ONLY, reopened.youtubeSettings.first().downloadMode)
         assertEquals("mkv", reopened.youtubeSettings.first().container)
+        assertEquals("mkv", reopened.youtubeSettings.first().biliMp4Extension)
         assertEquals("opus", reopened.youtubeSettings.first().audioFormat)
         assertEquals("all", reopened.youtubeSettings.first().subtitleLanguages)
         assertTrue(reopened.youtubeSettings.first().writeSubtitles)
