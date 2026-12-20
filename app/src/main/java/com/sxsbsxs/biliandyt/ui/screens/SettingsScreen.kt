@@ -155,6 +155,15 @@ fun SettingsScreen(
     val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
     val downloadTreeUri by settingsStore.downloadTreeUri.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    var saveFeedbackJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val saveSettings: (YoutubeDownloadSettings) -> Unit = { updated ->
+        onYoutubeSettingsChange(updated)
+        saveFeedbackJob?.cancel()
+        saveFeedbackJob = scope.launch {
+            kotlinx.coroutines.delay(700)
+            android.widget.Toast.makeText(context, "设置已保存", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     var transferMessage by remember { mutableStateOf("尚未导入或导出") }
     var pendingCookieBackup by remember { mutableStateOf<String?>(null) }
     var importingBackupCookies by remember { mutableStateOf(false) }
@@ -210,20 +219,10 @@ fun SettingsScreen(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
             }.onSuccess {
-                scope.launch { settingsStore.setDownloadTreeUri(uri.toString()) }
+                scope.launch { settingsStore.setDownloadTreeUri(uri.toString()); android.widget.Toast.makeText(context, "保存位置已更新", android.widget.Toast.LENGTH_SHORT).show() }
             }
         }
     }
-    var hasObservedSettings by remember { mutableStateOf(false) }
-    LaunchedEffect(youtubeSettings, themeMode, dynamicColor, accent, defaultQuality, downloadTreeUri) {
-        if (!hasObservedSettings) {
-            hasObservedSettings = true
-        } else {
-            kotlinx.coroutines.delay(700)
-            android.widget.Toast.makeText(context, "设置已保存", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-
     BackHandler { if (page != null) page = null else onBack() }
 
     Column(Modifier.fillMaxSize()) {
@@ -399,7 +398,7 @@ fun SettingsScreen(
                                     fragmentDraft = it
                                     val value = it.toInt().coerceIn(1, 256)
                                     if (value != youtubeSettings.maxConcurrentConnections) {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = value))
+                                        saveSettings(youtubeSettings.copy(maxConcurrentConnections = value))
                                     }
                                 },
                                 valueRange = 1f..256f,
@@ -408,18 +407,18 @@ fun SettingsScreen(
                         }
                         SettingsGroup("通用下载行为") {
                             SettingsSwitchRow("仅在 Wi-Fi 下载", "新任务默认仅在 Wi-Fi 下启动。", youtubeSettings.wifiOnly) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(wifiOnly = it))
+                                saveSettings(youtubeSettings.copy(wifiOnly = it))
                             }
                             SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(notifyOnCompletion = it))
+                                saveSettings(youtubeSettings.copy(notifyOnCompletion = it))
                             }
                             SettingsSwitchRow("失败时清理临时文件", "任务失败后删除该任务未完成的 .part / 分片临时文件；暂停时保留断点。", youtubeSettings.cleanupPartialFiles) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(cleanupPartialFiles = it))
+                                saveSettings(youtubeSettings.copy(cleanupPartialFiles = it))
                             }
                         }
                         SettingsGroup("YouTube 下载行为") {
                             SettingsSwitchRow("下载归档", "记录已成功下载的 YouTube 视频，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
+                                saveSettings(youtubeSettings.copy(downloadArchive = it))
                             }
 
                             var archiveName by remember(youtubeSettings.downloadArchiveFileName) {
@@ -431,7 +430,7 @@ fun SettingsScreen(
                                     archiveName = it
                                     runCatching { YoutubeSettingsValidation.normalizeArchiveFileName(it) }
                                         .onSuccess { normalized ->
-                                            if (normalized == it) onYoutubeSettingsChange(
+                                            if (normalized == it) saveSettings(
                                                 youtubeSettings.copy(downloadArchiveFileName = normalized)
                                             )
                                         }
@@ -447,7 +446,7 @@ fun SettingsScreen(
                             FlowRowCompat {
                                 listOf("overwrite" to "覆盖", "skip" to "跳过").forEach { (value, label) ->
                                     FilterChip(selected = youtubeSettings.duplicatePolicy == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(duplicatePolicy = value)) },
+                                        onClick = { saveSettings(youtubeSettings.copy(duplicatePolicy = value)) },
                                         label = { Text(label) })
                                 }
                             }
@@ -469,7 +468,7 @@ fun SettingsScreen(
                                 onValueChangeFinished = {
                                     val value = concurrentDraft.toInt().coerceIn(1, 10)
                                     if (value != youtubeSettings.maxConcurrentDownloads) {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentDownloads = value))
+                                        saveSettings(youtubeSettings.copy(maxConcurrentDownloads = value))
                                     }
                                 },
                                 valueRange = 1f..10f,
@@ -518,7 +517,7 @@ fun SettingsScreen(
                                                 SettingsGroup("文件名") {
                             SettingsSwitchRow("限制 YouTube 文件名字符", "将不兼容字符替换为下划线；Bilibili 文件名会由其引擎单独清理。",
                                 youtubeSettings.restrictFilenames) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(restrictFilenames = it))
+                                saveSettings(youtubeSettings.copy(restrictFilenames = it))
                             }
                         }
                         SettingsGroup("Bilibili 文件名模板（视频与音频共用）") {
@@ -533,7 +532,7 @@ fun SettingsScreen(
                                 value = biliVideoTemplate,
                                 onValueChange = {
                                     biliVideoTemplate = it
-                                    onYoutubeSettingsChange(youtubeSettings.copy(biliVideoNameTemplate = it))
+                                    saveSettings(youtubeSettings.copy(biliVideoNameTemplate = it))
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("视频文件名模板") },
@@ -544,7 +543,7 @@ fun SettingsScreen(
                                 filenameTokens.forEach { (token, label) ->
                                     FilterChip(selected = false, onClick = {
                                         biliVideoTemplate += token
-                                        onYoutubeSettingsChange(youtubeSettings.copy(biliVideoNameTemplate = biliVideoTemplate))
+                                        saveSettings(youtubeSettings.copy(biliVideoNameTemplate = biliVideoTemplate))
                                     }, label = { Text(label) })
                                 }
                             }
@@ -584,7 +583,7 @@ fun SettingsScreen(
                                     outputTemplate = it
                                     outputTemplateError = null
                                     runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(it) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeOutputTemplate = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(youtubeOutputTemplate = it)) }
                                         .onFailure { outputTemplateError = it.message ?: "文件名模板无效" }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -602,7 +601,7 @@ fun SettingsScreen(
                                     FilterChip(selected = false, onClick = {
                                         outputTemplate += token
                                         runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(outputTemplate) }
-                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeOutputTemplate = it)) }
+                                            .onSuccess { saveSettings(youtubeSettings.copy(youtubeOutputTemplate = it)) }
                                     }, label = { Text(label) })
                                 }
                             }
@@ -631,14 +630,14 @@ fun SettingsScreen(
                                 "使用 yt-dlp 的 extractor_key 字段建立子目录。",
                                 youtubeSettings.splitOutputByExtractor
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(splitOutputByExtractor = it))
+                                saveSettings(youtubeSettings.copy(splitOutputByExtractor = it))
                             }
                             SettingsSwitchRow(
                                 "按播放列表标题建立子目录",
                                 "播放列表任务会使用 playlist_title 字段建立子目录；单视频仍保存在当前下载目录。",
                                 youtubeSettings.splitOutputByPlaylist
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(splitOutputByPlaylist = it))
+                                saveSettings(youtubeSettings.copy(splitOutputByPlaylist = it))
                             }
                         }
                     }
@@ -647,7 +646,7 @@ fun SettingsScreen(
                             SettingsSwitchRow("允许计费网络",
                                 "关闭后只在非计费网络运行；“仅 Wi-Fi 下载”优先级更高。",
                                 youtubeSettings.meteredNetworks) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(meteredNetworks = it))
+                                saveSettings(youtubeSettings.copy(meteredNetworks = it))
                             }
                         }
                         var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
@@ -658,7 +657,7 @@ fun SettingsScreen(
                                 "关闭后仍保留已保存登录信息，但 yt-dlp 不会在请求中携带它。",
                                 youtubeSettings.useCookies
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(useCookies = it))
+                                saveSettings(youtubeSettings.copy(useCookies = it))
                             }
                             var customUserAgent by remember(youtubeSettings.customUserAgent) {
                                 mutableStateOf(youtubeSettings.customUserAgent)
@@ -669,7 +668,7 @@ fun SettingsScreen(
                                     customUserAgent = it
                                     runCatching { YoutubeSettingsValidation.normalizeUserAgent(it) }
                                         .onSuccess { normalized ->
-                                            onYoutubeSettingsChange(youtubeSettings.copy(customUserAgent = normalized))
+                                            saveSettings(youtubeSettings.copy(customUserAgent = normalized))
                                         }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -686,7 +685,7 @@ fun SettingsScreen(
                                     proxyError = null
                                     runCatching { YoutubeSettingsValidation.normalizeProxy(it) }
                                         .onSuccess { normalized ->
-                                            onYoutubeSettingsChange(youtubeSettings.copy(proxy = normalized))
+                                            saveSettings(youtubeSettings.copy(proxy = normalized))
                                         }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -705,7 +704,7 @@ fun SettingsScreen(
                             Text("下载间隔：${youtubeSettings.downloadDelaySeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(
                                 value = youtubeSettings.downloadDelaySeconds.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(downloadDelaySeconds = it.toInt())) },
+                                onValueChange = { saveSettings(youtubeSettings.copy(downloadDelaySeconds = it.toInt())) },
                                 valueRange = 0f..60f,
                                 steps = 0
                             )
@@ -716,22 +715,22 @@ fun SettingsScreen(
                             )
                             Text("请求重试：${youtubeSettings.retries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.retries.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(retries = it.toInt())) },
+                                onValueChange = { saveSettings(youtubeSettings.copy(retries = it.toInt())) },
                                 valueRange = 0f..100f, steps = 0)
                             Text("HLS/DASH 分片重试：${youtubeSettings.fragmentRetries} 次", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.fragmentRetries.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(fragmentRetries = it.toInt())) },
+                                onValueChange = { saveSettings(youtubeSettings.copy(fragmentRetries = it.toInt())) },
                                 valueRange = 0f..100f, steps = 0)
                             Text("连接超时：${youtubeSettings.socketTimeoutSeconds} 秒", style = MaterialTheme.typography.bodyMedium)
                             Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
-                                onValueChange = { onYoutubeSettingsChange(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
+                                onValueChange = { saveSettings(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
                                 valueRange = 5f..300f, steps = 0)
                             SettingsSwitchRow("YouTube 优先使用 IPv4", "解析和下载时不尝试 IPv6；部分网络环境下可能更稳定。", youtubeSettings.forceIpv4) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(forceIpv4 = it))
+                                saveSettings(youtubeSettings.copy(forceIpv4 = it))
                             }
                             SettingsSwitchRow("跳过证书校验", "会降低 HTTPS 连接安全性；开启前需要再次确认。", youtubeSettings.noCheckCertificates) {
                                 if (it) confirmDisableCertificateCheck = true
-                                else onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = false))
+                                else saveSettings(youtubeSettings.copy(noCheckCertificates = false))
                             }
                             var rate by remember(youtubeSettings.rateLimit) { mutableStateOf(youtubeSettings.rateLimit) }
                             var buffer by remember(youtubeSettings.bufferSize) { mutableStateOf(youtubeSettings.bufferSize) }
@@ -741,7 +740,7 @@ fun SettingsScreen(
                                     YoutubeSettingsValidation.normalizeRate(it)
                                     YoutubeSettingsValidation.normalizeBuffer(buffer)
                                 }.onSuccess {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
+                                    saveSettings(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
                                 }
                             }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("全局下载速度上限") }, placeholder = { Text("例如 2M；同时限制 Bilibili 和 YouTube；留空不限速") }, singleLine = true)
@@ -751,7 +750,7 @@ fun SettingsScreen(
                                     YoutubeSettingsValidation.normalizeRate(rate)
                                     YoutubeSettingsValidation.normalizeBuffer(it)
                                 }.onSuccess {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
+                                    saveSettings(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
                                 }
                             }, modifier = Modifier.fillMaxWidth(),
                                 label = { Text("YouTube 接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
@@ -763,13 +762,13 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             SettingsSwitchRow("自动刷新过期播放地址", "播放地址失效时重新请求源站信息。", youtubeSettings.autoRefreshExpiredUrls) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(autoRefreshExpiredUrls = it))
+                                saveSettings(youtubeSettings.copy(autoRefreshExpiredUrls = it))
                             }
                             SettingsSwitchRow("默认下载封面", "为新任务保存视频封面。", youtubeSettings.biliDownloadCover) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadCover = it))
+                                saveSettings(youtubeSettings.copy(biliDownloadCover = it))
                             }
                             SettingsSwitchRow("默认下载弹幕", "下载视频弹幕，可保存原始 XML 或转换为 ASS 字幕。", youtubeSettings.biliDownloadDanmaku) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadDanmaku = it))
+                                saveSettings(youtubeSettings.copy(biliDownloadDanmaku = it))
                             }
                             if (youtubeSettings.biliDownloadDanmaku) {
                                 Text("弹幕文件格式", style = MaterialTheme.typography.titleSmall)
@@ -777,19 +776,19 @@ fun SettingsScreen(
                                     listOf("xml" to "原始 XML", "ass" to "ASS 字幕").forEach { (value, label) ->
                                         FilterChip(
                                             selected = youtubeSettings.biliDanmakuFormat == value,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliDanmakuFormat = value)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(biliDanmakuFormat = value)) },
                                             label = { Text(label) }
                                         )
                                     }
                                 }
                                 if (youtubeSettings.biliDanmakuFormat == "ass") {
                                     SettingsSwitchRow("将弹幕烧录进视频", "重新编码视频并把弹幕画面写入成品；会增加封装时间和文件体积。", youtubeSettings.biliBurnDanmaku) {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(biliBurnDanmaku = it))
+                                        saveSettings(youtubeSettings.copy(biliBurnDanmaku = it))
                                     }
                                 }
                             }
                             SettingsSwitchRow("默认下载字幕", "下载 Bilibili 提供的字幕，可保留 JSON 或转换为 SRT / ASS。", youtubeSettings.biliDownloadSubtitles) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
+                                saveSettings(youtubeSettings.copy(biliDownloadSubtitles = it))
                             }
                             if (youtubeSettings.biliDownloadSubtitles) {
                                 Text("字幕文件格式", style = MaterialTheme.typography.titleSmall)
@@ -797,7 +796,7 @@ fun SettingsScreen(
                                     listOf("json" to "原始 JSON", "srt" to "SRT", "ass" to "ASS").forEach { (value, label) ->
                                         FilterChip(
                                             selected = youtubeSettings.biliSubtitleFormat == value,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliSubtitleFormat = value)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(biliSubtitleFormat = value)) },
                                             label = { Text(label) }
                                         )
                                     }
@@ -810,7 +809,7 @@ fun SettingsScreen(
                                 listOf("avc" to "AVC / H.264", "hevc" to "HEVC / H.265", "av1" to "AV1", "any" to "不限制").forEach { (key, label) ->
                                     FilterChip(selected = youtubeSettings.preferredVideoCodec == key,
                                         onClick = {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(
+                                            saveSettings(youtubeSettings.copy(
                                                 preferredVideoCodec = key,
                                                 preferredYoutubeVideoCodec = key
                                             ))
@@ -824,12 +823,12 @@ fun SettingsScreen(
                             FlowRowCompat {
                                 FilterChip(
                                     selected = youtubeSettings.downloadMode == YoutubeDownloadSettings.VIDEO,
-                                    onClick = { onYoutubeSettingsChange(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.VIDEO)) },
+                                    onClick = { saveSettings(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.VIDEO)) },
                                     label = { Text("视频 + 音频") }
                                 )
                                 FilterChip(
                                     selected = youtubeSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY,
-                                    onClick = { onYoutubeSettingsChange(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.AUDIO_ONLY)) },
+                                    onClick = { saveSettings(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.AUDIO_ONLY)) },
                                     label = { Text("仅音频") }
                                 )
                             }
@@ -840,7 +839,7 @@ fun SettingsScreen(
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
                                         selected = youtubeSettings.container == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value, biliOutputContainer = value)) },
+                                        onClick = { saveSettings(youtubeSettings.copy(container = value, biliOutputContainer = value)) },
                                         label = { Text(value.uppercase()) }
                                     )
                                 }
@@ -851,7 +850,7 @@ fun SettingsScreen(
                                     YoutubeDownloadSettings.audioFormats.forEach { value ->
                                         FilterChip(
                                             selected = youtubeSettings.audioFormat == value,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(audioFormat = value)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(audioFormat = value)) },
                                             label = { Text(value.uppercase()) }
                                         )
                                     }
@@ -861,7 +860,7 @@ fun SettingsScreen(
                                     YoutubeDownloadSettings.audioQualities.forEach { value ->
                                         FilterChip(
                                             selected = youtubeSettings.audioQuality == value,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(audioQuality = value)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(audioQuality = value)) },
                                             label = { Text("${value}k") }
                                         )
                                     }
@@ -881,7 +880,7 @@ fun SettingsScreen(
                                 "关闭时保留源站音轨容器；开启后按上方选择的 MP3、M4A、Opus 等格式转换。",
                                 youtubeSettings.convertAudioFormat
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(convertAudioFormat = it))
+                                saveSettings(youtubeSettings.copy(convertAudioFormat = it))
                             }
                             Text("音频编码偏好", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
@@ -889,7 +888,7 @@ fun SettingsScreen(
                                     .forEach { (key, label) ->
                                         FilterChip(
                                             selected = youtubeSettings.preferredYoutubeAudioCodec == key,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(preferredYoutubeAudioCodec = key)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(preferredYoutubeAudioCodec = key)) },
                                             label = { Text(label) }
                                         )
                                     }
@@ -902,7 +901,7 @@ fun SettingsScreen(
                                 onValueChange = { value ->
                                     preferredVideoId = value
                                     runCatching { YoutubeSettingsValidation.normalizeFormatId(value) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(preferredVideoFormatId = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(preferredVideoFormatId = it)) }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("首选视频格式 ID / 选择器") },
@@ -917,7 +916,7 @@ fun SettingsScreen(
                                 onValueChange = { value ->
                                     preferredAudioId = value
                                     runCatching { YoutubeSettingsValidation.normalizeFormatId(value) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(preferredAudioFormatId = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(preferredAudioFormatId = it)) }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("首选音频格式 ID / 选择器") },
@@ -929,7 +928,7 @@ fun SettingsScreen(
                                 "将不同排序表达式应用于音频下载和视频下载。任务级手动格式选择优先级更高。",
                                 youtubeSettings.formatSortingEnabled
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(formatSortingEnabled = it))
+                                saveSettings(youtubeSettings.copy(formatSortingEnabled = it))
                             }
                             if (youtubeSettings.formatSortingEnabled) {
                                 var videoSort by remember(youtubeSettings.videoFormatSort) {
@@ -940,7 +939,7 @@ fun SettingsScreen(
                                     onValueChange = { value ->
                                         videoSort = value
                                         runCatching { YoutubeSettingsValidation.normalizeFormatSort(value) }
-                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(videoFormatSort = it)) }
+                                            .onSuccess { saveSettings(youtubeSettings.copy(videoFormatSort = it)) }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("视频格式排序") },
@@ -955,7 +954,7 @@ fun SettingsScreen(
                                     onValueChange = { value ->
                                         audioSort = value
                                         runCatching { YoutubeSettingsValidation.normalizeFormatSort(value) }
-                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(audioFormatSort = it)) }
+                                            .onSuccess { saveSettings(youtubeSettings.copy(audioFormatSort = it)) }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("音频格式排序") },
@@ -971,7 +970,7 @@ fun SettingsScreen(
                                 "保存视频源站提供的字幕文件；有些视频没有字幕，或只提供特定语言。",
                                 youtubeSettings.writeSubtitles
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(writeSubtitles = it))
+                                saveSettings(youtubeSettings.copy(writeSubtitles = it))
                             }
                             var manualSubtitleLanguages by remember(youtubeSettings.subtitleLanguages) {
                                 mutableStateOf(youtubeSettings.subtitleLanguages)
@@ -981,7 +980,7 @@ fun SettingsScreen(
                                 onValueChange = { value ->
                                     manualSubtitleLanguages = value
                                     runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(value) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleLanguages = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(subtitleLanguages = it)) }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("手动字幕语言") },
@@ -1000,7 +999,7 @@ fun SettingsScreen(
                                 listOf("" to "保留源格式", "srt" to "SRT", "ass" to "ASS", "vtt" to "VTT").forEach { (value, label) ->
                                     FilterChip(
                                         selected = youtubeSettings.subtitleFormat == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(subtitleFormat = value)) },
+                                        onClick = { saveSettings(youtubeSettings.copy(subtitleFormat = value)) },
                                         label = { Text(label) }
                                     )
                                 }
@@ -1010,13 +1009,13 @@ fun SettingsScreen(
                                 "同时保留下载的字幕文件并嵌入媒体。",
                                 youtubeSettings.keepSubtitleFiles
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(keepSubtitleFiles = it))
+                                saveSettings(youtubeSettings.copy(keepSubtitleFiles = it))
                             }
                             }
                         }
                                                 SettingsGroup("媒体处理") {
                             SettingsSwitchRow("嵌入媒体元数据", "将标题、上传者等信息写入媒体文件。", youtubeSettings.embedMetadata) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(embedMetadata = it))
+                                saveSettings(youtubeSettings.copy(embedMetadata = it))
                             }
                             TextButton(onClick = { showMoreMediaOptions = !showMoreMediaOptions },
                                 modifier = Modifier.fillMaxWidth()) {
@@ -1024,30 +1023,30 @@ fun SettingsScreen(
                             }
                             if (showMoreMediaOptions) {
                                 SettingsSwitchRow("保存视频描述", "额外保存描述文本文件。", youtubeSettings.writeDescription) {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(writeDescription = it))
+                                    saveSettings(youtubeSettings.copy(writeDescription = it))
                                 }
                                 SettingsSwitchRow("保存 info.json", "保留 yt-dlp 元数据 JSON。", youtubeSettings.writeInfoJson) {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(writeInfoJson = it))
+                                    saveSettings(youtubeSettings.copy(writeInfoJson = it))
                                 }
                             }
                             SettingsSwitchRow("嵌入封面", "将缩略图嵌入支持的音频容器。", youtubeSettings.embedThumbnail) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(embedThumbnail = it))
+                                saveSettings(youtubeSettings.copy(embedThumbnail = it))
                             }
                             SettingsSwitchRow("下载封面图片", "额外保存独立缩略图文件。", youtubeSettings.writeThumbnail) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(writeThumbnail = it))
+                                saveSettings(youtubeSettings.copy(writeThumbnail = it))
                             }
                             SettingsSwitchRow("嵌入字幕", "将已下载字幕封装进支持的媒体容器。", youtubeSettings.embedSubtitles) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(embedSubtitles = it))
+                                saveSettings(youtubeSettings.copy(embedSubtitles = it))
                             }
                             SettingsSwitchRow("嵌入章节", "保留视频章节标记并写入媒体文件。", youtubeSettings.embedChapters) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(embedChapters = it))
+                                saveSettings(youtubeSettings.copy(embedChapters = it))
                             }
                             if (showMoreMediaOptions) {
                             SettingsSwitchRow("按章节拆分文件", "按视频章节分别输出文件；源视频需要提供章节信息。", youtubeSettings.splitByChapters) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(splitByChapters = it))
+                                saveSettings(youtubeSettings.copy(splitByChapters = it))
                             }
                             SettingsSwitchRow("保留多个音轨", "当源视频提供多个音轨时允许合并多个音轨。", youtubeSettings.audioMultiStreams) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(audioMultiStreams = it))
+                                saveSettings(youtubeSettings.copy(audioMultiStreams = it))
                             }
                             var clipStart by remember(youtubeSettings.videoClipStart) { mutableStateOf(youtubeSettings.videoClipStart) }
                             var clipEnd by remember(youtubeSettings.videoClipEnd) { mutableStateOf(youtubeSettings.videoClipEnd) }
@@ -1064,7 +1063,7 @@ fun SettingsScreen(
                                         runCatching { YoutubeSettingsValidation.normalizeClipRange(value, clipEnd) }
                                             .onSuccess { range ->
                                                 clipError = null
-                                                onYoutubeSettingsChange(youtubeSettings.copy(videoClipStart = range.first, videoClipEnd = range.second))
+                                                saveSettings(youtubeSettings.copy(videoClipStart = range.first, videoClipEnd = range.second))
                                             }
                                             .onFailure { clipError = it.message ?: "裁剪起点无效" }
                                     },
@@ -1080,7 +1079,7 @@ fun SettingsScreen(
                                         runCatching { YoutubeSettingsValidation.normalizeClipRange(clipStart, value) }
                                             .onSuccess { range ->
                                                 clipError = null
-                                                onYoutubeSettingsChange(youtubeSettings.copy(videoClipStart = range.first, videoClipEnd = range.second))
+                                                saveSettings(youtubeSettings.copy(videoClipStart = range.first, videoClipEnd = range.second))
                                             }
                                             .onFailure { clipError = it.message ?: "裁剪终点无效" }
                                     },
@@ -1092,13 +1091,13 @@ fun SettingsScreen(
                             }
                             clipError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             SettingsSwitchRow("剪切时强制关键帧", "为下载片段边界请求关键帧；只在使用视频片段裁剪时有影响。", youtubeSettings.forceKeyframesAtCuts) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(forceKeyframesAtCuts = it))
+                                saveSettings(youtubeSettings.copy(forceKeyframesAtCuts = it))
                             }
                             SettingsSwitchRow("保留源文件修改时间", "尝试将输出文件时间设置为源站媒体时间。", youtubeSettings.mtime) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(mtime = it))
+                                saveSettings(youtubeSettings.copy(mtime = it))
                             }
                             SettingsSwitchRow("下载自动生成字幕", "除手动字幕外，也请求自动字幕。", youtubeSettings.writeAutoSubtitles) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(writeAutoSubtitles = it))
+                                saveSettings(youtubeSettings.copy(writeAutoSubtitles = it))
                             }
                             var subtitleLang by remember(youtubeSettings.subtitleAutoLanguages) {
                                 mutableStateOf(youtubeSettings.subtitleAutoLanguages)
@@ -1108,7 +1107,7 @@ fun SettingsScreen(
                                 { value ->
                                     subtitleLang = value
                                     runCatching { YoutubeSettingsValidation.normalizeSubtitleLanguages(value) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(subtitleAutoLanguages = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(subtitleAutoLanguages = it)) }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("自动生成字幕语言") },
@@ -1118,28 +1117,28 @@ fun SettingsScreen(
                         }
                         SettingsGroup("YouTube 下载增强") {
                             SettingsSwitchRow("aria2c 外部下载器", "HTTP/FTP 可用直链交给 Android 原生 aria2c；DASH/HLS 分片仍由 yt-dlp 原生处理。", youtubeSettings.useAria2c) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(useAria2c = it))
+                                saveSettings(youtubeSettings.copy(useAria2c = it))
                             }
                             SettingsSwitchRow("DeArrow 标题净化", "下载前读取 SponsorBlock 社区确认标题；没有可信标题时保留原始标题。", youtubeSettings.deArrowEnabled) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(deArrowEnabled = it))
+                                saveSettings(youtubeSettings.copy(deArrowEnabled = it))
                             }
                             SettingsSwitchRow("自动查找并嵌入歌词", "按曲名和作者从 LRCLIB、LrcRed、YouTube Music、Kugou、NetEase 匹配。失败不会中断视频下载。", youtubeSettings.lyricsEnabled) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(lyricsEnabled = it))
+                                saveSettings(youtubeSettings.copy(lyricsEnabled = it))
                             }
                             if (youtubeSettings.lyricsEnabled) {
                                 Text("歌词精度", style = MaterialTheme.typography.titleSmall)
                                 FlowRowCompat {
                                     listOf("plain" to "纯文本", "line" to "逐行同步", "word" to "逐词同步").forEach { (value, label) ->
                                         FilterChip(selected = youtubeSettings.lyricsLevel == value,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(lyricsLevel = value)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(lyricsLevel = value)) },
                                             label = { Text(label) })
                                     }
                                 }
                                 SettingsSwitchRow("嵌入歌词标签", "写入支持的 MP3、M4A、MP4、Opus、Ogg、FLAC 标签。", youtubeSettings.lyricsEmbed) {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(lyricsEmbed = it))
+                                    saveSettings(youtubeSettings.copy(lyricsEmbed = it))
                                 }
                                 SettingsSwitchRow("另存 LRC 文件", "有时间轴时在媒体文件旁生成 .lrc 文件。", youtubeSettings.lyricsSaveLrc) {
-                                    onYoutubeSettingsChange(youtubeSettings.copy(lyricsSaveLrc = it))
+                                    saveSettings(youtubeSettings.copy(lyricsSaveLrc = it))
                                 }
                                 var providerOrder by remember(youtubeSettings.lyricsProviderOrder) {
                                     mutableStateOf(youtubeSettings.lyricsProviderOrder)
@@ -1149,7 +1148,7 @@ fun SettingsScreen(
                                     onValueChange = { value ->
                                         providerOrder = value
                                         val normalized = YoutubeSettingsValidation.normalizeLyricsOrder(value)
-                                        onYoutubeSettingsChange(youtubeSettings.copy(lyricsProviderOrder = normalized))
+                                        saveSettings(youtubeSettings.copy(lyricsProviderOrder = normalized))
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("歌词来源优先顺序") },
@@ -1161,7 +1160,7 @@ fun SettingsScreen(
                                 )
                             }
                             SettingsSwitchRow("字幕烧录进视频", "下载字幕后通过 FFmpeg 烧录到画面，需要重新编码视频。", youtubeSettings.burnSubtitles) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(
+                                saveSettings(youtubeSettings.copy(
                                     burnSubtitles = it,
                                     writeSubtitles = if (it) true else youtubeSettings.writeSubtitles
                                 ))
@@ -1171,7 +1170,7 @@ fun SettingsScreen(
                                 FlowRowCompat {
                                     listOf("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow").forEach { preset ->
                                         FilterChip(selected = youtubeSettings.burnSubtitlePreset == preset,
-                                            onClick = { onYoutubeSettingsChange(youtubeSettings.copy(burnSubtitlePreset = preset)) },
+                                            onClick = { saveSettings(youtubeSettings.copy(burnSubtitlePreset = preset)) },
                                             label = { Text(preset) })
                                     }
                                 }
@@ -1274,14 +1273,14 @@ fun SettingsScreen(
                                 ).forEach { (client, label) ->
                                     FilterChip(
                                         selected = youtubeSettings.playerClient == client,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(playerClient = client)) },
+                                        onClick = { saveSettings(youtubeSettings.copy(playerClient = client)) },
                                         label = { Text(label) }
                                     )
                                 }
                             }
                             SettingsSwitchRow("SponsorBlock 章节处理", "标记社区识别的广告、自我推广和片头片尾片段。",
                                 youtubeSettings.sponsorBlock) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(sponsorBlock = it))
+                                saveSettings(youtubeSettings.copy(sponsorBlock = it))
                             }
                             val sponsorCategories = listOf(
                                 "sponsor" to "广告",
@@ -1309,7 +1308,7 @@ fun SettingsScreen(
                                             } else {
                                                 selectedSponsorCategories + category
                                             }
-                                            onYoutubeSettingsChange(
+                                            saveSettings(
                                                 youtubeSettings.copy(
                                                     sponsorBlockCategories = sponsorCategories.map { it.first }
                                                         .filter { it in updated }.joinToString(",")
@@ -1334,14 +1333,14 @@ fun SettingsScreen(
                                 OutlinedTextField(extractorArgs, { value ->
                                     extractorArgs = value
                                     runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(value) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(extractorArgs = it)) }
                                 }, modifier = Modifier.fillMaxWidth(),
                                     label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；有效输入自动保存，不允许执行命令或加载插件。") })
                                 var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
                                 OutlinedTextField(sort, { value ->
                                     sort = value
                                     runCatching { YoutubeSettingsValidation.normalizeFormatSort(value) }
-                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = it)) }
+                                        .onSuccess { saveSettings(youtubeSettings.copy(formatSort = it)) }
                                 }, modifier = Modifier.fillMaxWidth(),
                                     label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps；有效输入自动保存。") })
                             }
@@ -1353,7 +1352,7 @@ fun SettingsScreen(
                                 "yt-dlp 需要 GVS、Player 或字幕 PO Token 时，使用内置 WebView 执行 YouTube BotGuard，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
                                 youtubeSettings.autoPoTokenProvider
                             ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(autoPoTokenProvider = it))
+                                saveSettings(youtubeSettings.copy(autoPoTokenProvider = it))
                             }
                             Text(
                                 "Token 只在当前解析或下载任务期间按需生成；关闭后仍可使用下方手动配置的 PO Token。",
@@ -1446,7 +1445,7 @@ fun SettingsScreen(
                                             }
                                         }
                                         val normalized = YoutubeSettingsValidation.normalizePlayerClientProfiles(changedProfiles)
-                                        onYoutubeSettingsChange(youtubeSettings.copy(playerClientProfiles = normalized))
+                                        saveSettings(youtubeSettings.copy(playerClientProfiles = normalized))
                                         profileClient = "web"
                                         profileRegex = ""
                                         profileTokens = ""
@@ -1487,7 +1486,7 @@ fun SettingsScreen(
                                                 Checkbox(
                                                     checked = profile.enabled,
                                                     onCheckedChange = { enabled ->
-                                                        onYoutubeSettingsChange(
+                                                        saveSettings(
                                                             youtubeSettings.copy(
                                                                 playerClientProfiles = youtubeSettings.playerClientProfiles.map {
                                                                     if (it.id == profile.id) it.copy(enabled = enabled) else it
@@ -1507,7 +1506,7 @@ fun SettingsScreen(
                                                     profileError = null
                                                 }) { Text("编辑") }
                                                 TextButton(onClick = {
-                                                    onYoutubeSettingsChange(
+                                                    saveSettings(
                                                         youtubeSettings.copy(
                                                             playerClientProfiles = youtubeSettings.playerClientProfiles.filterNot {
                                                                 it.id == profile.id
@@ -1576,7 +1575,7 @@ fun SettingsScreen(
                                                 arguments = templateArguments
                                             )
                                         )
-                                        onYoutubeSettingsChange(
+                                        saveSettings(
                                             youtubeSettings.copy(
                                                 commandTemplates = next,
                                                 selectedCommandTemplateId = next.last().id
@@ -1602,7 +1601,7 @@ fun SettingsScreen(
                                         RadioButton(
                                             selected = youtubeSettings.selectedCommandTemplateId == template.id,
                                             onClick = {
-                                                onYoutubeSettingsChange(
+                                                saveSettings(
                                                     youtubeSettings.copy(selectedCommandTemplateId = template.id)
                                                 )
                                             }
@@ -1614,7 +1613,7 @@ fun SettingsScreen(
                                         }
                                         TextButton(onClick = {
                                             val remaining = youtubeSettings.commandTemplates.filterNot { it.id == template.id }
-                                            onYoutubeSettingsChange(
+                                            saveSettings(
                                                 youtubeSettings.copy(
                                                     commandTemplates = remaining,
                                                     selectedCommandTemplateId = if (youtubeSettings.selectedCommandTemplateId == template.id) "" else youtubeSettings.selectedCommandTemplateId
@@ -1624,7 +1623,7 @@ fun SettingsScreen(
                                     }
                                 }
                                 TextButton(
-                                    onClick = { onYoutubeSettingsChange(youtubeSettings.copy(selectedCommandTemplateId = "")) },
+                                    onClick = { saveSettings(youtubeSettings.copy(selectedCommandTemplateId = "")) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("不使用自定义模板") }
                             }
@@ -1636,7 +1635,7 @@ fun SettingsScreen(
                             FlowRowCompat {
                                 listOf("auto" to "自动", "always" to "始终尝试", "never" to "禁用").forEach { (value, label) ->
                                     FilterChip(selected = youtubeSettings.fetchPotPolicy == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(fetchPotPolicy = value)) },
+                                        onClick = { saveSettings(youtubeSettings.copy(fetchPotPolicy = value)) },
                                         label = { Text(label) })
                                 }
                             }
@@ -1850,7 +1849,7 @@ fun SettingsScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDisableCertificateCheck = false
-                        onYoutubeSettingsChange(youtubeSettings.copy(noCheckCertificates = true))
+                        saveSettings(youtubeSettings.copy(noCheckCertificates = true))
                     }) { Text("仍然开启") }
                 },
                 dismissButton = {
