@@ -398,18 +398,22 @@ class BiliDownloadEngine(
         extension: String = "mp4",
         settings: com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
     ): String {
-        val template = settings.biliMixedNameTemplate
-            .replace("{视频标题}", title)
-            .replace("{分P标题}", "")
-            .replace("{视频ID}", aid.toString())
-            .replace("{质量}", "")
-        val safe = (if (template.isBlank()) title else template)
-            .replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_")
-            .trim().trim('.').take(100).ifBlank { "bilibili_video" }
         val safeExtension = extension.lowercase().takeIf {
             it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv")
         } ?: "mp4"
-        return "av${aid}-${safe}.${safeExtension}"
+        val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
+            template = settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" },
+            context = com.sxsbsxs.biliandyt.storage.FileNameContext(
+                title = title,
+                part = "",
+                quality = "",
+                id = aid.toString()
+            ),
+            extension = safeExtension
+        ).removeSuffix(".$safeExtension")
+        // Keep the Bilibili AV identifier prefix while using the shared token
+        // renderer, so older Chinese templates and new English tokens both work.
+        return "av${aid}-${rendered}.${safeExtension}"
     }
 
     private fun uniqueOutputFile(directory: File, fileName: String, taskId: String): File {
