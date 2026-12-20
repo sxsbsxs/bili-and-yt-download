@@ -1048,8 +1048,12 @@ class AppSettingsStore(private val context: Context) {
             biliVideoNameTemplate = string(current.biliVideoNameTemplate, "biliVideoNameTemplate", "bilibiliVideoTemplate"),
             biliAudioNameTemplate = string(current.biliAudioNameTemplate, "biliAudioNameTemplate", "bilibiliAudioTemplate"),
             biliMixedNameTemplate = string(current.biliMixedNameTemplate, "biliMixedNameTemplate", "bilibiliMixedTemplate"),
+            biliOutputContainer = string(current.biliOutputContainer, "biliOutputContainer", "biliOutputFormat", "bilibiliOutputContainer").lowercase(),
             biliDownloadCover = bool(current.biliDownloadCover, "biliDownloadCover", "downloadCover"),
             biliDownloadDanmaku = bool(current.biliDownloadDanmaku, "biliDownloadDanmaku", "downloadDanmaku"),
+            biliDanmakuFormat = string(current.biliDanmakuFormat, "biliDanmakuFormat", "danmakuFormat").lowercase(),
+            biliSubtitleFormat = string(current.biliSubtitleFormat, "biliSubtitleFormat", "biliSubtitleOutputFormat").lowercase(),
+            biliBurnDanmaku = bool(current.biliBurnDanmaku, "biliBurnDanmaku", "burnDanmaku"),
             biliDownloadSubtitles = bool(current.biliDownloadSubtitles, "biliDownloadSubtitles", "biliSubtitles")
         )
         setYoutubeSettings(imported)
