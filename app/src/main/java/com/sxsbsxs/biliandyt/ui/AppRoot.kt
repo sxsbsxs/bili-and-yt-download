@@ -123,7 +123,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 .onSuccess { release ->
                     latestRelease = release
                     val skipped = prefs.getString("skipped_version", null)
-                    showUpdateDialog = isNewerAppVersion(release.tag, BuildConfig.VERSION_NAME) && skipped != release.tag
+                    showUpdateDialog = isNewerAppVersion(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME) && skipped != release.tag
                 }
         }
     }
@@ -186,7 +186,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 title = { Text("发现应用更新") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("新版本：${release.tag} · 当前版本：${BuildConfig.VERSION_NAME}")
+                        Text("新版本：${release.tag} · 当前版本：${com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME}")
                         if (release.notes.isNotBlank()) Text(release.notes.take(900), style = MaterialTheme.typography.bodySmall)
                     }
                 },
