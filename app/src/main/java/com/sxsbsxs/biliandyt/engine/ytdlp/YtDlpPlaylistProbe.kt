@@ -130,9 +130,15 @@ class YtDlpPlaylistProbe(
                     val entryJson = python.getModule("json").callAttr("dumps", safeEntry).toString()
                     val formats = YtDlpFormatParser.parse(JSONObject(entryJson))
                     val choices = YtDlpFormatChoices.from(formats)
-                    val choice = choices.firstOrNull {
-                        it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
-                    } ?: choices.firstOrNull()
+                    val choice = if (settings.downloadMode == com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings.AUDIO_ONLY) {
+                        choices.firstOrNull {
+                            it.kind == com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                        } ?: choices.firstOrNull()
+                    } else {
+                        choices.firstOrNull {
+                            it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
+                        } ?: choices.firstOrNull()
+                    }
                     if (choice == null) entry else entry.copy(
                         formatSelector = choice.selector,
                         formatSummary = choice.displayName
