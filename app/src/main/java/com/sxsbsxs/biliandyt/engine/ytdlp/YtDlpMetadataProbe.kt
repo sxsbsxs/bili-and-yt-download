@@ -58,7 +58,7 @@ class YtDlpMetadataProbe(
 
         var cookieFile: File? = null
         try {
-            if (YtDlpProbeOptions.isYoutubeUrl(url)) {
+            if (settings.useCookies && YtDlpProbeOptions.isYoutubeUrl(url)) {
                 cookieVault.read(CookieAccount.YOUTUBE)
                     ?.takeIf(String::isNotBlank)
                     ?.let { cookie ->
@@ -73,7 +73,8 @@ class YtDlpMetadataProbe(
                             }
                             options["cookiefile"] = cookieFile!!.absolutePath
                         } else {
-                            options["http_headers"] = mapOf("Cookie" to cookie)
+                            val headers = (options["http_headers"] as? Map<String, String>).orEmpty()
+                            options["http_headers"] = headers + ("Cookie" to cookie)
                         }
                     }
             }
