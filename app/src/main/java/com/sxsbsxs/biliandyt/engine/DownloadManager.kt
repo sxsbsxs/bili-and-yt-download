@@ -353,8 +353,10 @@ class DownloadManager(
             val output = task.outputPath
             if (output.startsWith("content://", ignoreCase = true)) {
                 val uri = Uri.parse(output)
-                check(appContext.contentResolver.delete(uri, null, null) > 0) {
-                    "无法删除公共媒体库或所选目录中的文件，请检查目录权限。"
+                try {
+                    appContext.contentResolver.delete(uri, null, null)
+                } catch (failure: Exception) {
+                    throw IllegalStateException("无法删除公共媒体库或所选目录中的文件，请检查目录授权。", failure)
                 }
             } else {
                 val downloadDirectory = File(
