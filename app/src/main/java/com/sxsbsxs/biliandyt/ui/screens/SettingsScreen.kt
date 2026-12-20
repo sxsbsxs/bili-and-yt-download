@@ -58,7 +58,7 @@ private enum class SettingsPage(val title: String, val subtitle: String, val ico
     NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Wifi),
     PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
     FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Folder),
-    ADVANCED("高级解析", "YouTube 客户端、QuickJS/EJS、PO Token 与 Extractor 参数", Icons.Outlined.Tune),
+    ADVANCED("高级解析", "播放器兼容、登录验证与开发者选项", Icons.Outlined.Tune),
     APPEARANCE("外观", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
     UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Update),
     ABOUT("关于", "项目、引擎和许可信息", Icons.Outlined.Info)
