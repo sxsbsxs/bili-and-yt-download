@@ -43,7 +43,6 @@ import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRuntimeUpdater
-import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
 import com.sxsbsxs.biliandyt.ui.screens.*
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
 import com.sxsbsxs.biliandyt.ui.theme.AccentIndigo
@@ -214,7 +213,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 title = { Text("yt-dlp 有可用更新") },
                 text = {
                     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        Text("发现 yt-dlp $version，当前内置版本为 ${YtDlpRuntimeUpdater.currentVersion(context)}。")
+                        Text("发现 yt-dlp $version，当前已安装版本为 ${YtDlpRuntimeUpdater.currentVersion(context)}。")
                         Text("应用只会检查版本，不会静默替换。更新时会校验 wheel 与 EJS，并保留旧版用于失败回滚；安装后需重启应用生效。")
                         ytDlpUpdateMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
