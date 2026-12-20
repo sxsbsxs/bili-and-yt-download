@@ -982,6 +982,10 @@ class AppSettingsStore(private val context: Context) {
             formatSortingEnabled = bool(current.formatSortingEnabled, "formatSortingEnabled", "sortFormats", "format_sorting", "use_format_sorting"),
             videoFormatSort = string(current.videoFormatSort, "videoFormatSort", "videoFormatSortOrder"),
             audioFormatSort = string(current.audioFormatSort, "audioFormatSort", "audioFormatSortOrder"),
+            splitByChapters = bool(current.splitByChapters, "splitByChapters", "splitChapters", "split_chapters"),
+            forceKeyframesAtCuts = bool(current.forceKeyframesAtCuts, "forceKeyframesAtCuts", "forceKeyframes", "force_keyframes_at_cuts"),
+            videoClipStart = string(current.videoClipStart, "videoClipStart", "clipStart", "clip_start"),
+            videoClipEnd = string(current.videoClipEnd, "videoClipEnd", "clipEnd", "clip_end"),
             writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles", "write_subtitles", "subtitle"),
             subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages", "subs_lang", "sub_lang", "subtitle_language"),
             proxy = when (val proxyValue = value("proxy")) {
