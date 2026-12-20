@@ -856,7 +856,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("YouTube 音频与高级格式") {
+                        SettingsGroup("YouTube 格式偏好") {
                             Text("视频编码已与 B站共用上方的「视频编码偏好」。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { showAdvancedFormatOptions = !showAdvancedFormatOptions },
@@ -1400,7 +1400,7 @@ fun SettingsScreen(
                                 Text(profileError.orEmpty(), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error)
                             }
-                            Button(
+                            OutlinedButton(
                                 onClick = {
                                     runCatching {
                                         val tokens = profileTokens.lineSequence()
