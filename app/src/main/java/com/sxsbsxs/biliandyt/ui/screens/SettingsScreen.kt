@@ -870,6 +870,18 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                            Text("Bilibili 独立输出容器", style = MaterialTheme.typography.titleSmall)
+                            Text("仅影响 Bilibili 文件；DASH 按此封装，DURL 会在需要时重封装或转码。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRowCompat {
+                                YoutubeDownloadSettings.biliOutputContainers.forEach { value ->
+                                    FilterChip(
+                                        selected = youtubeSettings.biliOutputContainer == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliOutputContainer = value)) },
+                                        label = { Text(value.uppercase()) }
+                                    )
+                                }
+                            }
                             Text("视频编码偏好（B站 / YouTube）", style = MaterialTheme.typography.titleSmall)
                             Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -906,13 +918,8 @@ fun SettingsScreen(
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
-                                        selected = youtubeSettings.container == value && youtubeSettings.biliOutputContainer == value,
-                                        onClick = {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(
-                                                container = value,
-                                                biliOutputContainer = value
-                                            ))
-                                        },
+                                        selected = youtubeSettings.container == value,
+                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value)) },
                                         label = { Text(value.uppercase()) }
                                     )
                                 }
