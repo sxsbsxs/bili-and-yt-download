@@ -454,7 +454,7 @@ fun FormatSelectionScreen(
                 }
                 item {
                     Text(
-                        "已为前 ${data.entries.count { !it.formatSelector.isNullOrBlank() }} 条逐项读取可用格式；未预读的条目会在下载时自动选择最佳格式。",
+                        "已读取 ${data.entries.count { !it.formatSelector.isNullOrBlank() }} 条视频的可用格式（单次最多预读 100 条）；其余条目会在下载时自动选择最佳格式。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
