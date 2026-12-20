@@ -141,7 +141,7 @@ data class YoutubeDownloadSettings(
         const val VIDEO = "VIDEO"
         const val AUDIO_ONLY = "AUDIO_ONLY"
         val containers = setOf("mp4", "mkv")
-        val biliOutputContainers = setOf("mp4", "mkv", "flv", "ts", "mov", "avi", "m4v")
+        val biliOutputContainers = setOf("mp4", "mkv", "flv", "ts", "mov", "avi", "m4v", "webm", "wmv", "mpg")
         val biliDanmakuFormats = setOf("xml", "ass")
         val biliSubtitleFormats = setOf("json", "srt", "ass")
         val audioFormats = setOf("mp3", "m4a", "opus", "wav", "flac")
