@@ -119,13 +119,21 @@ class DownloadWorker(
                     ).toString()
                     else -> result.outputPath
                 }
-                // The public document is now the canonical task output. Remove the
-                // private staging copy only after the public copy has completed.
-                if (finalOutputPath != result.outputPath) stagedFile.delete()
-                repository.updateOutputPath(task.id, finalOutputPath)
-                repository.transition(task.id, DownloadStatus.COMPLETED)
-                if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
-                    notifyDownloadCompleted(task.id, task.title ?: "视频")
+                // Complete the database row only if pause/cancel/delete has not won
+                // the race while the output was being published.
+                val completed = repository.completeIfActive(task.id, finalOutputPath)
+                if (completed) {
+                    if (finalOutputPath != result.outputPath) stagedFile.delete()
+                    if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
+                        notifyDownloadCompleted(task.id, task.title ?: "视频")
+                    }
+                } else {
+                    if (finalOutputPath.startsWith("content://")) {
+                        runCatching { applicationContext.contentResolver.delete(Uri.parse(finalOutputPath), null, null) }
+                    } else {
+                        File(finalOutputPath).delete()
+                    }
+                    stagedFile.delete()
                 }
                 val downloadDirectory = File(
                     applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
