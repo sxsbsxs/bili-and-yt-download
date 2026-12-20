@@ -308,8 +308,23 @@ class YtDlpDownloadEngine(
                 ?: throw IllegalStateException("yt-dlp 已结束，但没有找到媒体输出文件")
             if (output.length() <= 0L) throw IllegalStateException("yt-dlp 输出文件为空")
             publishSidecars(directory, task, output, sidecarExtensions)
+            val selectedTree = settingsStore.downloadTreeUri.first()
+                ?.takeIf(String::isNotBlank)
+                ?.let(Uri::parse)
+            val publishedUri = when {
+                selectedTree != null -> SafDownloadStorage.copyIntoTree(appContext, selectedTree, output)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                    MediaStoreDownloadStorage.copyIntoDownloads(appContext, output)
+                else -> null
+            }
+            val finalOutputPath = if (publishedUri != null) {
+                if (output.exists() && !output.delete()) {
+                    Log.w("YtDlpDownloadEngine", "Published media but could not remove private staging copy: ${output.name}")
+                }
+                publishedUri.toString()
+            } else output.absolutePath
             onProgress(EngineProgress(output.length(), output.length(), 0L, 100f, com.sxsbsxs.biliandyt.engine.EnginePhase.POST_PROCESSING))
-            EngineResult(output.absolutePath)
+            EngineResult(finalOutputPath)
         } finally {
             temporaryCookieFile?.delete()
             poTokenLease?.close()
