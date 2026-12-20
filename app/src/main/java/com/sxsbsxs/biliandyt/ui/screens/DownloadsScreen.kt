@@ -14,7 +14,7 @@ import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.SourceType
 import com.sxsbsxs.biliandyt.ui.components.*
 @Composable
-fun DownloadsScreen(tasks:List<DownloadTask>,onPause:(String)->Unit,onResume:(String)->Unit,onRetry:(String)->Unit,onCancel:(String)->Unit,onDelete:(String)->Unit,onPauseAll:()->Unit,onResumeAll:()->Unit,onOpen:(DownloadTask)->Unit,onShare:(DownloadTask)->Unit,onDeleteFile:(String)->Unit,onRemoveRecord:(String)->Unit,onGoHome:()->Unit){
+fun DownloadsScreen(tasks:List<DownloadTask>,onPause:(String)->Unit,onResume:(String)->Unit,onRetry:(String)->Unit,onCancel:(String)->Unit,onDelete:(String)->Unit,onPauseAll:()->Unit,onResumeAll:()->Unit,onOpen:(DownloadTask)->Unit,onShare:(DownloadTask)->Unit,onDeleteFile:(String)->Unit,onRemoveRecord:(String)->Unit,onGoHome:()->Unit,onOpenUpdateSettings:()->Unit){
  var section by remember{mutableStateOf("进行中")}
  var sourceFilter by remember{mutableStateOf("全部")}
  var query by remember{mutableStateOf("")}
@@ -49,7 +49,12 @@ fun DownloadsScreen(tasks:List<DownloadTask>,onPause:(String)->Unit,onResume:(St
     if(activeAll.isEmpty()&&query.isBlank()&&sourceFilter=="全部")EmptyState("暂无进行中的任务","从首页粘贴视频链接，解析后即可加入下载。","去粘贴链接",onGoHome)
     else EmptyState("没有匹配的任务","试试更换站点分类或搜索关键词。")
    }}else items(active,key={it.id}){task->
-    DownloadQueueItem(task,onPause=if(task.status in setOf(DownloadStatus.QUEUED,DownloadStatus.DOWNLOADING))({onPause(task.id)})else null,onResume=if(task.status==DownloadStatus.PAUSED)({onResume(task.id)})else null,onRetry=if(task.status==DownloadStatus.FAILED)({onRetry(task.id)})else null,onCancel=if(task.status !in setOf(DownloadStatus.CANCELLED,DownloadStatus.COMPLETED))({onCancel(task.id)})else null,onDelete={onDelete(task.id)})
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+     DownloadQueueItem(task,onPause=if(task.status in setOf(DownloadStatus.QUEUED,DownloadStatus.DOWNLOADING))({onPause(task.id)})else null,onResume=if(task.status==DownloadStatus.PAUSED)({onResume(task.id)})else null,onRetry=if(task.status==DownloadStatus.FAILED)({onRetry(task.id)})else null,onCancel=if(task.status !in setOf(DownloadStatus.CANCELLED,DownloadStatus.COMPLETED))({onCancel(task.id)})else null,onDelete={onDelete(task.id)})
+     if (task.status == DownloadStatus.FAILED && task.errorCode == "YOUTUBE_PLAYER_URL") {
+      OutlinedButton(onClick=onOpenUpdateSettings,modifier=Modifier.fillMaxWidth()) { Text("检查 yt-dlp 修复更新") }
+     }
+    }
    }
   }else{
    if(completed.isEmpty())item{Box(Modifier.fillParentMaxHeight(0.68f),contentAlignment=Alignment.Center){EmptyState(if(completedAll.isEmpty())"还没有已完成的视频" else "没有匹配的任务",if(completedAll.isEmpty())"下载完成的文件会自动归档在这里。" else "试试更换站点分类或搜索关键词。")}}
