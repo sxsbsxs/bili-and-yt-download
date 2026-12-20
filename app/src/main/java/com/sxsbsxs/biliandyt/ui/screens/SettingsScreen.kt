@@ -666,6 +666,17 @@ fun SettingsScreen(
                                 supportingText = { Text("音频模式单独使用；与 Bilibili 模板共用变量，也兼容 yt-dlp 原生字段。") },
                                 singleLine = true
                             )
+                            Text("点击变量可追加到音频模板：", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRowCompat {
+                                listOf("{title}" to "标题", "{uploader}" to "上传者", "{part}" to "分P/序号", "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID").forEach { (token, label) ->
+                                    FilterChip(selected = false, onClick = {
+                                        audioTemplate += token
+                                        runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(audioTemplate) }
+                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeAudioOutputTemplate = it)) }
+                                    }, label = { Text(label) })
+                                }
+                            }
                             Text(
                                 "音频预览：" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
                                     audioTemplate,
