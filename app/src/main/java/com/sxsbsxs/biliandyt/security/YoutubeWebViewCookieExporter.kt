@@ -28,12 +28,12 @@ object YoutubeWebViewCookieExporter {
     )
 
     fun export(manager: CookieManager = CookieManager.getInstance()): String {
-        val cookies = linkedMapOf<Pair<String, String>, NetscapeCookie>()
+        val cookies = linkedMapOf<Triple<String, String, String>, NetscapeCookie>()
         cookieHosts.forEach { host ->
             val domain = cookieDomainForHost(host)
             val header = manager.getCookie("https://$host/").orEmpty()
             parseCookieHeader(header, domain).forEach { cookie ->
-                cookies[cookie.domain to cookie.name] = cookie
+                cookies[cookieIdentity(cookie)] = cookie
             }
         }
         requireAuthenticated(cookies.values)
@@ -47,7 +47,7 @@ object YoutubeWebViewCookieExporter {
     ): String {
         manager.flush()
         val target = normalizeTargetUrl(url)
-        val cookies = LinkedHashMap<Pair<String, String>, NetscapeCookie>()
+        val cookies = LinkedHashMap<Triple<String, String, String>, NetscapeCookie>()
 
         runCatching { readChromiumCookieDatabase(context, target.host) }
             .getOrDefault(emptyList())
@@ -61,7 +61,7 @@ object YoutubeWebViewCookieExporter {
             val domain = cookieDomainForHost(host)
             val header = manager.getCookie("https://$host/").orEmpty()
             parseCookieHeader(header, domain).forEach { cookie ->
-                cookies.putIfAbsent(cookie.domain to cookie.name, cookie)
+                cookies.putIfAbsent(cookieIdentity(cookie), cookie)
             }
         }
 
@@ -92,6 +92,9 @@ object YoutubeWebViewCookieExporter {
         "googlevideo.com" -> ".googlevideo.com"
         else -> throw IllegalArgumentException("Unsupported YouTube cookie host")
     }
+
+    internal fun cookieIdentity(cookie: NetscapeCookie): Triple<String, String, String> =
+        Triple(cookie.domain, cookie.path, cookie.name)
 
     internal fun chromiumExpiryToUnixSeconds(value: Long): Long {
         if (value <= 0L) return 0L
