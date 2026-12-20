@@ -1452,9 +1452,10 @@ fun SettingsScreen(
                     SettingsPage.ABOUT -> {
                         SettingsGroup("应用信息") {
                             InfoRow("项目", "Bili & YT Download")
+                            InfoRow("当前版本", com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)
                             InfoRow("下载引擎", "Bilibili 原生引擎 + yt-dlp")
                             InfoRow("开源许可", "应用 GPL-3.0。")
-                            TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/blob/fix/youtube-format-parse-settings-20261220/THIRD_PARTY_NOTICES.md") }, modifier = Modifier.fillMaxWidth()) { Text("查看第三方组件许可") }
+                            OutlinedButton(onClick = { showThirdPartyLicenses = true }, modifier = Modifier.fillMaxWidth()) { Text("查看第三方组件许可") }
                         }
                         SettingsGroup("使用说明") {
                             Text("请仅下载你有权访问和保存的内容。账号登录不会提升平台授予的内容权限。",
@@ -1466,6 +1467,28 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(20.dp))
             }
+        }
+        if (showThirdPartyLicenses) {
+            AlertDialog(
+                onDismissRequest = { showThirdPartyLicenses = false },
+                title = { Text("第三方组件与许可") },
+                text = {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("本应用包含或依赖以下开源组件：")
+                        Text("yt-dlp 与 yt-dlp-ejs：Unlicense / 对应上游许可。\nhttps://github.com/yt-dlp/yt-dlp")
+                        Text("YTDLnis yt-dlp 插件（DeArrow、Lyrics、BurnSubs、PO Token Bridge）：GPL-3.0。\nhttps://github.com/deniscerri/ytdlnis")
+                        Text("aria2-next Android package：GPL-3.0。\nhttps://github.com/deniscerri/ytdlnis-packages")
+                        Text("FFmpegKit-maintained：以随发行包提供的组件许可与声明为准。")
+                        Text("第三方组件保留各自版权和许可。完整声明文件随项目源码提供：THIRD_PARTY_NOTICES.md。",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showThirdPartyLicenses = false }) { Text("关闭") } },
+                dismissButton = {
+                    TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/blob/fix/youtube-format-parse-settings-20261220/THIRD_PARTY_NOTICES.md") }) { Text("打开完整声明") }
+                }
+            )
         }
         if (confirmClearAccount != null) {
             val accountLabel = if (confirmClearAccount == "bili") "Bilibili" else "YouTube"
