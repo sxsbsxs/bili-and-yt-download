@@ -24,11 +24,35 @@ object YtDlpRuntimeUpdater {
     private const val MAX_WHEEL_BYTES = 40L * 1024 * 1024
     private const val MAX_EXTRACTED_BYTES = 160L * 1024 * 1024
 
-    fun activate(context: Context, python: Python) {
+    fun activate(context: Context, python: Python): Boolean {
         val sitePackages = File(context.applicationContext.filesDir, "ytdlp-runtime/site-packages")
-        if (!File(sitePackages, "yt_dlp/__init__.py").isFile) return
+        if (!File(sitePackages, "yt_dlp/__init__.py").isFile) return false
         val sysPath = python.getModule("sys").get("path")
         sysPath?.callAttr("insert", 0, sitePackages.absolutePath)
+        return true
+    }
+
+    /** Disables and removes an override if the next-start import/compatibility check rejects it. */
+    fun rollbackActivation(context: Context, python: Python) {
+        val app = context.applicationContext
+        val sitePackages = File(app.filesDir, "ytdlp-runtime/site-packages").absolutePath
+        val builtins = python.getModule("builtins")
+        builtins.callAttr(
+            "exec",
+            """
+            import sys
+            try:
+                sys.path.remove("$sitePackages")
+            except ValueError:
+                pass
+            for _name in list(sys.modules):
+                if (_name == "yt_dlp" or _name.startswith("yt_dlp.") or
+                    _name == "yt_dlp_ejs" or _name.startswith("yt_dlp_ejs.") or
+                    _name == "ytdlp_runner"):
+                    del sys.modules[_name]
+            """.trimIndent()
+        )
+        File(app.filesDir, "ytdlp-runtime").deleteRecursively()
     }
 
     fun update(context: Context): YtDlpRuntimeUpdateResult {
