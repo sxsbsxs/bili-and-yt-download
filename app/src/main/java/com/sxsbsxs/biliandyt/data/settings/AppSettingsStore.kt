@@ -64,6 +64,8 @@ data class YoutubeDownloadSettings(
     val audioMultiStreams: Boolean = false,
     val splitByChapters: Boolean = false,
     val forceKeyframesAtCuts: Boolean = false,
+    val videoClipStart: String = "",
+    val videoClipEnd: String = "",
     val writeSubtitles: Boolean = false,
     val subtitleLanguages: String = "all",
     val subtitleFormat: String = "",
@@ -459,6 +461,40 @@ object YoutubeSettingsValidation {
         return normalized
     }
 
+    fun normalizeClipTime(value: String): String {
+        val normalized = value.trim()
+        if (normalized.isEmpty()) return ""
+        require(normalized.length <= 16 && normalized.matches(Regex("""[0-9]+(?::[0-5]?[0-9]){0,2}(?:\\.[0-9]{1,3})?"""))) {
+            "裁剪时间格式无效，请使用秒数、MM:SS 或 HH:MM:SS。"
+        }
+        val seconds = clipTimeSeconds(normalized)
+        require(seconds in 0.0..86400.0) { "裁剪时间必须在 24 小时以内。" }
+        return normalized
+    }
+
+    fun normalizeClipRange(start: String, end: String): Pair<String, String> {
+        val normalizedStart = normalizeClipTime(start)
+        val normalizedEnd = normalizeClipTime(end)
+        require(normalizedStart.isBlank() == normalizedEnd.isBlank()) {
+            "视频裁剪的起点和终点必须同时填写，留空则不裁剪。"
+        }
+        if (normalizedStart.isNotBlank()) {
+            require(clipTimeSeconds(normalizedEnd) > clipTimeSeconds(normalizedStart)) {
+                "裁剪终点必须晚于起点。"
+            }
+        }
+        return normalizedStart to normalizedEnd
+    }
+
+    private fun clipTimeSeconds(value: String): Double {
+        val pieces = value.split(':')
+        return when (pieces.size) {
+            1 -> pieces[0].toDouble()
+            2 -> pieces[0].toDouble() * 60.0 + pieces[1].toDouble()
+            else -> pieces[0].toDouble() * 3600.0 + pieces[1].toDouble() * 60.0 + pieces[2].toDouble()
+        }
+    }
+
     fun normalizeTemplate(value: String, fallback: String): String {
         val normalized = value.trim().ifBlank { fallback }
         require(normalized.length <= 180 && '\u0000' !in normalized) { "文件名模板无效" }
@@ -653,10 +689,13 @@ class AppSettingsStore(private val context: Context) {
     }
 
     suspend fun setYoutubeSettings(value: YoutubeDownloadSettings) {
+        val clipRange = YoutubeSettingsValidation.normalizeClipRange(value.videoClipStart, value.videoClipEnd)
         val n = value.copy(
             maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 10),
             maxConcurrentConnections = value.maxConcurrentConnections.coerceIn(1, 256),
             downloadMode = value.downloadMode.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
+            videoClipStart = clipRange.first,
+            videoClipEnd = clipRange.second,
             container = value.container.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4",
             audioFormat = value.audioFormat.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = value.audioQuality.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
