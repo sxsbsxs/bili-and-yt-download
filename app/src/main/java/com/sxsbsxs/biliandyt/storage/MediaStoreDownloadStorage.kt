@@ -25,7 +25,7 @@ object MediaStoreDownloadStorage {
         val resolver = context.contentResolver
         val subPath = relativeDirectory.orEmpty().replace('\\', '/')
             .split('/')
-            .filter(String::isNotBlank)
+            .filter { it.isNotBlank() && it != "." }
             .onEach { segment ->
                 require(segment != "." && segment != ".." && !segment.contains(':')) {
                     "保存目录包含无效路径片段。"
