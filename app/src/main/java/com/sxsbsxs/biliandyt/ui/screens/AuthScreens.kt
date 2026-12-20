@@ -60,6 +60,7 @@ fun BiliQrLoginScreen(
     var status by remember { mutableStateOf("正在申请二维码…") }
     var expired by remember { mutableStateOf(false) }
     var remainingSeconds by remember { mutableIntStateOf(180) }
+    var automaticRefreshCount by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
@@ -83,7 +84,13 @@ fun BiliQrLoginScreen(
                     BiliQrState.WAITING -> Unit
                     BiliQrState.SCANNED -> status = "已扫码，请在手机上确认登录。"
                     BiliQrState.EXPIRED -> {
-                        expired = true
+                        if (automaticRefreshCount < 1) {
+                            automaticRefreshCount++
+                            reload++
+                        } else {
+                            expired = true
+                            status = "二维码已过期，请重新生成。"
+                        }
                         return@LaunchedEffect
                     }
                     BiliQrState.SUCCESS -> {
@@ -166,7 +173,7 @@ fun BiliQrLoginScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.weight(1f))
-        if (expired) PrimaryButton("重新生成二维码", { reload++ }, Modifier.fillMaxWidth())
+        if (expired) PrimaryButton("重新生成二维码", { automaticRefreshCount = 0; reload++ }, Modifier.fillMaxWidth())
         SecondaryButton("取消", onBack, Modifier.fillMaxWidth())
     }
 }
