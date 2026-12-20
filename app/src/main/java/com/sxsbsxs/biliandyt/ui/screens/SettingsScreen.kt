@@ -236,6 +236,35 @@ fun SettingsScreen(
                             SettingsSwitchRow("下载归档", "记录已成功下载的 YouTube 视频，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(downloadArchive = it))
                             }
+
+                            var archiveName by remember(youtubeSettings.downloadArchiveFileName) {
+                                mutableStateOf(youtubeSettings.downloadArchiveFileName)
+                            }
+                            OutlinedTextField(
+                                value = archiveName,
+                                onValueChange = { archiveName = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("归档文件名") },
+                                supportingText = {
+                                    Text("保存在应用私有目录；仅允许字母、数字、点、下划线和连字符。默认 yt-dlp-download-archive.txt。")
+                                },
+                                singleLine = true
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        YoutubeSettingsValidation.normalizeArchiveFileName(archiveName)
+                                    }.onSuccess { normalized ->
+                                        archiveName = normalized
+                                        onYoutubeSettingsChange(
+                                            youtubeSettings.copy(downloadArchiveFileName = normalized)
+                                        )
+                                    }.onFailure {
+                                        archiveName = archiveName.trim()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存归档文件名") }
                             Text("YouTube 重复任务策略", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("overwrite" to "覆盖", "skip" to "跳过").forEach { (value, label) ->

@@ -49,9 +49,16 @@ internal object YtdlpPoTokenServer {
             ensureStarted(context.applicationContext)
             leaseCount += 1
             try {
-                val socket = serverSocket ?: error("PO Token local server is not running.")
-                val environment = python.getModule("os").get("environ")
-                environment.callAttr("__setitem__", PORT_ENV, socket.localPort.toString())
+                val activeSocket = requireNotNull(serverSocket) {
+                    "PO Token local server is not running."
+                }
+                val osModule = requireNotNull(python.getModule("os")) {
+                    "Chaquopy could not load the os module."
+                }
+                val environment = requireNotNull(osModule.get("environ")) {
+                    "Chaquopy os.environ is unavailable."
+                }
+                environment.callAttr("__setitem__", PORT_ENV, activeSocket.getLocalPort().toString())
                 environment.callAttr("__setitem__", KEY_ENV, secret)
             } catch (failure: Exception) {
                 leaseCount = (leaseCount - 1).coerceAtLeast(0)
@@ -86,7 +93,12 @@ internal object YtdlpPoTokenServer {
             leaseCount = (leaseCount - 1).coerceAtLeast(0)
             if (leaseCount == 0) {
                 runCatching {
-                    val environment = python.getModule("os").get("environ")
+                    val osModule = requireNotNull(python.getModule("os")) {
+                        "Chaquopy could not load the os module."
+                    }
+                    val environment = requireNotNull(osModule.get("environ")) {
+                        "Chaquopy os.environ is unavailable."
+                    }
                     environment.callAttr("pop", PORT_ENV, "")
                     environment.callAttr("pop", KEY_ENV, "")
                 }

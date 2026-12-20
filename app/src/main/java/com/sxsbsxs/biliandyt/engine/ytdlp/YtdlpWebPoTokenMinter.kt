@@ -38,7 +38,7 @@ import kotlin.coroutines.resumeWithException
  */
 internal object YtdlpWebPoTokenMinter {
     private const val INIT_TIMEOUT_MS = 30_000L
-    private const val MINT_TIMEOUT_MS = 60_000L
+    internal const val MINT_TIMEOUT_MS = 60_000L
     private val mutex = Mutex()
     private var generator: BotGuardWebView? = null
 
@@ -205,7 +205,7 @@ private class BotGuardWebView private constructor(
     }
 
     suspend fun mint(identifier: String): YtdlpWebPoTokenMinter.MintedToken =
-        withTimeout(MINT_TIMEOUT_MS) {
+        withTimeout(YtdlpWebPoTokenMinter.MINT_TIMEOUT_MS) {
             val token = suspendCancellableCoroutine<String> { continuation ->
                 val id = nextRequestId.incrementAndGet()
                 tokenContinuations[id] = continuation

@@ -6,6 +6,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCH_PATH = ROOT / "app/src/main/assets/ytdlp_runner_patch.py"
+POT_PROVIDER_PATH = ROOT / (
+    "app/src/main/assets/yt_dlp_plugins/ytdlnispot/"
+    "yt_dlp_plugins/extractor/getpot_ytdlnis.py"
+)
 
 
 def main() -> None:
@@ -15,6 +19,9 @@ def main() -> None:
     }
     source = PATCH_PATH.read_text(encoding="utf-8")
     exec(compile(source, str(PATCH_PATH), "exec"), namespace)
+
+    provider_source = POT_PROVIDER_PATH.read_text(encoding="utf-8")
+    compile(provider_source, str(POT_PROVIDER_PATH), "exec")
 
     arguments = [
         "--extractor-args",
@@ -33,7 +40,7 @@ def main() -> None:
     assert extractor_args["generic"]["formats"] == ["progressive", "dash"], extractor_args
     assert options["compat_opts"] == ["no-keep-subs"], options
 
-    print("PASS: yt-dlp extractor arguments and subtitle compatibility options are mapped.")
+    print("PASS: yt-dlp runner arguments, subtitle compatibility options and PO Token plugin syntax are valid.")
 
 
 if __name__ == "__main__":
