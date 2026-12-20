@@ -6,7 +6,7 @@ supported app options into the Python YoutubeDL API before each execution.
 import re
 import shlex
 
-APP_YTDLP_RUNNER_PATCH_VERSION = 3
+APP_YTDLP_RUNNER_PATCH_VERSION = 4
 _original_cli_to_opts = _cli_to_opts
 
 
@@ -48,6 +48,9 @@ def _patched_cli_to_opts(cli_flags):
         "--mtime": "updatetime",
         "--write-description": "writedescription",
         "--no-overwrites": "nooverwrites",
+        "--audio-multistreams": "allow_multiple_audio_streams",
+        "--split-chapters": "split_chapters",
+        "--force-keyframes-at-cuts": "force_keyframes_at_cuts",
     }
     value_flags = {
         "--retries": "retries",
@@ -59,6 +62,8 @@ def _patched_cli_to_opts(cli_flags):
         "--format-sort": "format_sort",
         "--sub-langs": "subtitleslangs",
         "--download-archive": "download_archive",
+        "--convert-subs": "convertsubtitles",
+        "--sleep-interval": "sleep_interval",
     }
 
     index = 0
@@ -72,6 +77,18 @@ def _patched_cli_to_opts(cli_flags):
         if flag == "--no-embed-chapters":
             opts["embedchapters"] = False
             index += 1
+            continue
+
+        if flag == "--add-header":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --add-header")
+            name, separator, value = flags[index + 1].partition(":")
+            if not separator or not name.strip() or not value.strip():
+                raise ValueError("Invalid --add-header value")
+            headers = dict(opts.get("http_headers") or {})
+            headers[name.strip()] = value.strip()
+            opts["http_headers"] = headers
+            index += 2
             continue
 
         if flag == "--js-runtimes":
