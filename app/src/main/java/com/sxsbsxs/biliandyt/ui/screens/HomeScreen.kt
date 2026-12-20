@@ -8,7 +8,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -26,7 +30,7 @@ fun HomeScreen(url:String,onUrlChange:(String)->Unit,onAdd:()->Unit,recentTasks:
   item{
    ElevatedCard(shape=MaterialTheme.shapes.large,colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface)){
     Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-     OutlinedTextField(value=url,onValueChange=onUrlChange,modifier=Modifier.fillMaxWidth(),placeholder={Text("粘贴视频链接、分享文案或 BV / av 号")},minLines=2,maxLines=4,textStyle=MaterialTheme.typography.bodyMedium.copy(fontFamily=FontFamily.Monospace,lineBreak=LineBreak.Simple),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),shape=MaterialTheme.shapes.medium,trailingIcon={if(url.isNotEmpty())IconButton(onClick={onUrlChange("")}){Icon(Icons.Outlined.Close,contentDescription="清空链接")}})
+     OutlinedTextField(value=url,onValueChange=onUrlChange,modifier=Modifier.fillMaxWidth(),placeholder={Text("粘贴视频链接、分享文案或 BV / av 号")},minLines=2,maxLines=4,textStyle=MaterialTheme.typography.bodyMedium.copy(fontFamily=FontFamily.Monospace,lineBreak=LineBreak.Simple),visualTransformation=BreakAnywhereVisualTransformation,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),shape=MaterialTheme.shapes.medium,trailingIcon={if(url.isNotEmpty())IconButton(onClick={onUrlChange("")}){Icon(Icons.Outlined.Close,contentDescription="清空链接")}})
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
       OutlinedButton(onClick={clipboard.getText()?.text?.let(onUrlChange)?:Unit},modifier=Modifier.weight(1f).height(48.dp),shape=MaterialTheme.shapes.medium){Text("粘贴链接")}
       PrimaryButton("解析并下载",onAdd,modifier=Modifier.weight(1.35f).height(48.dp),enabled=links.isNotEmpty())
@@ -57,4 +61,52 @@ fun HomeScreen(url:String,onUrlChange:(String)->Unit,onAdd:()->Unit,recentTasks:
    }
   }
  }
+}
+
+/**
+ * Adds zero-width break opportunities between grapheme code points in the visual
+ * representation only. The actual field value remains untouched for URL parsing,
+ * paste, and download submission.
+ */
+private object BreakAnywhereVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val source = text.text
+        val transformed = StringBuilder(source.length * 2)
+        val originalToTransformed = IntArray(source.length + 1)
+        val transformedToOriginal = ArrayList<Int>(source.length * 2 + 1)
+        var sourceIndex = 0
+
+        while (sourceIndex < source.length) {
+            originalToTransformed[sourceIndex] = transformed.length
+            val codePoint = source.codePointAt(sourceIndex)
+            val width = Character.charCount(codePoint)
+            transformed.appendCodePoint(codePoint)
+            repeat(width) { offset ->
+                transformedToOriginal.add(sourceIndex + offset)
+            }
+            sourceIndex += width
+            originalToTransformed[sourceIndex] = transformed.length
+
+            if (sourceIndex < source.length &&
+                source[sourceIndex] != ' ' &&
+                source[sourceIndex] != '\\n' &&
+                source[sourceIndex] != '\\r' &&
+                source[sourceIndex] != '\\t'
+            ) {
+                transformed.append('\\u200B')
+                transformedToOriginal.add(sourceIndex)
+            }
+        }
+
+        originalToTransformed[source.length] = transformed.length
+        transformedToOriginal.add(source.length)
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                originalToTransformed[offset.coerceIn(0, source.length)]
+
+            override fun transformedToOriginal(offset: Int): Int =
+                transformedToOriginal[offset.coerceIn(0, transformedToOriginal.lastIndex)]
+        }
+        return TransformedText(AnnotatedString(transformed.toString()), mapping)
+    }
 }

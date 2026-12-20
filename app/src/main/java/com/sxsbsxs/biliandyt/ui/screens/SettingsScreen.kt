@@ -235,7 +235,7 @@ fun SettingsScreen(
                     SettingsEntry(
                         entry,
                         if (entry == SettingsPage.ACCOUNTS) {
-                            "${if (biliCookieSaved) "Bilibili 已登录" else "Bilibili 未登录"} · ${if (youtubeCookieSaved) "YouTube 已登录" else "YouTube 未登录"}"
+                            "${if (biliCookieSaved) "Bilibili 已保存 Cookie" else "Bilibili 未登录"} · ${if (youtubeCookieSaved) "YouTube 已保存 Cookie" else "YouTube 未登录"}"
                         } else entry.subtitle
                     ) { page = entry }
                 }
@@ -325,7 +325,7 @@ fun SettingsScreen(
                             )
                         }
                         SettingsGroup("通用下载行为") {
-                            SettingsSwitchRow("仅在 Wi-Fi 下载", "沿用旧版 BiliDl 默认行为；限制新任务在非 Wi-Fi 网络启动。", youtubeSettings.wifiOnly) {
+                            SettingsSwitchRow("仅在 Wi-Fi 下载", "新任务默认仅在 Wi-Fi 下启动。", youtubeSettings.wifiOnly) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(wifiOnly = it))
                             }
                             SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
@@ -601,7 +601,7 @@ fun SettingsScreen(
                                 steps = 0
                             )
                             Text(
-                                "限制 YouTube 任务的启动频率；不影响单个视频任务或 Bilibili 引擎。以下参数适用于 yt-dlp 站点。",
+                                "限制 YouTube 与其他 yt-dlp 任务的启动频率；单个视频的分段下载不受影响。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -665,7 +665,7 @@ fun SettingsScreen(
                             SettingsSwitchRow("默认下载字幕", "下载视频信息中提供的字幕文件。", youtubeSettings.biliDownloadSubtitles) {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliDownloadSubtitles = it))
                             }
-                            Text("优先视频编码", style = MaterialTheme.typography.titleSmall)
+                            Text("Bilibili 视频编码偏好", style = MaterialTheme.typography.titleSmall)
                             Text("AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
@@ -724,14 +724,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("YouTube 格式偏好") {
-                            SettingsSwitchRow(
-                                "仅在音频模式转换格式",
-                                "关闭时保留源站音轨容器；开启后按上方选择的 MP3、M4A、Opus 等格式转换。",
-                                youtubeSettings.convertAudioFormat
-                            ) {
-                                onYoutubeSettingsChange(youtubeSettings.copy(convertAudioFormat = it))
-                            }
-                            Text("视频编码偏好（仅影响 YouTube）", style = MaterialTheme.typography.titleSmall)
+                            Text("YouTube 视频编码偏好", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("any" to "不限", "avc" to "H.264", "vp9" to "VP9", "av1" to "AV1", "hevc" to "HEVC")
                                     .forEach { (key, label) ->
@@ -749,6 +742,13 @@ fun SettingsScreen(
                                 Text(if (showAdvancedFormatOptions) "收起高级格式选项" else "高级格式选项")
                             }
                             if (showAdvancedFormatOptions) {
+                            SettingsSwitchRow(
+                                "仅在音频模式转换格式",
+                                "关闭时保留源站音轨容器；开启后按上方选择的 MP3、M4A、Opus 等格式转换。",
+                                youtubeSettings.convertAudioFormat
+                            ) {
+                                onYoutubeSettingsChange(youtubeSettings.copy(convertAudioFormat = it))
+                            }
                             Text("音频编码偏好", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("any" to "不限", "aac" to "AAC", "opus" to "Opus", "vorbis" to "Vorbis", "mp3" to "MP3", "flac" to "FLAC")
@@ -1052,7 +1052,12 @@ fun SettingsScreen(
                                 listOf(
                                     Triple("粉（默认）", BilibiliPink, "粉"),
                                     Triple("B站蓝", BilibiliBlue, "蓝"),
-                                    Triple("靛蓝", AccentIndigo, "靛")
+                                    Triple("靛蓝", AccentIndigo, "靛"),
+                                    Triple("紫罗兰", Color(0xFF8B5CF6), "紫"),
+                                    Triple("青绿", Color(0xFF0F9D8A), "青"),
+                                    Triple("森林绿", Color(0xFF2E7D32), "绿"),
+                                    Triple("琥珀橙", Color(0xFFE68A00), "橙"),
+                                    Triple("珊瑚红", Color(0xFFE05252), "红")
                                 ).forEach { (label, color, short) ->
                                     FilterChip(
                                         selected = accent == color || (accent == null && color == BilibiliPink),
@@ -1192,15 +1197,15 @@ fun SettingsScreen(
                                 onYoutubeSettingsChange(youtubeSettings.copy(autoPoTokenProvider = it))
                             }
                             Text(
-                                "这是 YTDLnis WebView Provider 的移植版本。Token 只在当前解析或下载任务期间按需生成；关闭后仍可使用下方手动配置的 PO Token。",
+                                "Token 只在当前解析或下载任务期间按需生成；关闭后仍可使用下方手动配置的 PO Token。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        SettingsGroup("按网址匹配 Player Client / PO Token") {
+                        if (developerOptionsExpanded) {\n                        SettingsGroup("按网址匹配 Player Client / PO Token") {
                             Text(
-                                "与 YTDLnis 一样，可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 YouTube 视频。每行一个规则。",
+                                "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 YouTube 视频。每行一个规则。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1370,7 +1375,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        if (developerOptionsExpanded) SettingsGroup("开发者命令模板") {
+                        }\n\n                        if (developerOptionsExpanded) SettingsGroup("开发者命令模板") {
                             var templateName by remember { mutableStateOf("") }
                             var templateArguments by remember { mutableStateOf("") }
                             var templateError by remember { mutableStateOf<String?>(null) }
@@ -1685,7 +1690,7 @@ private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Un
         color = Color.Transparent
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1719,12 +1724,12 @@ private fun SettingsSectionTitle(title: String) {
 
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
         }
     }
 }
