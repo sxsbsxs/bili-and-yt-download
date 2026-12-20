@@ -50,6 +50,7 @@ import com.sxsbsxs.biliandyt.data.settings.YoutubePoTokenEntry
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRuntimeUpdater
 import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import java.util.UUID
 import com.sxsbsxs.biliandyt.ui.theme.*
@@ -112,6 +113,7 @@ fun SettingsScreen(
     val clipboard = LocalClipboardManager.current
     var checkingAppUpdate by remember { mutableStateOf(false) }
     var checkingYtDlpUpdate by remember { mutableStateOf(false) }
+    var installingYtDlpUpdate by remember { mutableStateOf(false) }
     var appUpdateMessage by remember { mutableStateOf("尚未检查") }
     var ytDlpUpdateMessage by remember { mutableStateOf("尚未检查") }
     var latestAppRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
@@ -1547,7 +1549,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("内置 yt-dlp 版本", YtDlpRunnerPatcher.runtimeVersion)
-                            InfoRow("更新方式", "随安装包提供；独立组件更新尚未接入。")
+                            InfoRow("更新方式", "可独立更新；PyPI wheel 经 SHA-256 校验，重启应用后生效。")
                             OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
                                 scope.launch {
                                     checkingYtDlpUpdate = true
@@ -1555,12 +1557,37 @@ fun SettingsScreen(
                                     runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("yt-dlp", "yt-dlp") } }
                                         .onSuccess { release ->
                                             latestYtDlpRelease = release
-                                            ytDlpUpdateMessage = if (isVersionNewer(release.tag, YtDlpRunnerPatcher.runtimeVersion)) "发现新版本：" + release.tag + "。当前组件尚不能在应用内替换。" else "内置组件已是最新或上游尚无更新。"
+                                            ytDlpUpdateMessage = if (isVersionNewer(release.tag, YtDlpRunnerPatcher.runtimeVersion)) "发现新版本：" + release.tag + "。可使用下方按钮安全更新组件。" else "内置组件已是最新或上游尚无更新。"
                                         }.onFailure { ytDlpUpdateMessage = "检查失败：" + (it.message ?: "网络请求失败") }
                                     checkingYtDlpUpdate = false
                                 }
                             }, modifier = Modifier.fillMaxWidth()) {
                                 if (checkingYtDlpUpdate) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("检查 yt-dlp 更新")
+                            }
+                            OutlinedButton(
+                                enabled = !installingYtDlpUpdate,
+                                onClick = {
+                                    scope.launch {
+                                        installingYtDlpUpdate = true
+                                        ytDlpUpdateMessage = "正在下载并校验 yt-dlp 与 EJS 运行时…"
+                                        runCatching {
+                                            withContext(Dispatchers.IO) { YtDlpRuntimeUpdater.update(context) }
+                                        }.onSuccess { result ->
+                                            ytDlpUpdateMessage = if (result.changed) {
+                                                "已安装 yt-dlp ${result.ytDlpVersion} 与 EJS ${result.ejsVersion}。完全关闭并重新打开应用后生效。"
+                                            } else {
+                                                "运行时已是最新：yt-dlp ${result.ytDlpVersion} · EJS ${result.ejsVersion}。"
+                                            }
+                                        }.onFailure {
+                                            ytDlpUpdateMessage = "组件更新失败：" + (it.message ?: "未知错误")
+                                        }
+                                        installingYtDlpUpdate = false
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (installingYtDlpUpdate) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                else Text("下载并安装 yt-dlp 更新")
                             }
                             Text(ytDlpUpdateMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             latestYtDlpRelease?.let { release -> TextButton(onClick = { uriHandler.openUri(release.url) }, modifier = Modifier.fillMaxWidth()) { Text("查看 yt-dlp 发布记录") } }
@@ -1571,7 +1598,7 @@ fun SettingsScreen(
                                 InfoRow("JavaScript 运行时", "QuickJS-NG 0.15.1")
                                 InfoRow("yt-dlp EJS", "yt-dlp-ejs 0.9.0")
                                 InfoRow("PO Token", "由独立的 Android WebView BotGuard Provider 按需生成。")
-                                InfoRow("更新限制", "当前随 APK 更新；在线下载、SHA-256 校验、原子替换和回滚流程尚未实现。")
+                                InfoRow("更新安全", "PyPI SHA-256 校验、私有目录暂存、路径穿越防护、原子切换与失败回滚。")
                             }
                         }
                     }
