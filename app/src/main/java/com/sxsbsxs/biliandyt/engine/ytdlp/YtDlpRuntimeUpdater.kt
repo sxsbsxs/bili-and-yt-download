@@ -25,7 +25,16 @@ object YtDlpRuntimeUpdater {
     private const val MAX_EXTRACTED_BYTES = 160L * 1024 * 1024
 
     fun activate(context: Context, python: Python): Boolean {
-        val sitePackages = File(context.applicationContext.filesDir, "ytdlp-runtime/site-packages")
+        val app = context.applicationContext
+        val runtimeRoot = File(app.filesDir, "ytdlp-runtime")
+        val backup = File(app.filesDir, "ytdlp-runtime.previous")
+        // Recover a process interruption between the two same-filesystem renames.
+        if (!runtimeRoot.exists() && backup.exists()) {
+            check(backup.renameTo(runtimeRoot)) { "无法恢复上一次 yt-dlp 运行时更新备份。" }
+        } else if (runtimeRoot.exists() && backup.exists()) {
+            backup.deleteRecursively()
+        }
+        val sitePackages = File(runtimeRoot, "site-packages")
         if (!File(sitePackages, "yt_dlp/__init__.py").isFile) return false
         val builtins = python.getModule("builtins")
         builtins.callAttr(
