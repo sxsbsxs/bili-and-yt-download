@@ -139,7 +139,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     }
     LaunchedEffect(context, appUpdateCheckFinished, showUpdateDialog, installingUpdate, latestRelease) {
         if (!appUpdateCheckFinished || showUpdateDialog || installingUpdate ||
-            (latestRelease != null && isNewerAppVersion(latestRelease.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME))
+            (latestRelease?.let { isNewerAppVersion(it.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME) } == true)
         ) return@LaunchedEffect
         val prefs = context.getSharedPreferences("ytdlp_update_check", android.content.Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
