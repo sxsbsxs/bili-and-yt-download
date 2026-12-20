@@ -12,6 +12,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
