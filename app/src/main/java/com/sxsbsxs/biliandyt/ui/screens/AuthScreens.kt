@@ -402,6 +402,7 @@ fun YoutubeCookieProfilesScreen(
     onCopy: (String) -> Unit,
     onExport: (String) -> Unit
 ) {
+    var pendingDeleteProfile by remember { mutableStateOf<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary?>(null) }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -496,7 +497,7 @@ fun YoutubeCookieProfilesScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text("导出文件")
                                 }
-                                TextButton(onClick = { onDelete(profile.id) }) {
+                                TextButton(onClick = { pendingDeleteProfile = profile }) {
                                     Icon(Icons.Outlined.Delete, contentDescription = null)
                                     Spacer(Modifier.width(4.dp))
                                     Text("删除")
@@ -507,5 +508,21 @@ fun YoutubeCookieProfilesScreen(
                 }
             }
         }
+    }
+    pendingDeleteProfile?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteProfile = null },
+            title = { Text("删除 Cookie 配置？") },
+            text = { Text("将永久删除“${profile.name}”中的登录凭证。此操作不可撤销。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteProfile = null
+                    onDelete(profile.id)
+                }) { Text("确认删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteProfile = null }) { Text("取消") }
+            }
+        )
     }
 }
