@@ -355,7 +355,7 @@ class DownloadManager(
                 "downloads"
             ).canonicalFile
             val file = File(task.outputPath).canonicalFile
-            require(file.parentFile == downloadDirectory) {
+            require(file.path.startsWith(downloadDirectory.path + File.separator)) {
                 "下载文件路径不在应用管理的下载目录内，已拒绝删除。"
             }
             if (file.exists() && (!file.isFile || !file.delete())) {
