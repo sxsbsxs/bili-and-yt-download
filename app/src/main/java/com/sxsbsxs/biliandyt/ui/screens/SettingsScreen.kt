@@ -852,19 +852,6 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("Bilibili 输出容器", style = MaterialTheme.typography.titleSmall)
-                            Text("DASH 音视频会按此容器封装；DURL 源格式不同时会尝试无损重封装。仅提供引擎可实际生成的格式。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRowCompat {
-                                YoutubeDownloadSettings.biliOutputContainers.forEach { value ->
-                                    FilterChip(
-                                        selected = youtubeSettings.biliOutputContainer == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(biliOutputContainer = value)) },
-                                        label = { Text(value.uppercase()) }
-                                    )
-                                }
-                            }
                             Text("视频编码偏好（B站 / YouTube）", style = MaterialTheme.typography.titleSmall)
                             Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -895,14 +882,19 @@ fun SettingsScreen(
                                     label = { Text("仅音频") }
                                 )
                             }
-                            Text("合并容器（B站 DASH 与 YouTube 视频共用）", style = MaterialTheme.typography.titleSmall)
-                            Text("MP4 兼容性最好；不确定时请选择 MP4。", style = MaterialTheme.typography.bodySmall,
+                            Text("合并容器（B站分P与 YouTube 视频共用）", style = MaterialTheme.typography.titleSmall)
+                            Text("MP4 兼容性最好；不确定时选 MP4。两个下载引擎会使用同一设置。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
-                                        selected = youtubeSettings.container == value,
-                                        onClick = { onYoutubeSettingsChange(youtubeSettings.copy(container = value)) },
+                                        selected = youtubeSettings.container == value && youtubeSettings.biliOutputContainer == value,
+                                        onClick = {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(
+                                                container = value,
+                                                biliOutputContainer = value
+                                            ))
+                                        },
                                         label = { Text(value.uppercase()) }
                                     )
                                 }
