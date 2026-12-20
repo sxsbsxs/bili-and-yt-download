@@ -133,6 +133,11 @@ object YtDlpRuntimeUpdater {
             }
             val json = JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             val version = json.getJSONObject("info").getString("version")
+            if (!requestedVersion.isNullOrBlank()) {
+                check(version == requestedVersion) {
+                    "$packageName 返回的版本与 yt-dlp 锁定版本不一致。"
+                }
+            }
             val files = json.getJSONArray("urls")
             val wheel = (0 until files.length()).map { files.getJSONObject(it) }
                 .firstOrNull {
