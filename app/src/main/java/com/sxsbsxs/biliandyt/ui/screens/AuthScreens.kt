@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -152,7 +153,7 @@ fun BiliQrLoginScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("返回") }
+            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
             Text("Bilibili 扫码登录", style = MaterialTheme.typography.titleLarge)
         }
         Surface(
@@ -228,8 +229,8 @@ fun YoutubeCookieLoginScreen(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("返回") }
-            Text("YouTube 登录与 Cookie", style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
+            Text("YouTube 登录", style = MaterialTheme.typography.titleLarge)
         }
         OutlinedTextField(
             value = profileName,
@@ -300,7 +301,7 @@ fun YoutubeCookieLoginScreen(
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Text(
-                    if (desktopMode) "桌面模式" else "移动模式",
+                    if (desktopMode) "当前：桌面版" else "当前：移动版",
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -406,7 +407,7 @@ fun YoutubeCookieProfilesScreen(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("返回") }
+            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
             Column(Modifier.weight(1f)) {
                 Text("YouTube Cookie 配置", style = MaterialTheme.typography.titleLarge)
                 Text(
