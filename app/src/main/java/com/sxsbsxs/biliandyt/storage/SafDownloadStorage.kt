@@ -13,14 +13,60 @@ import java.io.File
  * persisted user-selected tree before the task is marked complete.
  */
 object SafDownloadStorage {
-    fun copyIntoTree(context: Context, treeUri: Uri, source: File): Uri {
+    fun copyIntoTree(context: Context, treeUri: Uri, source: File, relativeDirectory: String? = null): Uri {
         require(source.isFile && source.canRead() && source.length() > 0L) {
             "待保存的媒体文件不存在或为空。"
         }
         val expectedLength = source.length()
         val resolver = context.contentResolver
         val treeId = DocumentsContract.getTreeDocumentId(treeUri)
-        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId)
+        var parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId)
+        val segments = relativeDirectory.orEmpty().replace('\\', '/')
+            .split('/')
+            .filter(String::isNotBlank)
+        segments.forEach { segment ->
+            require(segment != "." && segment != ".." && !segment.contains(':')) {
+                "保存目录包含无效路径片段。"
+            }
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri,
+                DocumentsContract.getDocumentId(parentUri)
+            )
+            val existingDirectory = resolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                var found: Uri? = null
+                while (cursor.moveToNext()) {
+                    if (idColumn >= 0 && nameColumn >= 0 && mimeColumn >= 0 &&
+                        cursor.getString(nameColumn) == segment &&
+                        cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR
+                    ) {
+                        found = DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(idColumn))
+                        break
+                    }
+                }
+                found
+            }
+            parentUri = existingDirectory
+                ?: DocumentsContract.createDocument(
+                    resolver,
+                    parentUri,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    segment
+                )
+                ?: throw IllegalStateException("无法在所选目录创建子文件夹：$segment")
+        }
         // Never delete by display name here: different tasks may legitimately have
         // identical titles. Each completed task stores its own exact document URI.
         val targetName = source.name
