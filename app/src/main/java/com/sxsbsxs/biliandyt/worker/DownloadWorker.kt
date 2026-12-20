@@ -105,14 +105,21 @@ class DownloadWorker(
                     repository.transition(task.id, DownloadStatus.MERGING)
                 }
                 val selectedTree = AppSettingsStore(applicationContext).downloadTreeUri.first()
-                if (!selectedTree.isNullOrBlank()) {
-                    SafDownloadStorage.copyIntoTree(
+                val finalOutputPath = if (!selectedTree.isNullOrBlank()) {
+                    val stagedFile = File(result.outputPath)
+                    val destinationUri = SafDownloadStorage.copyIntoTree(
                         applicationContext,
                         Uri.parse(selectedTree),
-                        File(result.outputPath)
+                        stagedFile
                     )
+                    // The SAF document is now the canonical task output. Remove the
+                    // private staging copy only after the public copy has completed.
+                    check(stagedFile.delete()) { "已保存到所选目录，但无法清理内部临时副本。" }
+                    destinationUri.toString()
+                } else {
+                    result.outputPath
                 }
-                repository.updateOutputPath(task.id, result.outputPath)
+                repository.updateOutputPath(task.id, finalOutputPath)
                 repository.transition(task.id, DownloadStatus.COMPLETED)
                 if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
                     notifyDownloadCompleted(task.id, task.title ?: "视频")
