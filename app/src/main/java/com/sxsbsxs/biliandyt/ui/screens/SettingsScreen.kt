@@ -520,126 +520,109 @@ fun SettingsScreen(
                                 saveSettings(youtubeSettings.copy(restrictFilenames = it))
                             }
                         }
-                        SettingsGroup("Bilibili 文件名模板（视频与音频共用）") {
-                            val filenameTokens = listOf(
-                                "{title}" to "标题", "{uploader}" to "UP主", "{part}" to "分P",
-                                "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID"
+                        SettingsGroup("统一文件名模板") {
+                        var sharedTemplate by remember(
+                            youtubeSettings.biliVideoNameTemplate,
+                            youtubeSettings.youtubeOutputTemplate
+                        ) {
+                            mutableStateOf(
+                                FileNameTemplate.unifiedUserTemplate(
+                                    youtubeSettings.biliVideoNameTemplate,
+                                    youtubeSettings.youtubeOutputTemplate
+                                )
                             )
-                            var biliVideoTemplate by remember(youtubeSettings.biliVideoNameTemplate) {
-                                mutableStateOf(youtubeSettings.biliVideoNameTemplate)
+                        }
+                        var sharedTemplateError by remember { mutableStateOf<String?>(null) }
+                        fun applySharedTemplate(next: String) {
+                            sharedTemplate = next
+                            runCatching {
+                                val normalized = com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
+                                    .normalizeTemplate(next, "{title}")
+                                val youtubeTemplate = com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
+                                    .normalizeYoutubeOutputTemplate(FileNameTemplate.toYtDlpTemplate(normalized))
+                                normalized to youtubeTemplate
+                            }.onSuccess { (normalized, youtubeTemplate) ->
+                                sharedTemplateError = null
+                                saveSettings(
+                                    youtubeSettings.copy(
+                                        biliVideoNameTemplate = normalized,
+                                        biliAudioNameTemplate = normalized,
+                                        biliMixedNameTemplate = normalized,
+                                        youtubeOutputTemplate = youtubeTemplate,
+                                        youtubeAudioOutputTemplate = youtubeTemplate
+                                    )
+                                )
+                            }.onFailure { failure ->
+                                sharedTemplateError = failure.message ?: "文件名模板无效"
                             }
-                            OutlinedTextField(
-                                value = biliVideoTemplate,
-                                onValueChange = {
-                                    biliVideoTemplate = it
-                                    saveSettings(youtubeSettings.copy(biliVideoNameTemplate = it))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("视频文件名模板") },
-                                supportingText = { Text("输入框失焦前即自动保存。点击下方变量可插入；AV 号前缀由应用自动保留。") },
-                                singleLine = true
-                            )
-                            FlowRowCompat {
-                                filenameTokens.forEach { (token, label) ->
-                                    FilterChip(selected = false, onClick = {
-                                        biliVideoTemplate += token
-                                        saveSettings(youtubeSettings.copy(biliVideoNameTemplate = biliVideoTemplate))
-                                    }, label = { Text(label) })
-                                }
-                            }
-                            val videoFilenamePreview = remember(biliVideoTemplate) {
-                                "AV170001-" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-                                    biliVideoTemplate,
-                                    com.sxsbsxs.biliandyt.storage.FileNameContext(
-                                        title = "猫和老鼠名场面",
-                                        uploader = "官方频道",
-                                        part = "第 1 P",
-                                        quality = "1080P",
-                                        date = "2026-12-20",
-                                        id = "170001"
-                                    ),
-                                    "mp4"
+                        }
+                        Text(
+                            "Bilibili 与 YouTube 的视频和音频共用这一套模板。点选变量碎片即可插入；B站的 AV 号前缀会自动添加。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = sharedTemplate,
+                            onValueChange = ::applySharedTemplate,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("文件名模板") },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                            shape = MaterialTheme.shapes.medium
+                        )
+                        FlowRowCompat {
+                            listOf(
+                                "{title}" to "标题",
+                                "{uploader}" to "UP主",
+                                "{part}" to "分P / 序号",
+                                "{quality}" to "画质",
+                                "{date}" to "日期",
+                                "{id}" to "ID"
+                            ).forEach { (token, label) ->
+                                FilterChip(
+                                    selected = sharedTemplate.contains(token),
+                                    onClick = {
+                                        if (!sharedTemplate.contains(token)) applySharedTemplate(sharedTemplate + "-$token")
+                                    },
+                                    label = { Text(label) }
                                 )
                             }
-                            Text(
-                                "效果预览：$videoFilenamePreview",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "旧版中文变量仍兼容：{视频标题}、{分P标题}、{UP主}、{质量}、{日期}、{视频ID}。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                        SettingsGroup("YouTube 文件名模板（视频与音频共用）") {
-                            var outputTemplate by remember(youtubeSettings.youtubeOutputTemplate) {
-                                mutableStateOf(youtubeSettings.youtubeOutputTemplate)
-                            }
-                            var outputTemplateError by remember { mutableStateOf<String?>(null) }
-                            OutlinedTextField(
-                                value = outputTemplate,
-                                onValueChange = {
-                                    outputTemplate = it
-                                    outputTemplateError = null
-                                    runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(it) }
-                                        .onSuccess { saveSettings(youtubeSettings.copy(youtubeOutputTemplate = it)) }
-                                        .onFailure { outputTemplateError = it.message ?: "文件名模板无效" }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("输出模板") },
-                                singleLine = true,
-                                isError = outputTemplateError != null,
-                                supportingText = {
-                                    Text(outputTemplateError ?: "Bilibili 与 YouTube 共用变量：{title}、{uploader}、{part}、{quality}、{date}、{id}；仍兼容 yt-dlp 原生字段。")
-                                }
-                            )
-                            Text("点击片段可追加到模板：", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRowCompat {
-                                listOf("{title}" to "标题", "{uploader}" to "上传者", "{part}" to "分P/序号", "{quality}" to "画质", "{date}" to "日期", "{id}" to "视频 ID").forEach { (token, label) ->
-                                    FilterChip(selected = false, onClick = {
-                                        outputTemplate += token
-                                        runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(outputTemplate) }
-                                            .onSuccess { saveSettings(youtubeSettings.copy(youtubeOutputTemplate = it)) }
-                                    }, label = { Text(label) })
-                                }
-                            }
-                            val youtubeVideoPreview = remember(outputTemplate) {
-                                if (outputTemplate.contains("%(")) {
-                                    "预览：视频标题-上传者-01.mp4"
-                                } else {
-                                    "预览：" + com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
-                                        outputTemplate,
-                                        com.sxsbsxs.biliandyt.storage.FileNameContext(
-                                            title = "猫和老鼠名场面",
-                                            uploader = "官方频道",
-                                            part = "01",
-                                            quality = "1080p",
-                                            date = "2026-12-20",
-                                            id = "rrR2t9VhHUM"
-                                        ),
-                                        "mp4"
-                                    )
-                                }
-                            }
-                            Text(youtubeVideoPreview, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            SettingsSwitchRow(
-                                "按站点建立子目录",
-                                "使用 yt-dlp 的 extractor_key 字段建立子目录。",
-                                youtubeSettings.splitOutputByExtractor
-                            ) {
-                                saveSettings(youtubeSettings.copy(splitOutputByExtractor = it))
-                            }
-                            SettingsSwitchRow(
-                                "按播放列表标题建立子目录",
-                                "播放列表任务会使用 playlist_title 字段建立子目录；单视频仍保存在当前下载目录。",
-                                youtubeSettings.splitOutputByPlaylist
-                            ) {
-                                saveSettings(youtubeSettings.copy(splitOutputByPlaylist = it))
-                            }
+                        sharedTemplateError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
+                        val previewContext = FileNameContext(
+                            title = "猫和老鼠名场面",
+                            uploader = "官方频道",
+                            part = "第1P",
+                            quality = "1080P",
+                            date = "2026-12-20",
+                            id = "170001"
+                        )
+                        val previewName = FileNameTemplate.render(sharedTemplate, previewContext, "mp4")
+                        Text(
+                            "B站预览：AV170001-$previewName",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "YouTube 预览：$previewName",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    SettingsGroup("子目录") {
+                        SettingsSwitchRow(
+                            "按站点建立子目录",
+                            youtubeSettings.splitOutputByExtractor,
+                            "将不同站点的下载分别归档。"
+                        ) { saveSettings(youtubeSettings.copy(splitOutputByExtractor = it)) }
+                        SettingsSwitchRow(
+                            "按播放列表标题建立子目录",
+                            youtubeSettings.splitOutputByPlaylist,
+                            "播放列表任务按列表名称归档。"
+                        ) { saveSettings(youtubeSettings.copy(splitOutputByPlaylist = it)) }
+                    }
                     }
                     SettingsPage.NETWORK -> {
                         SettingsGroup("网络类型") {
