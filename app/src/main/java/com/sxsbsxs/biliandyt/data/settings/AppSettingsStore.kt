@@ -771,7 +771,14 @@ class AppSettingsStore(private val context: Context) {
      * other credentials are deliberately excluded from this file.
      */
     suspend fun exportSettingsJson(): String {
-        val settings = youtubeSettings.first()
+        val original = youtubeSettings.first()
+        val settings = original.copy(
+            proxy = runCatching { URI(original.proxy).userInfo }.getOrNull()?.let { "" } ?: original.proxy,
+            playerClientProfiles = original.playerClientProfiles.map { it.copy(poTokens = emptyList()) },
+            extractorArgs = original.extractorArgs.replace(
+                Regex("""(?i)(po_token\\s*=\\s*)[^,;]+""")
+            ) { match -> match.groupValues[1] + "[REDACTED]" }
+        )
         val youtube = JSONObject()
         settings.javaClass.declaredFields
             .filterNot { it.isSynthetic || it.name.startsWith("$") }
