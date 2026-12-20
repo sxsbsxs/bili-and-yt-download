@@ -59,6 +59,7 @@ object FileNameTemplate {
                 "height" -> """s?p?"""
                 "upload_date", "id" -> """s"""
                 else -> """(?:\\.\\d+B)?"""
+            }
             Regex("""%\($field\)$format""").replace(result, "{$token}")
         }
     }
