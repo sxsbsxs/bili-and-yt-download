@@ -1596,9 +1596,9 @@ fun SettingsScreen(
                                     onClick = {},
                                     onLongClick = {
                                         clipboard.setText(AnnotatedString(
-                                            "Bili & YT Download\\nversion=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME +
-                                                "\\nversionCode=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_CODE +
-                                                "\\napplicationId=" + com.sxsbsxs.biliandyt.BuildConfig.APPLICATION_ID
+                                            "Bili & YT Download\nversion=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME +
+                                                "\nversionCode=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_CODE +
+                                                "\napplicationId=" + com.sxsbsxs.biliandyt.BuildConfig.APPLICATION_ID
                                         ))
                                     }
                                 ),
@@ -1755,7 +1755,7 @@ private fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Un
         color = Color.Transparent
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -1789,12 +1789,12 @@ private fun SettingsSectionTitle(title: String) {
 
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp), content = content)
+            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp), content = content)
         }
     }
 }
