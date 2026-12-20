@@ -480,7 +480,7 @@ class BiliDownloadEngine(
         audioOnly: Boolean = false
     ): String {
         val safeExtension = extension.lowercase().takeIf {
-            it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv")
+            it in setOf("mp4", "mkv", "flv", "ts", "m4s", "blv", "mp3", "m4a", "opus", "wav", "flac")
         } ?: "mp4"
         val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
             template = (if (audioOnly) settings.biliAudioNameTemplate else settings.biliVideoNameTemplate)
