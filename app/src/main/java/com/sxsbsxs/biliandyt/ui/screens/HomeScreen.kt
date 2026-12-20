@@ -89,11 +89,11 @@ private object BreakAnywhereVisualTransformation : VisualTransformation {
 
             if (sourceIndex < source.length &&
                 source[sourceIndex] != ' ' &&
-                source[sourceIndex] != '\\n' &&
-                source[sourceIndex] != '\\r' &&
-                source[sourceIndex] != '\\t'
+                source[sourceIndex] != '\n' &&
+                source[sourceIndex] != '\r' &&
+                source[sourceIndex] != '\t'
             ) {
-                transformed.append('\\u200B')
+                transformed.append('\u200B')
                 transformedToOriginal.add(sourceIndex)
             }
         }

@@ -1203,7 +1203,8 @@ fun SettingsScreen(
                             )
                         }
 
-                        if (developerOptionsExpanded) {\n                        SettingsGroup("按网址匹配 Player Client / PO Token") {
+                        if (developerOptionsExpanded) {
+                        SettingsGroup("按网址匹配 Player Client / PO Token") {
                             Text(
                                 "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 YouTube 视频。每行一个规则。",
                                 style = MaterialTheme.typography.bodySmall,
@@ -1375,7 +1376,9 @@ fun SettingsScreen(
                             }
                         }
 
-                        }\n\n                        if (developerOptionsExpanded) SettingsGroup("开发者命令模板") {
+                        }
+
+                        if (developerOptionsExpanded) SettingsGroup("开发者命令模板") {
                             var templateName by remember { mutableStateOf("") }
                             var templateArguments by remember { mutableStateOf("") }
                             var templateError by remember { mutableStateOf<String?>(null) }
