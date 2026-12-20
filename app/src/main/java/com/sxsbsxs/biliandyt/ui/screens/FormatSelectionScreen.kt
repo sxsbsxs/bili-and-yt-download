@@ -461,9 +461,23 @@ fun FormatSelectionScreen(
                 }
                 data.entries.forEach { entry ->
                     item(key = entry.id) {
-                        PlaylistEntryRow(entry, entry.id in selectedEntryIds) { checked ->
-                            selectedEntryIds = if (checked) selectedEntryIds + entry.id else selectedEntryIds - entry.id
-                        }
+                        PlaylistEntryRow(
+                            entry = entry,
+                            checked = entry.id in selectedEntryIds,
+                            onCheckedChange = { checked ->
+                                selectedEntryIds = if (checked) selectedEntryIds + entry.id else selectedEntryIds - entry.id
+                            },
+                            onFormatChange = { selector, label ->
+                                playlist = playlist?.let { current ->
+                                    current.copy(entries = current.entries.map { item ->
+                                        if (item.id == entry.id) item.copy(
+                                            formatSelector = selector,
+                                            formatSummary = label
+                                        ) else item
+                                    })
+                                }
+                            }
+                        )
                     }
                 }
                 if (data.totalEntries > data.entries.size) {
@@ -977,8 +991,10 @@ private fun PlaylistSummary(playlist: YtDlpPlaylistInfo) {
 private fun PlaylistEntryRow(
     entry: YtDlpPlaylistEntry,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    onFormatChange: (String, String) -> Unit
 ) {
+    var formatMenuExpanded by remember(entry.id) { mutableStateOf(false) }
     Surface(
         onClick = { onCheckedChange(!checked) },
         modifier = Modifier.fillMaxWidth(),
@@ -998,11 +1014,36 @@ private fun PlaylistEntryRow(
                 val duration = entry.durationSeconds?.let(::durationLabel) ?: "时长未知"
                 val detail = listOfNotNull(entry.uploader, duration).joinToString(" · ")
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    entry.formatSummary?.let { "可用格式：$it" } ?: "格式：下载时自动选择",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                if (entry.formatOptions.isNotEmpty()) {
+                    Box {
+                        TextButton(onClick = { formatMenuExpanded = true }) {
+                            Text("格式：${entry.formatSummary ?: entry.formatOptions.first().label}")
+                        }
+                        DropdownMenu(
+                            expanded = formatMenuExpanded,
+                            onDismissRequest = { formatMenuExpanded = false }
+                        ) {
+                            entry.formatOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(option.label)
+                                            Text(option.detail, style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    },
+                                    onClick = {
+                                        onFormatChange(option.selector, option.label)
+                                        formatMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Text("格式：下载时自动选择", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
