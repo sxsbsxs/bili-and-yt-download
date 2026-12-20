@@ -119,6 +119,7 @@ fun SettingsScreen(
     var showMoreMediaOptions by remember { mutableStateOf(false) }
     var showAdvancedSubtitleOptions by remember { mutableStateOf(false) }
     var showThirdPartyLicenses by remember { mutableStateOf(false) }
+    var selectedLicenseAsset by remember { mutableStateOf("THIRD_PARTY_NOTICES.md") }
 
     val thirdPartyLicenseChoices = remember {
         listOf(
