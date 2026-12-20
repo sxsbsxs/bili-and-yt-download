@@ -384,7 +384,8 @@ class BiliDownloadEngine(
             totalBytes = total,
             onProgress = onProgress,
             maxConnections = maxConnections,
-            maxRetries = maxRetries
+            maxRetries = maxRetries,
+            maxBytesPerSecond = parseRateLimit(settings.rateLimit)
         )
         resumableDownloader.download(
             urls = audioTrack.urls,
@@ -395,7 +396,8 @@ class BiliDownloadEngine(
             totalBytes = total,
             onProgress = onProgress,
             maxConnections = maxConnections,
-            maxRetries = maxRetries
+            maxRetries = maxRetries,
+            maxBytesPerSecond = parseRateLimit(settings.rateLimit)
         )
         val downloaded = videoFile.length() + audioFile.length()
         onProgress(
