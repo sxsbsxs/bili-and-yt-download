@@ -372,7 +372,8 @@ class YtDlpDownloadEngine(
         val height = quality?.filter(Char::isDigit)?.toIntOrNull()
             ?.takeIf { it in 144..4320 }
         val heightFilter = height?.let { "[height<=$it]" }.orEmpty()
-        val videoCodecFilter = when (settings.preferredYoutubeVideoCodec) {
+        // The same persisted preference drives both native Bilibili and yt-dlp video selection.
+        val videoCodecFilter = when (settings.preferredVideoCodec) {
             "avc" -> "[vcodec^=avc1]"
             "vp9" -> "[vcodec^=vp9]"
             "av1" -> "[vcodec^=av01]"
