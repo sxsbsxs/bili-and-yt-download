@@ -66,7 +66,7 @@ class AppSettingsStoreTest {
         assertTrue(reopened.youtubeSettings.first().writeSubtitles)
         assertTrue(reopened.youtubeSettings.first().restrictFilenames)
         assertEquals("never", reopened.youtubeSettings.first().fetchPotPolicy)
-        assertEquals("%(uploader).30B_%(title).120B", reopened.youtubeSettings.first().youtubeOutputTemplate)
+        assertEquals("%(uploader).80B_%(title).150B", reopened.youtubeSettings.first().youtubeOutputTemplate)
         assertTrue(reopened.youtubeSettings.first().useAria2c)
         assertTrue(reopened.youtubeSettings.first().deArrowEnabled)
         assertTrue(reopened.youtubeSettings.first().lyricsEnabled)
@@ -176,7 +176,7 @@ class AppSettingsStoreTest {
         assertEquals(9, saved.fragmentRetries)
         assertFalse(saved.embedMetadata)
         assertTrue(saved.sponsorBlock)
-        assertEquals("%(title).120B", saved.youtubeOutputTemplate)
+        assertEquals("%(title).150B", saved.youtubeOutputTemplate)
         assertTrue(saved.writeSubtitles)
         assertEquals("en,zh-Hans", saved.subtitleLanguages)
     }
