@@ -42,6 +42,8 @@ import com.sxsbsxs.biliandyt.security.YoutubeAccountProfileService
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRuntimeUpdater
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
 import com.sxsbsxs.biliandyt.ui.screens.*
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
 import com.sxsbsxs.biliandyt.ui.theme.AccentIndigo
@@ -117,6 +119,11 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     var latestRelease by remember { mutableStateOf<AppRelease?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var installingUpdate by remember { mutableStateOf(false) }
+    var appUpdateCheckFinished by remember { mutableStateOf(false) }
+    var latestYtDlpVersion by remember { mutableStateOf<String?>(null) }
+    var showYtDlpUpdateDialog by remember { mutableStateOf(false) }
+    var installingYtDlpUpdate by remember { mutableStateOf(false) }
+    var ytDlpUpdateMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(context) {
         val prefs = context.getSharedPreferences("app_update_check", android.content.Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
@@ -128,6 +135,23 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                     val skipped = prefs.getString("skipped_version", null)
                     showUpdateDialog = isNewerAppVersion(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME) && skipped != release.tag
                 }
+        }
+        appUpdateCheckFinished = true
+    }
+    LaunchedEffect(context, appUpdateCheckFinished, showUpdateDialog) {
+        if (!appUpdateCheckFinished || showUpdateDialog) return@LaunchedEffect
+        val prefs = context.getSharedPreferences("ytdlp_update_check", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_check_ms", 0L) >= 24L * 60L * 60L * 1000L) {
+            runCatching {
+                withContext(Dispatchers.IO) { YtDlpRuntimeUpdater.latestAvailableVersion() }
+            }.onSuccess { version ->
+                prefs.edit().putLong("last_check_ms", now).apply()
+                latestYtDlpVersion = version
+                val skipped = prefs.getString("skipped_version", null)
+                showYtDlpUpdateDialog =
+                    isNewerAppVersion(version, YtDlpRunnerPatcher.runtimeVersion) && skipped != version
+            }
         }
     }
     var themeMode by remember { mutableStateOf(storedTheme.toAppThemeMode()) }
@@ -182,6 +206,55 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 youtubeCookieSaved = profiles.any { it.enabled }
             }
         )
+        if (showYtDlpUpdateDialog && latestYtDlpVersion != null) {
+            val version = latestYtDlpVersion!!
+            val prefs = context.getSharedPreferences("ytdlp_update_check", android.content.Context.MODE_PRIVATE)
+            AlertDialog(
+                onDismissRequest = { if (!installingYtDlpUpdate) showYtDlpUpdateDialog = false },
+                title = { Text("yt-dlp 有可用更新") },
+                text = {
+                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        Text("发现 yt-dlp $version，当前内置版本为 ${YtDlpRunnerPatcher.runtimeVersion}。")
+                        Text("应用只会检查版本，不会静默替换。更新时会校验 wheel 与 EJS，并保留旧版用于失败回滚；安装后需重启应用生效。")
+                        ytDlpUpdateMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !installingYtDlpUpdate, onClick = {
+                        scope.launch {
+                            installingYtDlpUpdate = true
+                            ytDlpUpdateMessage = "正在下载并校验 yt-dlp 与 EJS…"
+                            runCatching {
+                                withContext(Dispatchers.IO) { YtDlpRuntimeUpdater.update(context) }
+                            }.onSuccess { result ->
+                                showYtDlpUpdateDialog = false
+                                Toast.makeText(
+                                    context,
+                                    if (result.changed) "yt-dlp 已更新；请重启应用后生效。" else "yt-dlp 已是最新版本。",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }.onFailure { failure ->
+                                ytDlpUpdateMessage = "更新失败：${failure.message ?: "未知错误"}"
+                            }
+                            installingYtDlpUpdate = false
+                        }
+                    }) {
+                        Text(if (installingYtDlpUpdate) "正在更新…" else "更新 yt-dlp")
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(enabled = !installingYtDlpUpdate, onClick = {
+                            prefs.edit().putString("skipped_version", version).apply()
+                            showYtDlpUpdateDialog = false
+                        }) { Text("跳过此版本") }
+                        TextButton(enabled = !installingYtDlpUpdate, onClick = {
+                            showYtDlpUpdateDialog = false
+                        }) { Text("稍后") }
+                    }
+                }
+            )
+        }
         if (showUpdateDialog && latestRelease != null) {
             val release = latestRelease!!
             AlertDialog(
