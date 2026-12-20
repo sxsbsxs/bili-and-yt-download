@@ -601,7 +601,7 @@ class AppSettingsStore(private val context: Context) {
             burnSubtitlePreset = YoutubeSettingsValidation.normalizeBurnSubtitlePreset(p[Keys.BURN_SUBTITLE_PRESET] ?: "fast"),
             commandTemplates = YoutubeSettingsValidation.parseStoredCommandTemplates(p[Keys.COMMAND_TEMPLATES]),
             selectedCommandTemplateId = p[Keys.SELECTED_COMMAND_TEMPLATE].orEmpty(),
-            preferredVideoCodec = p[Keys.PREFERRED_CODEC]?.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
+            preferredVideoCodec = (p[Keys.PREFERRED_CODEC] ?: p[Keys.YOUTUBE_VIDEO_CODEC]?.let { legacy -> if (legacy == "vp9") "any" else legacy })?.takeIf { it in YoutubeDownloadSettings.codecs } ?: "avc",
             autoRefreshExpiredUrls = p[Keys.AUTO_REFRESH_URLS] ?: true,
             biliRetryCount = (p[Keys.BILI_RETRIES] ?: 3).coerceIn(0, 20),
             biliVideoNameTemplate = p[Keys.BILI_VIDEO_TEMPLATE] ?: "视频-{视频标题}-{分P标题}",
