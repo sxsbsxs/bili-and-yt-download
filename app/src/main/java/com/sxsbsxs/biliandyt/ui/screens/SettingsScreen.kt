@@ -108,6 +108,7 @@ fun SettingsScreen(
     var latestYtDlpRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
     var showComponentDetails by remember { mutableStateOf(false) }
     var showAdvancedFormatOptions by remember { mutableStateOf(false) }
+    var developerOptionsExpanded by remember { mutableStateOf(false) }
     var confirmDisableCertificateCheck by remember { mutableStateOf(false) }
     var showThirdPartyLicenses by remember { mutableStateOf(false) }
     val settingsStore = remember(context) { AppSettingsStore(context) }
@@ -1007,17 +1008,23 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
-                            OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
-                            Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(extractorArgs) }
-                                .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) } },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存 Extractor 参数") }
-                            var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
-                            OutlinedTextField(sort, { sort = it }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
-                            Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
-                                modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
+                            TextButton(onClick = { developerOptionsExpanded = !developerOptionsExpanded },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text(if (developerOptionsExpanded) "收起开发者选项" else "开发者选项")
+                            }
+                            if (developerOptionsExpanded) {
+                                var extractorArgs by remember(youtubeSettings.extractorArgs) { mutableStateOf(youtubeSettings.extractorArgs) }
+                                OutlinedTextField(extractorArgs, { extractorArgs = it }, modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Extractor 参数") }, supportingText = { Text("仅接受受限参数文本；不允许执行命令或加载插件。") })
+                                Button(onClick = { runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(extractorArgs) }
+                                    .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(extractorArgs = it)) } },
+                                    modifier = Modifier.fillMaxWidth()) { Text("保存 Extractor 参数") }
+                                var sort by remember(youtubeSettings.formatSort) { mutableStateOf(youtubeSettings.formatSort) }
+                                OutlinedTextField(sort, { sort = it }, modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
+                                Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
+                                    modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
+                            }
                         }
 
                         SettingsGroup("自动 PO Token（BotGuard WebView）") {
@@ -1207,7 +1214,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        SettingsGroup("下载命令模板") {
+                        if (developerOptionsExpanded) SettingsGroup("开发者命令模板") {
                             var templateName by remember { mutableStateOf("") }
                             var templateArguments by remember { mutableStateOf("") }
                             var templateError by remember { mutableStateOf<String?>(null) }
