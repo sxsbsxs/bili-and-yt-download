@@ -815,6 +815,26 @@ class AppSettingsStore(private val context: Context) {
             ?: root.optJSONObject("downloadSettings")
             ?: root.optJSONObject("settings")
             ?: root.optJSONObject("preferences")
+            ?: root.optJSONArray("settings")?.let { entries ->
+                // YTDLnis backups store preferences as [{key,value,type}], not
+                // as a flat JSON object. Convert only scalar preference values.
+                JSONObject().apply {
+                    for (index in 0 until entries.length()) {
+                        val item = entries.optJSONObject(index) ?: continue
+                        val key = item.optString("key").takeIf { it.isNotBlank() } ?: continue
+                        val raw = item.optString("value")
+                        val typed: Any = when (item.optString("type").lowercase()) {
+                            "boolean" -> raw.equals("true", true) || raw == "1"
+                            "integer", "int" -> raw.toIntOrNull() ?: raw
+                            "long" -> raw.toLongOrNull() ?: raw
+                            "float" -> raw.toFloatOrNull() ?: raw
+                            "double" -> raw.toDoubleOrNull() ?: raw
+                            else -> raw
+                        }
+                        put(key, typed)
+                    }
+                }
+            }
             ?: root
         val current = youtubeSettings.first()
         var recognized = 0
@@ -850,13 +870,19 @@ class AppSettingsStore(private val context: Context) {
             if (app.has("defaultQuality")) { setDefaultQuality(app.optString("defaultQuality")); recognized++ }
         }
         val imported = current.copy(
-            maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent"),
-            maxConcurrentConnections = int(current.maxConcurrentConnections, "maxConcurrentConnections", "concurrentFragments", "concurrentFragmentsCount", "fragmentConcurrency"),
+            maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent", "concurrent_downloads"),
+            maxConcurrentConnections = int(current.maxConcurrentConnections, "maxConcurrentConnections", "concurrentFragments", "concurrentFragmentsCount", "fragmentConcurrency", "concurrent_fragments"),
             wifiOnly = bool(current.wifiOnly, "wifiOnly", "onlyOnWifi", "wifi_only"),
-            downloadMode = string(current.downloadMode, "downloadMode", "mediaMode").uppercase().let {
-                if (it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY, "AUDIO")) {
-                    if (it == "AUDIO") YoutubeDownloadSettings.AUDIO_ONLY else it
-                } else current.downloadMode
+            meteredNetworks = bool(current.meteredNetworks, "meteredNetworks", "allowMeteredNetworks", "metered_networks", "cellular_download"),
+            downloadMode = string(
+                current.downloadMode,
+                "downloadMode", "mediaMode", "preferred_download_type", "download_type"
+            ).uppercase().let {
+                when (it) {
+                    "AUDIO", "AUDIO_ONLY" -> YoutubeDownloadSettings.AUDIO_ONLY
+                    "VIDEO", "AUTO" -> YoutubeDownloadSettings.VIDEO
+                    else -> if (bool(false, "extractAudio", "extract_audio")) YoutubeDownloadSettings.AUDIO_ONLY else current.downloadMode
+                }
             },
             container = string(current.container, "container", "videoContainer", "mergeOutputFormat").lowercase(),
             audioFormat = string(current.audioFormat, "audioFormat", "audio_format").lowercase(),
@@ -871,7 +897,9 @@ class AppSettingsStore(private val context: Context) {
             audioFormatSort = string(current.audioFormatSort, "audioFormatSort", "audioFormatSortOrder"),
             writeSubtitles = bool(current.writeSubtitles, "writeSubtitles", "downloadSubtitles", "subtitles"),
             subtitleLanguages = string(current.subtitleLanguages, "subtitleLanguages", "subtitleLangs", "subtitlesLanguages"),
-            proxy = string(current.proxy, "proxy", "proxyUrl"),
+            proxy = string(current.proxy, "proxy", "proxyUrl", "proxy_url").takeIf {
+                bool(true, "proxyEnabled", "proxy_enabled", "proxy") || value("proxy_url") != null || value("proxyUrl") != null
+            } ?: current.proxy,
             useCookies = bool(current.useCookies, "useCookies", "useCookie", "cookiesEnabled"),
             customUserAgent = string(current.customUserAgent, "customUserAgent", "userAgent"),
             downloadDelaySeconds = int(current.downloadDelaySeconds, "downloadDelaySeconds", "sleepInterval"),
@@ -879,40 +907,42 @@ class AppSettingsStore(private val context: Context) {
             retries = int(current.retries, "retries", "retryCount"),
             fragmentRetries = int(current.fragmentRetries, "fragmentRetries", "fragmentRetryCount"),
             socketTimeoutSeconds = int(current.socketTimeoutSeconds, "socketTimeoutSeconds", "socketTimeout"),
-            rateLimit = string(current.rateLimit, "rateLimit", "limitRate"),
+            rateLimit = string(current.rateLimit, "rateLimit", "limitRate", "limit_rate", "max_rate").takeIf {
+                bool(true, "rateLimitEnabled", "rate_limit") || value("limit_rate") != null || value("max_rate") != null
+            } ?: current.rateLimit,
             bufferSize = string(current.bufferSize, "bufferSize"),
             forceIpv4 = bool(current.forceIpv4, "forceIpv4"),
-            embedMetadata = bool(current.embedMetadata, "embedMetadata", "addMetadata"),
+            embedMetadata = bool(current.embedMetadata, "embedMetadata", "addMetadata", "embed_metadata"),
             writeDescription = bool(current.writeDescription, "writeDescription"),
             writeInfoJson = bool(current.writeInfoJson, "writeInfoJson", "writeJson"),
-            embedThumbnail = bool(current.embedThumbnail, "embedThumbnail", "embedCover"),
+            embedThumbnail = bool(current.embedThumbnail, "embedThumbnail", "embedCover", "embed_thumbnail", "video_embed_thumbnail"),
             embedSubtitles = bool(current.embedSubtitles, "embedSubtitles"),
-            writeThumbnail = bool(current.writeThumbnail, "writeThumbnail", "downloadThumbnail"),
-            embedChapters = bool(current.embedChapters, "embedChapters"),
+            writeThumbnail = bool(current.writeThumbnail, "writeThumbnail", "downloadThumbnail", "write_thumbnail", "create_thumbnail"),
+            embedChapters = bool(current.embedChapters, "embedChapters", "add_chapters"),
             writeAutoSubtitles = bool(current.writeAutoSubtitles, "writeAutoSubtitles", "autoSubtitles"),
             subtitleAutoLanguages = string(current.subtitleAutoLanguages, "subtitleAutoLanguages", "autoSubtitleLanguages"),
-            sponsorBlock = bool(current.sponsorBlock, "sponsorBlock", "sponsorBlockEnabled"),
-            sponsorBlockCategories = string(current.sponsorBlockCategories, "sponsorBlockCategories", "sponsorBlockSegments"),
+            sponsorBlock = bool(current.sponsorBlock, "sponsorBlock", "sponsorBlockEnabled", "use_sponsorblock", "sponsorblock"),
+            sponsorBlockCategories = string(current.sponsorBlockCategories, "sponsorBlockCategories", "sponsorBlockSegments", "sponsorblock_filters", "sponsorblock_categories"),
             playerClient = string(current.playerClient, "playerClient", "youtubePlayerClient").lowercase(),
             autoPoTokenProvider = bool(current.autoPoTokenProvider, "autoPoTokenProvider", "poTokenProviderEnabled"),
             extractorArgs = string(current.extractorArgs, "extractorArgs", "extractorArguments"),
             formatSort = string(current.formatSort, "formatSort", "formatSortOrder"),
             downloadArchive = bool(current.downloadArchive, "downloadArchive", "useDownloadArchive"),
             fetchPotPolicy = string(current.fetchPotPolicy, "fetchPotPolicy", "poTokenPolicy").lowercase(),
-            youtubeOutputTemplate = string(current.youtubeOutputTemplate, "youtubeOutputTemplate", "outputTemplate", "filenameTemplate"),
-            youtubeAudioOutputTemplate = string(current.youtubeAudioOutputTemplate, "youtubeAudioOutputTemplate", "audioOutputTemplate"),
+            youtubeOutputTemplate = string(current.youtubeOutputTemplate, "youtubeOutputTemplate", "outputTemplate", "filenameTemplate", "file_name_template", "output_template"),
+            youtubeAudioOutputTemplate = string(current.youtubeAudioOutputTemplate, "youtubeAudioOutputTemplate", "audioOutputTemplate", "file_name_template_audio"),
             splitOutputByExtractor = bool(current.splitOutputByExtractor, "splitOutputByExtractor", "outputByExtractor"),
             splitOutputByPlaylist = bool(current.splitOutputByPlaylist, "splitOutputByPlaylist", "outputByPlaylist"),
             duplicatePolicy = string(current.duplicatePolicy, "duplicatePolicy", "fileExistsPolicy").lowercase(),
-            useAria2c = bool(current.useAria2c, "useAria2c", "aria2cEnabled"),
-            deArrowEnabled = bool(current.deArrowEnabled, "deArrowEnabled", "deArrow"),
+            useAria2c = bool(current.useAria2c, "useAria2c", "aria2cEnabled", "aria2c", "aria2"),
+            deArrowEnabled = bool(current.deArrowEnabled, "deArrowEnabled", "deArrow", "use_dearrow"),
             lyricsEnabled = bool(current.lyricsEnabled, "lyricsEnabled", "downloadLyrics"),
             lyricsLevel = string(current.lyricsLevel, "lyricsLevel").lowercase(),
-            lyricsEmbed = bool(current.lyricsEmbed, "lyricsEmbed", "embedLyrics"),
-            lyricsSaveLrc = bool(current.lyricsSaveLrc, "lyricsSaveLrc", "saveLrc"),
+            lyricsEmbed = bool(current.lyricsEmbed, "lyricsEmbed", "embedLyrics", "embed_lyrics"),
+            lyricsSaveLrc = bool(current.lyricsSaveLrc, "lyricsSaveLrc", "saveLrc", "save_lrc"),
             burnSubtitles = bool(current.burnSubtitles, "burnSubtitles", "burnSubs"),
             burnSubtitlePreset = string(current.burnSubtitlePreset, "burnSubtitlePreset").lowercase(),
-            preferredVideoCodec = string(current.preferredVideoCodec, "preferredVideoCodec", "biliVideoCodec").lowercase(),
+            preferredVideoCodec = string(current.preferredVideoCodec, "preferredVideoCodec", "biliVideoCodec", "video_codec").lowercase(),
             autoRefreshExpiredUrls = bool(current.autoRefreshExpiredUrls, "autoRefreshExpiredUrls", "refreshExpiredUrls"),
             biliRetryCount = int(current.biliRetryCount, "biliRetryCount", "bilibiliRetries"),
             biliVideoNameTemplate = string(current.biliVideoNameTemplate, "biliVideoNameTemplate", "bilibiliVideoTemplate"),
