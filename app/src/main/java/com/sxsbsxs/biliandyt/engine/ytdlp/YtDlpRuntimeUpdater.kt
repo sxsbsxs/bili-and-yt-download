@@ -243,6 +243,10 @@ object YtDlpRuntimeUpdater {
             try {
                 return action()
             } catch (failure: Exception) {
+                if (failure is InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw failure
+                }
                 lastFailure = failure
                 if (attempt + 1 < attempts) Thread.sleep(500L * (attempt + 1))
             }
