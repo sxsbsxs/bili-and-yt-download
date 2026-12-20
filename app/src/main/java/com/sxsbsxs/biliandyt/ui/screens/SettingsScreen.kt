@@ -620,13 +620,13 @@ fun SettingsScreen(
                     SettingsGroup("子目录") {
                         SettingsSwitchRow(
                             "按站点建立子目录",
-                            youtubeSettings.splitOutputByExtractor,
-                            "将不同站点的下载分别归档。"
+                            "将不同站点的下载分别归档。",
+                            youtubeSettings.splitOutputByExtractor
                         ) { saveSettings(youtubeSettings.copy(splitOutputByExtractor = it)) }
                         SettingsSwitchRow(
                             "按播放列表标题建立子目录",
-                            youtubeSettings.splitOutputByPlaylist,
-                            "播放列表任务按列表名称归档。"
+                            "播放列表任务按列表名称归档。",
+                            youtubeSettings.splitOutputByPlaylist
                         ) { saveSettings(youtubeSettings.copy(splitOutputByPlaylist = it)) }
                     }
                     }
