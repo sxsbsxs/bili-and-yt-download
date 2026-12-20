@@ -248,8 +248,8 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val outputExtension = settings.biliMp4Extension
-            .takeIf { it in setOf("mp4", "mkv") } ?: "mp4"
+        val outputExtension = settings.container
+            .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, outputExtension, settings),
