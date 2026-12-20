@@ -296,10 +296,23 @@ fun SettingsScreen(
                             Button(onClick = {
                                 onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = mixedTemplate))
                             }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
-                            Text("容器扩展名", style = MaterialTheme.typography.titleSmall)
-                            Text("由 Bilibili 本次返回的真实媒体容器决定（MP4 / FLV / TS 等）。不提供只改扩展名的伪转换，避免文件后缀与实际封装不一致。",
+                            Text("DASH 合并后的容器", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("mp4" to "MP4", "mkv" to "MKV").forEach { (value, label) ->
+                                    FilterChip(
+                                        selected = youtubeSettings.biliMp4Extension == value,
+                                        onClick = {
+                                            onYoutubeSettingsChange(youtubeSettings.copy(biliMp4Extension = value))
+                                        },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "仅影响 Bilibili DASH 视频与音频合并后的文件。只重新封装，不重新编码；MP4 会启用快速启动，MKV 使用 Matroska 容器。DURL 直连下载沿用源站实际容器。",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                                                 SettingsGroup("文件名") {
                             SettingsSwitchRow("限制文件名字符", "使用兼容性更好的文件名。",
