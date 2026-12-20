@@ -1,5 +1,6 @@
 package com.sxsbsxs.biliandyt.storage
 
+import androidx.annotation.RequiresApi
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -77,6 +78,7 @@ object MediaStoreDownloadStorage {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun uniqueDisplayName(context: Context, requested: String, relativePath: String): String {
         val resolver = context.contentResolver
         fun exists(name: String): Boolean = resolver.query(
