@@ -693,7 +693,8 @@ class AppSettingsStore(private val context: Context) {
         val sharedFilenameTemplate = YoutubeSettingsValidation.normalizeTemplate(
             com.sxsbsxs.biliandyt.storage.FileNameTemplate.unifiedUserTemplate(
                 value.biliVideoNameTemplate,
-                value.youtubeOutputTemplate
+                value.youtubeOutputTemplate,
+                value.biliMixedNameTemplate
             ),
             "{title}"
         )
