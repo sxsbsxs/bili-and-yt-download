@@ -1052,7 +1052,7 @@ fun SettingsScreen(
                     SettingsPage.ADVANCED -> {
                         SettingsGroup("配置迁移与备份") {
                             Text(
-                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也不会导入账号 Cookie 或登录令牌。",
+                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也不会导出或导入账号 Cookie、登录令牌、PO Token 和带密码的代理凭证；系统授权的保存目录需在新设备重新选择。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
