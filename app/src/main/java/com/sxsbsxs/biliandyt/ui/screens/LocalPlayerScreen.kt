@@ -40,7 +40,7 @@ fun LocalPlayerScreen(
         mediaUri?.let { uri ->
             val readable = if (uri.scheme == "content") {
                 runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }
-                    .getOrDefault(false)
+                    .getOrDefault(false) == true
             } else {
                 val file = File(uri.path.orEmpty())
                 file.isFile && file.canRead()
