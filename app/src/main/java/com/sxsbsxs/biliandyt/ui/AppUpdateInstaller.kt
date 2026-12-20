@@ -73,6 +73,15 @@ object AppUpdateInstaller {
             ZipFile(partial).use { zip ->
                 check(zip.getEntry("AndroidManifest.xml") != null) { "下载文件不是有效的 Android APK。" }
             }
+            val archiveInfo = context.packageManager.getPackageArchiveInfo(partial.absolutePath, 0)
+                ?: error("无法读取 APK 包信息。")
+            check(archiveInfo.packageName == context.packageName) {
+                "更新包的应用 ID 与当前安装版本不一致，已阻止安装。"
+            }
+            val currentInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            val archiveVersion = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
+            val currentVersion = if (Build.VERSION.SDK_INT >= 28) currentInfo.longVersionCode else currentInfo.versionCode.toLong()
+            check(archiveVersion >= currentVersion) { "更新包版本低于当前安装版本，已阻止降级。" }
             if (target.exists()) check(target.delete()) { "无法替换旧更新文件。" }
             check(partial.renameTo(target)) { "无法保存已验证的 APK。" }
             return target
