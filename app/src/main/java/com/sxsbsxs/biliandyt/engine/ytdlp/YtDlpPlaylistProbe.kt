@@ -133,7 +133,7 @@ class YtDlpPlaylistProbe(
                     val choice = if (settings.downloadMode == com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings.AUDIO_ONLY) {
                         choices.firstOrNull {
                             it.kind == com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
-                        } ?: choices.firstOrNull()
+                        }
                     } else {
                         choices.firstOrNull {
                             it.kind != com.sxsbsxs.biliandyt.domain.media.MediaKind.AUDIO_ONLY
