@@ -41,6 +41,19 @@ class FileNameTemplateTest {
     }
 
     @Test
+    fun convertsSharedTokensToYtDlpSyntax() {
+        assertEquals(
+            "%(uploader).80B - %(title).150B - %(height)sp - %(id)s",
+            FileNameTemplate.toYtDlpTemplate("{uploader} - {title} - {quality} - {id}")
+        )
+    }
+
+    @Test
+    fun keepsNativeYtDlpTemplateExpressions() {
+        assertEquals("%(title).150B-%(id)s", FileNameTemplate.toYtDlpTemplate("%(title).150B-{id}"))
+    }
+
+    @Test
     fun blankNameFallback() {
         assertEquals("video.mp4", FileNameTemplate.render("{uploader}", FileNameContext("x"), "mp4"))
     }
