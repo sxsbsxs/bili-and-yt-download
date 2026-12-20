@@ -287,8 +287,10 @@ class YtDlpDownloadEngine(
             }
 
             val sidecarExtensions = setOf(
-                "part", "ytdl", "vtt", "srt", "ass", "lrc", "ttml",
-                "json", "jpg", "jpeg", "png", "webp"
+                "part", "ytdl",
+                "vtt", "srt", "ass", "ssa", "lrc", "ttml", "dfxp", "srv1", "srv2", "srv3", "sbv", "smi", "sub",
+                "json", "txt", "description", "nfo", "metadata",
+                "jpg", "jpeg", "png", "webp"
             )
             val output = directory.walkTopDown()
                 .filter { file ->
