@@ -168,7 +168,7 @@ object YoutubeSettingsValidation {
         "--write-auto-subs", "--embed-metadata", "--embed-thumbnail",
         "--write-thumbnail", "--embed-subs", "--embed-chapters",
         "--no-embed-chapters", "--mtime", "--restrict-filenames",
-        "--no-write-info-json"
+        "--write-info-json", "--no-write-info-json"
     )
     private val commandValueOptions = setOf(
         "--retries", "--fragment-retries", "--socket-timeout",
