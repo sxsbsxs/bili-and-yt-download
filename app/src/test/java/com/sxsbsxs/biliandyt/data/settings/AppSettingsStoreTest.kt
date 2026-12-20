@@ -128,6 +128,28 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun portableBackupDoesNotExportStoredPoTokens() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        store.setYoutubeSettings(
+            YoutubeDownloadSettings(
+                playerClientProfiles = listOf(
+                    YoutubePlayerClientProfile(
+                        id = "profile-web-001",
+                        playerClient = "web",
+                        poTokens = listOf(YoutubePoTokenEntry("gvs", "secret-gvs-token-123"))
+                    )
+                ),
+                extractorArgs = "youtube:po_token=web.gvs+secret-inline-token"
+            )
+        )
+        val backup = store.exportSettingsJson()
+        assertFalse(backup.contains("secret-gvs-token-123"))
+        assertFalse(backup.contains("secret-inline-token"))
+        assertTrue(backup.contains("[REDACTED]"))
+    }
+
+    @Test
     fun connectionLimitIsClampedToTheSupportedRange() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = AppSettingsStore(context)
