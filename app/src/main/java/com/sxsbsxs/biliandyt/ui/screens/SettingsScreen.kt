@@ -389,6 +389,18 @@ fun SettingsScreen(
                                 supportingText = { Text("当前 Bilibili 引擎对音视频合并任务使用此模板。可用占位符：{视频标题}、{分P标题}。") },
                                 singleLine = true
                             )
+                            Text("点击片段可追加到模板：", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRowCompat {
+                                listOf("{视频标题}" to "标题", "{分P标题}" to "分P标题", "{视频ID}" to "视频 ID", "{质量}" to "画质").forEach { (token, label) ->
+                                    FilterChip(selected = false, onClick = {
+                                        mixedTemplate += token
+                                        onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = mixedTemplate))
+                                    }, label = { Text(label) })
+                                }
+                            }
+                            Text("效果示例：猫和老鼠名场面-第1P.mp4", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("DASH 合并后的容器", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("mp4" to "MP4", "mkv" to "MKV").forEach { (value, label) ->
@@ -432,9 +444,22 @@ fun SettingsScreen(
                                 singleLine = true,
                                 isError = outputTemplateError != null,
                                 supportingText = {
-                                    Text(outputTemplateError ?: "支持 yt-dlp 字段，例如 %(title).150B 或 %(uploader).30B - %(title).150B；不允许路径分隔符。")
+                                    Text(outputTemplateError ?: "支持 yt-dlp 字段；不允许路径分隔符。有效输入自动保存。")
                                 }
                             )
+                            Text("点击片段可追加到模板：", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRowCompat {
+                                listOf("%(title).150B" to "标题", "%(uploader).30B" to "上传者", "%(playlist_index)s" to "列表序号", "%(id)s" to "视频 ID").forEach { (token, label) ->
+                                    FilterChip(selected = false, onClick = {
+                                        outputTemplate += token
+                                        runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(outputTemplate) }
+                                            .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeOutputTemplate = it)) }
+                                    }, label = { Text(label) })
+                                }
+                            }
+                            Text("效果示例：猫和老鼠名场面-官方频道-01.mp4", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             var audioTemplate by remember(youtubeSettings.youtubeAudioOutputTemplate) {
                                 mutableStateOf(youtubeSettings.youtubeAudioOutputTemplate)
                             }
