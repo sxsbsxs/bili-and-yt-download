@@ -29,6 +29,9 @@ object YtDlpProbeOptions {
             }
         )
         options["plugin_dirs"] = pluginDirectories
+        if (settings.customUserAgent.isNotBlank()) {
+            options["http_headers"] = mapOf("User-Agent" to settings.customUserAgent)
+        }
         quickJsPath?.takeIf(String::isNotBlank)?.let { path ->
             options["js_runtimes"] = YtDlpJavaScriptRuntime.pythonOptions(path)
         }
