@@ -319,15 +319,16 @@ fun SettingsScreen(
                             }
                             OutlinedTextField(
                                 value = mixedTemplate,
-                                onValueChange = { mixedTemplate = it },
+                                onValueChange = {
+                                    mixedTemplate = it
+                                    runCatching { YoutubeSettingsValidation.normalizeTemplate(it, "{视频标题}-{分P标题}") }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = it)) }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("视频文件名模板") },
                                 supportingText = { Text("当前 Bilibili 引擎对音视频合并任务使用此模板。可用占位符：{视频标题}、{分P标题}。") },
                                 singleLine = true
                             )
-                            Button(onClick = {
-                                onYoutubeSettingsChange(youtubeSettings.copy(biliMixedNameTemplate = mixedTemplate))
-                            }, modifier = Modifier.fillMaxWidth()) { Text("保存文件名模板") }
                             Text("DASH 合并后的容器", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("mp4" to "MP4", "mkv" to "MKV").forEach { (value, label) ->
@@ -359,7 +360,13 @@ fun SettingsScreen(
                             var outputTemplateError by remember { mutableStateOf<String?>(null) }
                             OutlinedTextField(
                                 value = outputTemplate,
-                                onValueChange = { outputTemplate = it; outputTemplateError = null },
+                                onValueChange = {
+                                    outputTemplate = it
+                                    outputTemplateError = null
+                                    runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(it) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeOutputTemplate = it)) }
+                                        .onFailure { outputTemplateError = it.message ?: "文件名模板无效" }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("输出模板") },
                                 singleLine = true,
@@ -368,33 +375,21 @@ fun SettingsScreen(
                                     Text(outputTemplateError ?: "支持 yt-dlp 字段，例如 %(title).150B 或 %(uploader).30B - %(title).150B；不允许路径分隔符。")
                                 }
                             )
-                            Button(onClick = {
-                                runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(outputTemplate) }
-                                    .onSuccess {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(youtubeOutputTemplate = it))
-                                        outputTemplate = it
-                                        outputTemplateError = null
-                                    }
-                                    .onFailure { outputTemplateError = it.message ?: "文件名模板无效" }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("保存视频输出模板") }
                             var audioTemplate by remember(youtubeSettings.youtubeAudioOutputTemplate) {
                                 mutableStateOf(youtubeSettings.youtubeAudioOutputTemplate)
                             }
                             OutlinedTextField(
                                 value = audioTemplate,
-                                onValueChange = { audioTemplate = it },
+                                onValueChange = {
+                                    audioTemplate = it
+                                    runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(it) }
+                                        .onSuccess { onYoutubeSettingsChange(youtubeSettings.copy(youtubeAudioOutputTemplate = it)) }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("音频输出模板") },
                                 supportingText = { Text("音频模式单独使用；支持 yt-dlp 字段，不允许路径分隔符。") },
                                 singleLine = true
                             )
-                            Button(onClick = {
-                                runCatching { YoutubeSettingsValidation.normalizeYoutubeOutputTemplate(audioTemplate) }
-                                    .onSuccess {
-                                        onYoutubeSettingsChange(youtubeSettings.copy(youtubeAudioOutputTemplate = it))
-                                        audioTemplate = it
-                                    }
-                            }, modifier = Modifier.fillMaxWidth()) { Text("保存音频输出模板") }
                             SettingsSwitchRow(
                                 "按站点建立子目录",
                                 "使用 yt-dlp 的 extractor_key 字段建立子目录。",
