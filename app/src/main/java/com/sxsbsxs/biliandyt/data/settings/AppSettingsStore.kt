@@ -817,11 +817,18 @@ class AppSettingsStore(private val context: Context) {
             ?: root.optJSONObject("preferences")
             ?: root
         val current = youtubeSettings.first()
+        var recognized = 0
         fun value(vararg names: String): Any? {
             for (name in names) {
-                if (source.has(name) && !source.isNull(name)) return source.opt(name)
+                if (source.has(name) && !source.isNull(name)) {
+                    recognized++
+                    return source.opt(name)
+                }
                 val match = source.keys().asSequence().firstOrNull { it.equals(name, true) }
-                if (match != null && !source.isNull(match)) return source.opt(match)
+                if (match != null && !source.isNull(match)) {
+                    recognized++
+                    return source.opt(match)
+                }
             }
             return null
         }
@@ -837,10 +844,10 @@ class AppSettingsStore(private val context: Context) {
 
         root.optJSONObject("app")?.let { app ->
             runCatching { ThemePreference.valueOf(app.optString("theme", ThemePreference.SYSTEM.name)) }
-                .getOrNull()?.let { setTheme(it) }
-            if (app.has("dynamicColor")) setDynamicColor(app.optBoolean("dynamicColor", false))
-            if (app.has("accent")) setAccent(app.optString("accent").takeIf { it.isNotBlank() })
-            if (app.has("defaultQuality")) setDefaultQuality(app.optString("defaultQuality"))
+                .getOrNull()?.let { setTheme(it); recognized++ }
+            if (app.has("dynamicColor")) { setDynamicColor(app.optBoolean("dynamicColor", false)); recognized++ }
+            if (app.has("accent")) { setAccent(app.optString("accent").takeIf { it.isNotBlank() }); recognized++ }
+            if (app.has("defaultQuality")) { setDefaultQuality(app.optString("defaultQuality")); recognized++ }
         }
         val imported = current.copy(
             maxConcurrentDownloads = int(current.maxConcurrentDownloads, "maxConcurrentDownloads", "concurrentDownloads", "maxConcurrentTasks", "maxConcurrent"),
@@ -916,7 +923,7 @@ class AppSettingsStore(private val context: Context) {
             biliDownloadSubtitles = bool(current.biliDownloadSubtitles, "biliDownloadSubtitles", "biliSubtitles")
         )
         setYoutubeSettings(imported)
-        return source.length()
+        return recognized
     }
 
     private fun settingsValueToJson(value: Any?): Any = when (value) {
