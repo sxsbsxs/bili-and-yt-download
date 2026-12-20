@@ -776,7 +776,7 @@ class AppSettingsStore(private val context: Context) {
             proxy = runCatching { URI(original.proxy).userInfo }.getOrNull()?.let { "" } ?: original.proxy,
             playerClientProfiles = original.playerClientProfiles.map { it.copy(poTokens = emptyList()) },
             extractorArgs = original.extractorArgs.replace(
-                Regex("""(?i)(po_token\\s*=\\s*)[^,;]+""")
+                Regex("""(?i)(po_token\s*=\s*)[^,;]+""")
             ) { match -> match.groupValues[1] + "[REDACTED]" }
         )
         val youtube = JSONObject()
