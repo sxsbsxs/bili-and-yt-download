@@ -176,30 +176,35 @@ fun SettingsScreen(
                         var concurrentDraft by remember(youtubeSettings.maxConcurrentDownloads) {
                             mutableFloatStateOf(youtubeSettings.maxConcurrentDownloads.toFloat())
                         }
-                        SettingsGroup("下载画质") {
+                        SettingsGroup("画质与分段") {
                             SettingsSwitchRow(
                                 "默认最高画质",
-                                "自动选择源站当前账号可获取的最高视频与音频格式；不再提供分档选择。",
+                                "自动选择当前账号与源站允许的最高视频和音频格式。",
                                 defaultQuality == "BEST"
                             ) {
                                 onDefaultQualityChange(if (it) "BEST" else "1080P")
                             }
-                        }
-                        SettingsGroup("并发连接") {
-                            Text("默认 64，可按网络和源站支持情况调整。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRowCompat {
-                                listOf(8, 16, 32, 64, 128, 256).forEach { count ->
-                                    FilterChip(
-                                        selected = youtubeSettings.maxConcurrentConnections == count,
-                                        onClick = {
-                                            onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = count))
-                                        },
-                                        label = { Text(count.toString()) }
-                                    )
-                                }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            var segmentDraft by remember(youtubeSettings.maxConcurrentConnections) {
+                                mutableFloatStateOf(youtubeSettings.maxConcurrentConnections.toFloat())
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("并发分段", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text(segmentDraft.toInt().toString(), style = MaterialTheme.typography.titleMedium)
+                            }
+                            Slider(
+                                value = segmentDraft,
+                                onValueChange = { segmentDraft = it },
+                                onValueChangeFinished = {
+                                    val value = segmentDraft.toInt().coerceIn(1, 256)
+                                    if (value != youtubeSettings.maxConcurrentConnections) {
+                                        onYoutubeSettingsChange(youtubeSettings.copy(maxConcurrentConnections = value))
+                                    }
+                                },
+                                valueRange = 1f..256f
+                            )
+                            Text("默认 64；网络不稳定时可适当降低。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         SettingsGroup("通用下载行为") {
                             SettingsSwitchRow("仅在 Wi-Fi 下载", "沿用旧版 BiliDl 默认行为；限制新任务在非 Wi-Fi 网络启动。", youtubeSettings.wifiOnly) {
