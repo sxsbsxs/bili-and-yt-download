@@ -57,7 +57,7 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
     DOWNLOADS("下载", Icons.Outlined.Download),
 }
 
-private enum class SubPage { NONE, SETTINGS, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, YOUTUBE_COOKIES, PLAYER }
+private enum class SubPage { NONE, SETTINGS, SETTINGS_UPDATE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, YOUTUBE_COOKIES, PLAYER }
 
 @Composable
 fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl: String?) {
@@ -430,7 +430,7 @@ private fun AppContent(
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (subPage) {
-                SubPage.SETTINGS -> SettingsScreen(
+                SubPage.SETTINGS, SubPage.SETTINGS_UPDATE -> SettingsScreen(
                         onBack = { subPage = SubPage.NONE },
                         taskCount = tasks.size,
                         themeMode = themeMode,
@@ -494,7 +494,8 @@ private fun AppContent(
                                     "没有需要清理的临时文件。"
                                 }
                             }
-                        }
+                        },
+                        openUpdateOnStart = subPage == SubPage.SETTINGS_UPDATE
                     )
                 SubPage.FORMATS -> FormatSelectionScreen(
                     sourceText = pendingInput,
@@ -741,7 +742,8 @@ private fun AppContent(
                         onShare = { task -> runAction { shareDownloadedFile(context, task.outputPath) } },
                         onDeleteFile = { id -> runAction { manager.delete(id, true) } },
                         onRemoveRecord = { id -> runAction { manager.delete(id, false) } },
-                        onGoHome = { selectedTab = MainTab.HOME }
+                        onGoHome = { selectedTab = MainTab.HOME },
+                        onOpenUpdateSettings = { subPage = SubPage.SETTINGS_UPDATE }
                     )
 
 
