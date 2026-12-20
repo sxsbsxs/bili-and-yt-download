@@ -6,7 +6,7 @@ supported app options into the Python YoutubeDL API before each execution.
 import re
 import shlex
 
-APP_YTDLP_RUNNER_PATCH_VERSION = 4
+APP_YTDLP_RUNNER_PATCH_VERSION = 5
 _original_cli_to_opts = _cli_to_opts
 
 
@@ -34,6 +34,7 @@ def _patched_cli_to_opts(cli_flags):
     external_downloader_args = {}
     postprocessors = []
     extractor_args = {}
+    compatibility_options = []
 
     boolean_flags = {
         "--force-ipv4": "force_ipv4",
@@ -63,7 +64,6 @@ def _patched_cli_to_opts(cli_flags):
         "--sub-langs": "subtitleslangs",
         "--download-archive": "download_archive",
         "--convert-subs": "convertsubtitles",
-        "--sleep-interval": "sleep_interval",
     }
 
     index = 0
@@ -77,6 +77,17 @@ def _patched_cli_to_opts(cli_flags):
         if flag == "--no-embed-chapters":
             opts["embedchapters"] = False
             index += 1
+            continue
+
+        if flag == "--compat-options":
+            if index + 1 >= len(flags):
+                raise ValueError("Missing value for --compat-options")
+            compatibility_options.extend(
+                value.strip()
+                for value in flags[index + 1].split(",")
+                if value.strip()
+            )
+            index += 2
             continue
 
         if flag == "--add-header":
@@ -185,6 +196,10 @@ def _patched_cli_to_opts(cli_flags):
             index += 1
 
     opts.update(_original_cli_to_opts(passthrough))
+
+    if compatibility_options:
+        existing = list(opts.get("compat_opts") or [])
+        opts["compat_opts"] = list(dict.fromkeys(existing + compatibility_options))
 
     if plugin_paths:
         from yt_dlp.globals import all_plugins_loaded, plugin_dirs

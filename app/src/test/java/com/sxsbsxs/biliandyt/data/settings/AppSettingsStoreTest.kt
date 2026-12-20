@@ -146,6 +146,29 @@ class AppSettingsStoreTest {
     }
 
     @Test
+    fun playerClientProfilesPersistAndNormalize() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = AppSettingsStore(context)
+        val profile = YoutubePlayerClientProfile(
+            id = "profile-web-001",
+            playerClient = "web",
+            poTokens = listOf(YoutubePoTokenEntry("gvs", "gvs-token-value-123")),
+            enabled = true,
+            useOnlyPoToken = false,
+            urlRegex = listOf("https://www\\.youtube\\.com/watch\\?v=.*")
+        )
+        store.setYoutubeSettings(YoutubeDownloadSettings(playerClientProfiles = listOf(profile)))
+        val saved = store.youtubeSettings.first().playerClientProfiles.single()
+        assertEquals(profile, saved)
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            YoutubeSettingsValidation.normalizePlayerClientProfiles(
+                listOf(profile.copy(poTokens = listOf(YoutubePoTokenEntry("unknown", "gvs-token-value-123"))))
+            )
+        }
+    }
+
+    @Test
     fun invalidTransferValuesAreRejected() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             YoutubeSettingsValidation.normalizeRate("2M;touch")

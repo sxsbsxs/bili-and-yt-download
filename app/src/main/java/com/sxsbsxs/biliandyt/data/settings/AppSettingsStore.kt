@@ -29,6 +29,20 @@ data class YoutubeCommandTemplate(
     val arguments: String
 )
 
+data class YoutubePoTokenEntry(
+    val context: String,
+    val token: String
+)
+
+data class YoutubePlayerClientProfile(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val playerClient: String,
+    val poTokens: List<YoutubePoTokenEntry> = emptyList(),
+    val enabled: Boolean = true,
+    val useOnlyPoToken: Boolean = false,
+    val urlRegex: List<String> = emptyList()
+)
+
 data class YoutubeDownloadSettings(
     val maxConcurrentDownloads: Int = 7,
     val maxConcurrentConnections: Int = 64,
@@ -79,6 +93,7 @@ data class YoutubeDownloadSettings(
     val sponsorBlock: Boolean = false,
     val sponsorBlockCategories: String = "sponsor,selfpromo,interaction,intro,outro",
     val playerClient: String = "default",
+    val playerClientProfiles: List<YoutubePlayerClientProfile> = emptyList(),
     val extractorArgs: String = "",
     val formatSort: String = "",
     val downloadArchive: Boolean = false,
@@ -247,6 +262,122 @@ object YoutubeSettingsValidation {
             }.let(::normalizeCommandTemplates)
         }.getOrDefault(emptyList())
 
+    fun normalizePlayerClientProfiles(
+        value: List<YoutubePlayerClientProfile>
+    ): List<YoutubePlayerClientProfile> {
+        require(value.size <= 30) { "最多保存 30 个 YouTube Player Client 配置。" }
+        val ids = mutableSetOf<String>()
+        return value.map { profile ->
+            val id = profile.id.trim()
+            val client = profile.playerClient.trim()
+            require(id.matches(Regex("[A-Za-z0-9_-]{8,64}"))) { "Player Client 配置 ID 无效。" }
+            require(ids.add(id)) { "Player Client 配置 ID 不能重复。" }
+            require(client.matches(Regex("[A-Za-z0-9_-]{1,48}"))) { "Player Client 名称无效。" }
+
+            val patterns = profile.urlRegex.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            require(patterns.size <= 10) { "每个 Player Client 最多设置 10 条 URL 匹配规则。" }
+            patterns.forEach { pattern ->
+                require(pattern.length <= 160 && pattern.none { it.isISOControl() }) {
+                    "URL 匹配规则过长或包含控制字符。"
+                }
+                require(!pattern.contains("(?") &&
+                    !Regex("""\([^)]*[+*][^)]*\)[+*{]""").containsMatchIn(pattern)) {
+                    "URL 匹配规则不支持前瞻、后顾或嵌套重复表达式。"
+                }
+                runCatching { Regex(pattern) }.getOrElse {
+                    throw IllegalArgumentException("URL 匹配规则无效：$pattern")
+                }
+            }
+
+            val tokens = profile.poTokens.map { entry ->
+                val context = entry.context.trim().lowercase()
+                val token = entry.token.trim()
+                require(context in setOf("gvs", "player", "subs")) {
+                    "PO Token 上下文仅支持 gvs、player、subs。"
+                }
+                require(token.length in 8..4096 &&
+                    token.matches(Regex("[A-Za-z0-9_+./=-]+"))) {
+                    "PO Token 内容无效或长度超出范围。"
+                }
+                YoutubePoTokenEntry(context, token)
+            }.distinctBy { it.context to it.token }
+            require(tokens.size <= 12) { "每个 Player Client 最多保存 12 个 PO Token。" }
+            require(!profile.useOnlyPoToken || tokens.isNotEmpty()) {
+                "仅使用 PO Token 的配置至少需要一个 Token。"
+            }
+            profile.copy(
+                id = id,
+                playerClient = client,
+                poTokens = tokens,
+                urlRegex = patterns
+            )
+        }
+    }
+
+    fun parseStoredPlayerClientProfiles(value: String?): List<YoutubePlayerClientProfile> =
+        runCatching {
+            val array = JSONArray(value ?: "[]")
+            buildList {
+                for (index in 0 until array.length().coerceAtMost(30)) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val poTokens = item.optJSONArray("poTokens")
+                    val tokens = buildList {
+                        for (tokenIndex in 0 until (poTokens?.length() ?: 0).coerceAtMost(12)) {
+                            val token = poTokens?.optJSONObject(tokenIndex) ?: continue
+                            add(
+                                YoutubePoTokenEntry(
+                                    context = token.optString("context"),
+                                    token = token.optString("token")
+                                )
+                            )
+                        }
+                    }
+                    val regexArray = item.optJSONArray("urlRegex")
+                    val regexes = buildList {
+                        for (regexIndex in 0 until (regexArray?.length() ?: 0).coerceAtMost(10)) {
+                            regexArray?.optString(regexIndex)?.let(::add)
+                        }
+                    }
+                    add(
+                        YoutubePlayerClientProfile(
+                            id = item.optString("id"),
+                            playerClient = item.optString("playerClient"),
+                            poTokens = tokens,
+                            enabled = item.optBoolean("enabled", true),
+                            useOnlyPoToken = item.optBoolean("useOnlyPoToken", false),
+                            urlRegex = regexes
+                        )
+                    )
+                }
+            }.let(::normalizePlayerClientProfiles)
+        }.getOrDefault(emptyList())
+
+    fun serializePlayerClientProfiles(value: List<YoutubePlayerClientProfile>): String =
+        JSONArray().apply {
+            normalizePlayerClientProfiles(value).forEach { profile ->
+                put(
+                    JSONObject()
+                        .put("id", profile.id)
+                        .put("playerClient", profile.playerClient)
+                        .put("enabled", profile.enabled)
+                        .put("useOnlyPoToken", profile.useOnlyPoToken)
+                        .put("urlRegex", JSONArray(profile.urlRegex))
+                        .put(
+                            "poTokens",
+                            JSONArray().apply {
+                                profile.poTokens.forEach { token ->
+                                    put(
+                                        JSONObject()
+                                            .put("context", token.context)
+                                            .put("token", token.token)
+                                    )
+                                }
+                            }
+                        )
+                )
+            }
+        }.toString()
+
     fun serializeCommandTemplates(value: List<YoutubeCommandTemplate>): String =
         JSONArray().apply {
             normalizeCommandTemplates(value).forEach { template ->
@@ -389,7 +520,7 @@ class AppSettingsStore(private val context: Context) {
 
     val youtubeSettings: Flow<YoutubeDownloadSettings> = context.appSettingsDataStore.data.map { p ->
         YoutubeDownloadSettings(
-            maxConcurrentDownloads = (p[Keys.YT_MAX_CONCURRENT] ?: 7).coerceIn(1, 8),
+            maxConcurrentDownloads = (p[Keys.YT_MAX_CONCURRENT] ?: 7).coerceIn(1, 10),
             maxConcurrentConnections = (p[Keys.YT_MAX_CONNECTIONS] ?: 64).coerceIn(1, 256),
             wifiOnly = p[Keys.YT_WIFI_ONLY] ?: true,
             downloadMode = p[Keys.YT_DOWNLOAD_MODE]?.takeIf { it in setOf(YoutubeDownloadSettings.VIDEO, YoutubeDownloadSettings.AUDIO_ONLY) } ?: YoutubeDownloadSettings.VIDEO,
@@ -436,6 +567,7 @@ class AppSettingsStore(private val context: Context) {
             sponsorBlock = p[Keys.SPONSOR_BLOCK] ?: false,
             sponsorBlockCategories = p[Keys.SPONSOR_BLOCK_CATEGORIES] ?: "sponsor,selfpromo,interaction,intro,outro",
             playerClient = p[Keys.PLAYER_CLIENT]?.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
+            playerClientProfiles = YoutubeSettingsValidation.parseStoredPlayerClientProfiles(p[Keys.PLAYER_CLIENT_PROFILES]),
             extractorArgs = runCatching { YoutubeSettingsValidation.normalizeExtractorArgs(p[Keys.EXTRACTOR_ARGS] ?: "") }.getOrDefault(""),
             formatSort = (p[Keys.FORMAT_SORT] ?: "").take(160),
             downloadArchive = p[Keys.DOWNLOAD_ARCHIVE] ?: false,
@@ -524,6 +656,7 @@ class AppSettingsStore(private val context: Context) {
             rateLimit = YoutubeSettingsValidation.normalizeRate(value.rateLimit),
             bufferSize = YoutubeSettingsValidation.normalizeBuffer(value.bufferSize),
             playerClient = value.playerClient.takeIf { it in YoutubeDownloadSettings.playerClients } ?: "default",
+            playerClientProfiles = YoutubeSettingsValidation.normalizePlayerClientProfiles(value.playerClientProfiles),
             extractorArgs = YoutubeSettingsValidation.normalizeExtractorArgs(value.extractorArgs),
             formatSort = YoutubeSettingsValidation.normalizeFormatSort(value.formatSort),
             fetchPotPolicy = YoutubeSettingsValidation.normalizeFetchPotPolicy(value.fetchPotPolicy),
@@ -586,7 +719,9 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.WRITE_AUTO_SUBTITLES] = n.writeAutoSubtitles
             p[Keys.SUBTITLE_AUTO_LANGUAGES] = n.subtitleAutoLanguages
             p[Keys.SPONSOR_BLOCK] = n.sponsorBlock; p[Keys.SPONSOR_BLOCK_CATEGORIES] = n.sponsorBlockCategories
-            p[Keys.PLAYER_CLIENT] = n.playerClient; p[Keys.EXTRACTOR_ARGS] = n.extractorArgs
+            p[Keys.PLAYER_CLIENT] = n.playerClient
+            p[Keys.PLAYER_CLIENT_PROFILES] = YoutubeSettingsValidation.serializePlayerClientProfiles(n.playerClientProfiles)
+            p[Keys.EXTRACTOR_ARGS] = n.extractorArgs
             p[Keys.FORMAT_SORT] = n.formatSort; p[Keys.DOWNLOAD_ARCHIVE] = n.downloadArchive
             p[Keys.FETCH_POT_POLICY] = n.fetchPotPolicy
             p[Keys.YOUTUBE_OUTPUT_TEMPLATE] = n.youtubeOutputTemplate
@@ -654,7 +789,9 @@ class AppSettingsStore(private val context: Context) {
         val EMBED_CHAPTERS = booleanPreferencesKey("ytdlp_embed_chapters"); val MTIME = booleanPreferencesKey("ytdlp_mtime")
         val WRITE_AUTO_SUBTITLES = booleanPreferencesKey("ytdlp_write_auto_subtitles"); val SUBTITLE_AUTO_LANGUAGES = stringPreferencesKey("ytdlp_subtitle_auto_languages")
         val SPONSOR_BLOCK = booleanPreferencesKey("ytdlp_sponsorblock"); val SPONSOR_BLOCK_CATEGORIES = stringPreferencesKey("ytdlp_sponsorblock_categories")
-        val PLAYER_CLIENT = stringPreferencesKey("ytdlp_player_client"); val EXTRACTOR_ARGS = stringPreferencesKey("ytdlp_extractor_args")
+        val PLAYER_CLIENT = stringPreferencesKey("ytdlp_player_client")
+        val PLAYER_CLIENT_PROFILES = stringPreferencesKey("ytdlp_player_client_profiles")
+        val EXTRACTOR_ARGS = stringPreferencesKey("ytdlp_extractor_args")
         val FORMAT_SORT = stringPreferencesKey("ytdlp_format_sort"); val DOWNLOAD_ARCHIVE = booleanPreferencesKey("ytdlp_download_archive")
         val FETCH_POT_POLICY = stringPreferencesKey("ytdlp_fetch_pot_policy")
         val YOUTUBE_OUTPUT_TEMPLATE = stringPreferencesKey("youtube_output_template")

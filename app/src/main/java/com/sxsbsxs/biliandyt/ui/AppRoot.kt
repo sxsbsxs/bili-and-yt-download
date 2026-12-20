@@ -31,6 +31,7 @@ import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaProbe
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionProbe
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
+import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpMetadataProbe
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPlaylistProbe
@@ -49,13 +50,17 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
     DOWNLOADS("下载", Icons.Outlined.Download),
 }
 
-private enum class SubPage { NONE, SETTINGS, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, PLAYER }
+private enum class SubPage { NONE, SETTINGS, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, YOUTUBE_COOKIES, PLAYER }
 
 @Composable
 fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl: String?) {
     val context = LocalContext.current
     val store = remember(context) { AppSettingsStore(context) }
     val cookieVault = remember(context) { CookieVault(context) }
+    val youtubeCookieProfileStore = remember(context) { YoutubeCookieProfileStore(context) }
+    var youtubeCookieProfiles by remember(context) {
+        mutableStateOf(youtubeCookieProfileStore.listProfiles())
+    }
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val dynamicColor by store.dynamicColor.collectAsState(initial = false)
     val accentPreference by store.accent.collectAsState(initial = null)
@@ -74,6 +79,30 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
             runCatching { !cookieVault.read(CookieAccount.BILIBILI).isNullOrBlank() }
                 .getOrDefault(false)
         )
+    }
+
+    LaunchedEffect(cookieVault, youtubeCookieProfileStore) {
+        val profiles = withContext(Dispatchers.IO) {
+            if (!youtubeCookieProfileStore.hasProfiles()) {
+                val legacyCookie = runCatching { cookieVault.read(CookieAccount.YOUTUBE) }.getOrNull()
+                if (!legacyCookie.isNullOrBlank() && NetscapeCookieCodec.parse(legacyCookie).isNotEmpty()) {
+                    youtubeCookieProfileStore.saveProfile(
+                        name = "旧版 YouTube Cookie",
+                        sourceUrl = "https://www.youtube.com/",
+                        cookieText = legacyCookie,
+                        enabled = true
+                    )
+                    // Remove the legacy fallback after migration; otherwise deleting the
+                    // last profile could silently reactivate the old credential.
+                    cookieVault.clear(CookieAccount.YOUTUBE)
+                }
+            }
+            youtubeCookieProfileStore.listProfiles()
+        }
+        youtubeCookieProfiles = profiles
+        youtubeCookieSaved = profiles.any { it.enabled } ||
+            (!youtubeCookieProfileStore.hasProfiles() &&
+                runCatching { !cookieVault.read(CookieAccount.YOUTUBE).isNullOrBlank() }.getOrDefault(false))
     }
 
     val scope = rememberCoroutineScope()
@@ -121,7 +150,13 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
             onYoutubeCookieSavedChange = { youtubeCookieSaved = it },
             biliCookieSaved = biliCookieSaved,
             onBiliCookieSavedChange = { biliCookieSaved = it },
-            cookieVault = cookieVault
+            cookieVault = cookieVault,
+            youtubeCookieProfileStore = youtubeCookieProfileStore,
+            youtubeCookieProfiles = youtubeCookieProfiles,
+            onYoutubeCookieProfilesChange = { profiles ->
+                youtubeCookieProfiles = profiles
+                youtubeCookieSaved = profiles.any { it.enabled }
+            }
         )
     }
 }
@@ -146,7 +181,10 @@ private fun AppContent(
     onYoutubeCookieSavedChange: (Boolean) -> Unit,
     biliCookieSaved: Boolean,
     onBiliCookieSavedChange: (Boolean) -> Unit,
-    cookieVault: CookieVault
+    cookieVault: CookieVault,
+    youtubeCookieProfileStore: YoutubeCookieProfileStore,
+    youtubeCookieProfiles: List<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary>,
+    onYoutubeCookieProfilesChange: (List<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary>) -> Unit
 ) {
     val context = LocalContext.current
     val youtubeProbe = remember(context, cookieVault) { YtDlpMetadataProbe(context, cookieVault) }
@@ -218,10 +256,17 @@ private fun AppContent(
                     "文件不是有效的 Netscape cookies.txt 格式"
                 }
                 withContext(Dispatchers.IO) {
-                    cookieVault.save(CookieAccount.YOUTUBE, cookieText)
-                }
+                    youtubeCookieProfileStore.saveProfile(
+                        name = "导入的 YouTube Cookie",
+                        sourceUrl = "https://www.youtube.com/",
+                        cookieText = cookieText,
+                        enabled = true
+                    )
+                    cookieVault.clear(CookieAccount.YOUTUBE)
+                    youtubeCookieProfileStore.listProfiles()
+                }.also(onYoutubeCookieProfilesChange)
                 onYoutubeCookieSavedChange(true)
-                message = "YouTube Cookie 已加密导入。"
+                message = "YouTube Cookie 已加密导入为新配置。"
             }
         }
     }
@@ -295,6 +340,7 @@ private fun AppContent(
                         onYoutubeSettingsChange = onYoutubeSettingsChange,
                         youtubeCookieSaved = youtubeCookieSaved,
                         onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                        onManageYoutubeCookies = { subPage = SubPage.YOUTUBE_COOKIES },
                         biliCookieSaved = biliCookieSaved,
                         onBiliLogin = { subPage = SubPage.BILI_LOGIN },
                         onClearBiliCookie = {
@@ -309,16 +355,16 @@ private fun AppContent(
                         onClearYoutubeCookie = {
                             runAction {
                                 withContext(Dispatchers.IO) {
+                                    youtubeCookieProfileStore.deleteAll()
                                     cookieVault.clear(CookieAccount.YOUTUBE)
                                 }
+                                onYoutubeCookieProfilesChange(emptyList())
                                 CookieManager.getInstance().removeAllCookies(null)
                                 CookieManager.getInstance().flush()
+                                android.webkit.WebStorage.getInstance().deleteAllData()
                                 onYoutubeCookieSavedChange(false)
-                                message = "YouTube 登录凭证已清除。"
+                                message = "YouTube Cookie 配置和本机 WebView 登录状态已清除。"
                             }
-                        },
-                        onImportYoutubeCookies = {
-                            cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
                         },
                         onCleanupTemporaryFiles = {
                             runAction {
@@ -419,15 +465,116 @@ private fun AppContent(
                 )
 
                 SubPage.YOUTUBE_LOGIN -> YoutubeCookieLoginScreen(
-                    onBack = { subPage = SubPage.NONE },
-                    onSave = { cookie ->
+                    onBack = { subPage = SubPage.YOUTUBE_COOKIES },
+                    onSave = { profileName, sourceUrl, cookieText ->
                         runAction {
-                            withContext(Dispatchers.IO) {
-                                cookieVault.save(CookieAccount.YOUTUBE, cookie)
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.saveProfile(
+                                    name = profileName,
+                                    sourceUrl = sourceUrl,
+                                    cookieText = cookieText,
+                                    enabled = true
+                                )
+                                cookieVault.clear(CookieAccount.YOUTUBE)
+                                youtubeCookieProfileStore.listProfiles()
                             }
-                            onYoutubeCookieSavedChange(true)
-                            subPage = SubPage.NONE
-                            message = "YouTube 登录 Cookie 已加密保存。"
+                            onYoutubeCookieProfilesChange(profiles)
+                            subPage = SubPage.YOUTUBE_COOKIES
+                            message = "YouTube Cookie 配置已加密保存，并可用于解析和下载。"
+                        }
+                    }
+                )
+
+                SubPage.YOUTUBE_COOKIES -> YoutubeCookieProfilesScreen(
+                    profiles = youtubeCookieProfiles,
+                    onBack = { subPage = SubPage.SETTINGS },
+                    onAdd = { subPage = SubPage.YOUTUBE_LOGIN },
+                    onImport = {
+                        cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+                    },
+                    onImportClipboard = {
+                        runAction {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            val cookieText = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                            require(NetscapeCookieCodec.parse(cookieText).isNotEmpty()) {
+                                "剪贴板中没有有效的 Netscape Cookie 内容。"
+                            }
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.saveProfile(
+                                    name = "剪贴板导入",
+                                    sourceUrl = "https://www.youtube.com/",
+                                    cookieText = cookieText,
+                                    enabled = true
+                                )
+                                cookieVault.clear(CookieAccount.YOUTUBE)
+                                youtubeCookieProfileStore.listProfiles()
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = "剪贴板 Cookie 已加密导入。"
+                        }
+                    },
+                    onToggle = { id, enabled ->
+                        runAction {
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.setEnabled(id, enabled)
+                                youtubeCookieProfileStore.listProfiles()
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = if (enabled) "Cookie 配置已启用。" else "Cookie 配置已停用。"
+                        }
+                    },
+                    onDelete = { id ->
+                        runAction {
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.deleteProfile(id)
+                                val updated = youtubeCookieProfileStore.listProfiles()
+                                if (updated.isEmpty()) cookieVault.clear(CookieAccount.YOUTUBE)
+                                updated
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = "Cookie 配置已删除。"
+                        }
+                    },
+                    onCopy = { id ->
+                        runAction {
+                            val cookieText = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.exportProfile(id)
+                            }
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(
+                                android.content.ClipData.newPlainText("YouTube cookies.txt", cookieText)
+                            )
+                            message = "Cookie 已复制到剪贴板。复制后请注意剪贴板隐私。"
+                        }
+                    },
+                    onExport = { id ->
+                        runAction {
+                            val file = withContext(Dispatchers.IO) {
+                                val cookieText = youtubeCookieProfileStore.exportProfile(id)
+                                val directory = File(context.cacheDir, "shared").apply { mkdirs() }
+                                val profile = youtubeCookieProfiles.firstOrNull { it.id == id }
+                                val safeName = profile?.name.orEmpty()
+                                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                    .take(40)
+                                    .ifBlank { "youtube-cookies" }
+                                File(directory, "$safeName-cookies.txt").apply { writeText(cookieText) }
+                            }
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                context.packageName + ".fileprovider",
+                                file
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "导出 YouTube Cookie"))
+                            message = "已准备 Cookie 文件分享。请只分享给可信任的应用或设备。"
                         }
                     }
                 )

@@ -7,6 +7,7 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
 import com.sxsbsxs.biliandyt.security.CookieAccount
 import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
+import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ class YtDlpPlaylistProbe(
 ) {
     private val appContext = context.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
+    private val youtubeCookieProfiles = YoutubeCookieProfileStore(appContext)
 
     suspend fun probe(url: String): YtDlpPlaylistInfo {
         require(YtDlpProbeOptions.isSafeHttpUrl(url)) {
@@ -81,25 +83,24 @@ class YtDlpPlaylistProbe(
         var cookieFile: File? = null
         try {
             if (settings.useCookies && YtDlpProbeOptions.isYoutubeUrl(policyUrl)) {
-                cookieVault.read(CookieAccount.YOUTUBE)
-                    ?.takeIf(String::isNotBlank)
-                    ?.let { cookie ->
-                        if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
-                            val prefix = if (searchQuery == null) "youtube-playlist" else "youtube-search"
-                            cookieFile = File(
-                                appContext.cacheDir,
-                                "$prefix-${UUID.randomUUID()}.cookies.txt"
-                            ).apply {
-                                writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
-                                setReadable(false, false)
-                                setReadable(true, true)
-                            }
-                            options["cookiefile"] = cookieFile!!.absolutePath
-                        } else {
-                            val headers = (options["http_headers"] as? Map<String, String>).orEmpty()
-                            options["http_headers"] = headers + ("Cookie" to cookie)
+                val profileCookies = youtubeCookieProfiles.readEnabledCookieText()
+                val cookieText = profileCookies ?: cookieVault.read(CookieAccount.YOUTUBE)
+                cookieText?.takeIf(String::isNotBlank)?.let { cookie ->
+                    if (NetscapeCookieCodec.parse(cookie).isNotEmpty()) {
+                        cookieFile = File(
+                            appContext.cacheDir,
+                            "youtube-playlist-" + UUID.randomUUID() + ".cookies.txt"
+                        ).apply {
+                            writeText(cookie.trimEnd() + "\n", Charsets.UTF_8)
+                            setReadable(false, false)
+                            setReadable(true, true)
                         }
+                        options["cookiefile"] = cookieFile!!.absolutePath
+                    } else {
+                        val headers = (options["http_headers"] as? Map<String, String>).orEmpty()
+                        options["http_headers"] = headers + ("Cookie" to cookie)
                     }
+                }
             }
 
             val python = Python.getInstance()

@@ -1,12 +1,64 @@
 package com.sxsbsxs.biliandyt.security
-data class NetscapeCookie(val domain:String,val includeSubdomains:Boolean,val path:String,val secure:Boolean,val expiresEpochSeconds:Long,val name:String,val value:String)
+
+/** One Netscape-format browser cookie. */
+data class NetscapeCookie(
+    val domain: String,
+    val includeSubdomains: Boolean,
+    val path: String,
+    val secure: Boolean,
+    val expiresEpochSeconds: Long,
+    val name: String,
+    val value: String,
+    val httpOnly: Boolean = false
+)
+
 object NetscapeCookieCodec {
- fun parse(text:String):List<NetscapeCookie> = text.lineSequence().mapNotNull{line->val row=line.trim();if(row.isEmpty()||(row.startsWith("#")&&!row.startsWith("#HttpOnly_")))return@mapNotNull null;val f=row.removePrefix("#HttpOnly_").split('\t');if(f.size!=7)return@mapNotNull null;val exp=f[4].toLongOrNull()?:return@mapNotNull null;if(f[0].isBlank()||f[5].isBlank())return@mapNotNull null;NetscapeCookie(f[0],f[1].equals("TRUE",true),f[2],f[3].equals("TRUE",true),exp,f[5],f[6])}.toList()
- fun serialize(cookies:List<NetscapeCookie>):String {
-  val rows = cookies.joinToString("\n"){c->
-   require(c.name.none{it=='\t'||it=='\n'}&&c.value.none{it=='\t'||it=='\n'})
-   listOf(c.domain,if(c.includeSubdomains)"TRUE" else "FALSE",c.path,if(c.secure)"TRUE" else "FALSE",c.expiresEpochSeconds.toString(),c.name,c.value).joinToString("\t")
-  }
-  return "# Netscape HTTP Cookie File\n$rows\n"
- }
+    fun parse(text: String): List<NetscapeCookie> = text.lineSequence().mapNotNull { raw ->
+        val line = raw.trimEnd('\r')
+        if (line.isBlank()) return@mapNotNull null
+        val httpOnly = line.startsWith("#HttpOnly_")
+        if (line.startsWith("#") && !httpOnly) return@mapNotNull null
+        val fields = line.removePrefix("#HttpOnly_").split('\t', limit = 8)
+        if (fields.size != 7) return@mapNotNull null
+        val expiry = fields[4].toLongOrNull() ?: return@mapNotNull null
+        val domain = fields[0].trim()
+        val name = fields[5].trim()
+        if (domain.isBlank() || name.isBlank() || fields[2].isBlank()) return@mapNotNull null
+        NetscapeCookie(
+            domain = domain,
+            includeSubdomains = fields[1].equals("TRUE", ignoreCase = true),
+            path = fields[2],
+            secure = fields[3].equals("TRUE", ignoreCase = true),
+            expiresEpochSeconds = expiry,
+            name = name,
+            value = fields[6],
+            httpOnly = httpOnly
+        )
+    }.toList()
+
+    fun serialize(cookies: List<NetscapeCookie>): String {
+        val rows = cookies.joinToString("\n") { cookie ->
+            require(cookie.domain.none { it == '\t' || it == '\n' } &&
+                cookie.path.none { it == '\t' || it == '\n' } &&
+                cookie.name.none { it == '\t' || it == '\n' } &&
+                cookie.value.none { it == '\t' || it == '\n' }) {
+                "Cookie contains a tab or newline"
+            }
+            val domain = if (cookie.httpOnly) "#HttpOnly_${cookie.domain}" else cookie.domain
+            listOf(
+                domain,
+                if (cookie.includeSubdomains) "TRUE" else "FALSE",
+                cookie.path,
+                if (cookie.secure) "TRUE" else "FALSE",
+                cookie.expiresEpochSeconds.toString(),
+                cookie.name,
+                cookie.value
+            ).joinToString("\t")
+        }
+        return if (rows.isEmpty()) {
+            "# Netscape HTTP Cookie File\n"
+        } else {
+            "# Netscape HTTP Cookie File\n$rows\n"
+        }
+    }
 }

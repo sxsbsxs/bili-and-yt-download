@@ -40,28 +40,76 @@ object YtDlpProbeOptions {
         if (settings.noCheckCertificates) options["nocheckcertificate"] = true
         if (settings.proxy.isNotBlank()) options["proxy"] = settings.proxy
 
-        val extractorArgs = linkedMapOf<String, Any>()
-        if (isYoutubeUrl(url)) {
-            val youtube = linkedMapOf<String, Any>()
-            // Keep yt-dlp's normal client set and add web_safari as a secondary
-            // source. Some YouTube videos expose a different format set per client.
-            // Explicit user selections remain authoritative.
-            youtube["player_client"] = if (settings.playerClient == "default") {
-                listOf("default", "web_safari")
-            } else {
-                listOf(settings.playerClient)
-            }
-            if (settings.fetchPotPolicy != "auto") {
-                youtube["fetch_pot"] = listOf(settings.fetchPotPolicy)
-            }
-            parseExtractorArgs(settings.extractorArgs, extractorArgs, youtube)
-            if (youtube.isNotEmpty()) extractorArgs["youtube"] = youtube
-        } else {
-            parseExtractorArgs(settings.extractorArgs, extractorArgs, null)
-        }
+        val extractorArgs = buildExtractorArgs(settings, url)
         if (extractorArgs.isNotEmpty()) options["extractor_args"] = extractorArgs
         return options
     }
+
+    /**
+     * Builds the exact extractor arguments shared by metadata extraction, playlist
+     * extraction and downloads. URL-matched client profiles and PO Tokens follow
+     * the same selection policy for every path.
+     */
+    fun buildExtractorArgs(
+        settings: YoutubeDownloadSettings,
+        url: String
+    ): LinkedHashMap<String, Any> {
+        val output = linkedMapOf<String, Any>()
+        val youtube = linkedMapOf<String, Any>()
+        val isYoutube = isYoutubeUrl(url)
+
+        if (isYoutube) {
+            val clients = linkedSetOf<String>()
+            if (settings.playerClient == "default") {
+                clients += "default"
+                clients += "web_safari"
+            } else {
+                clients += settings.playerClient
+            }
+            val poTokens = linkedSetOf<String>()
+            settings.playerClientProfiles.filter { profile ->
+                profile.enabled && (
+                    profile.urlRegex.isEmpty() ||
+                        profile.urlRegex.any { pattern ->
+                            runCatching { Regex(pattern).matches(url) }.getOrDefault(false)
+                        }
+                    )
+            }.forEach { profile ->
+                if (!profile.useOnlyPoToken) clients += profile.playerClient
+                if (settings.useCookies) {
+                    profile.poTokens.forEach { token ->
+                        poTokens += profile.playerClient + "." + token.context + "+" + token.token
+                    }
+                }
+            }
+            if (clients.isNotEmpty()) youtube["player_client"] = clients.toList()
+            if (poTokens.isNotEmpty()) youtube["po_token"] = poTokens.toList()
+            if (settings.fetchPotPolicy != "auto") {
+                youtube["fetch_pot"] = listOf(settings.fetchPotPolicy)
+            }
+        }
+
+        parseExtractorArgs(settings.extractorArgs, output, if (isYoutube) youtube else null)
+        if (youtube.isNotEmpty()) output["youtube"] = youtube
+        return output
+    }
+
+    /** Serializes the same typed extractor argument map to the runner's CLI adapter. */
+    fun buildExtractorArgsOption(
+        settings: YoutubeDownloadSettings,
+        url: String
+    ): String = buildExtractorArgs(settings, url).entries.joinToString(";") { (extractor, raw) ->
+        val values = raw as? Map<*, *> ?: emptyMap<Any, Any>()
+        val assignments = values.entries.joinToString(",") { (key, value) ->
+            val serialized = when (value) {
+                is Iterable<*> -> value.filterNotNull().joinToString(",")
+                is Array<*> -> value.filterNotNull().joinToString(",")
+                else -> value.toString()
+            }
+            key.toString() + "=" + serialized
+        }
+        extractor + ":" + assignments
+    }.takeIf { it.isNotBlank() }.orEmpty()
 
     private fun parseExtractorArgs(
         value: String,

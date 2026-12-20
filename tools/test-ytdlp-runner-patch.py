@@ -20,6 +20,8 @@ def main() -> None:
         "--extractor-args",
         "youtube:player_client=default,web_safari,fetch_pot=always;"
         "generic:formats=progressive,dash",
+        "--compat-options",
+        "no-keep-subs",
     ]
     options = namespace["_patched_cli_to_opts"](arguments)
     extractor_args = options["extractor_args"]
@@ -29,8 +31,9 @@ def main() -> None:
     )
     assert extractor_args["youtube"]["fetch_pot"] == ["always"], extractor_args
     assert extractor_args["generic"]["formats"] == ["progressive", "dash"], extractor_args
+    assert options["compat_opts"] == ["no-keep-subs"], options
 
-    print("PASS: yt-dlp extractor argument lists preserve comma-separated values.")
+    print("PASS: yt-dlp extractor arguments and subtitle compatibility options are mapped.")
 
 
 if __name__ == "__main__":

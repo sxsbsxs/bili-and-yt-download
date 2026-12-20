@@ -15,12 +15,12 @@ object YtDlpRunnerPatcher {
         val source = context.applicationContext.assets.open("ytdlp_runner_patch.py")
             .bufferedReader(Charsets.UTF_8)
             .use { it.readText() }
-        require(source.contains("APP_YTDLP_RUNNER_PATCH_VERSION = 4")) {
+        require(source.contains("APP_YTDLP_RUNNER_PATCH_VERSION = 5")) {
             "yt-dlp runner patch asset is invalid"
         }
         val runner = python.getModule("ytdlp_runner")
         python.getModule("builtins").callAttr("exec", source, runner.get("__dict__"))
-        check(runner.get("APP_YTDLP_RUNNER_PATCH_VERSION")?.toString() == "4") {
+        check(runner.get("APP_YTDLP_RUNNER_PATCH_VERSION")?.toString() == "5") {
             "yt-dlp runner patch was not installed"
         }
         runtimeVersion = runCatching {

@@ -6,6 +6,24 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebSettings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -144,9 +162,31 @@ fun BiliQrLoginScreen(
 }
 
 @Composable
-fun YoutubeCookieLoginScreen(onBack: () -> Unit, onSave: (String) -> Unit) {
-    var pageStatus by remember { mutableStateOf("请在页面内完成 YouTube 登录，然后保存登录状态。") }
+fun YoutubeCookieLoginScreen(
+    onBack: () -> Unit,
+    onSave: (profileName: String, sourceUrl: String, cookieText: String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var profileName by remember { mutableStateOf("YouTube 主账号") }
+    var sourceUrl by remember { mutableStateOf("https://www.youtube.com/") }
+    var pageStatus by remember { mutableStateOf("请在下方网页完成 Google / YouTube 登录。") }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+    var desktopMode by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
+
+    BackHandler(enabled = webView?.canGoBack() == true) {
+        webView?.goBack()
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.stopLoading()
+            webView?.destroy()
+            webView = null
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -154,37 +194,110 @@ fun YoutubeCookieLoginScreen(onBack: () -> Unit, onSave: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) { Text("返回") }
-            Text("YouTube 登录", style = MaterialTheme.typography.titleLarge)
+            Text("YouTube 登录与 Cookie", style = MaterialTheme.typography.titleLarge)
         }
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = MaterialTheme.shapes.medium
+        OutlinedTextField(
+            value = profileName,
+            onValueChange = { profileName = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            label = { Text("配置名称") },
+            singleLine = true
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            OutlinedTextField(
+                value = sourceUrl,
+                onValueChange = { sourceUrl = it },
+                modifier = Modifier.weight(1f),
+                label = { Text("登录 / Cookie 来源网址") },
+                singleLine = true
+            )
+            IconButton(onClick = {
+                runCatching {
+                    YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
+                }.onSuccess { uri ->
+                    val normalized = uri.toString()
+                    sourceUrl = normalized
+                    loadedUrl = normalized
+                    webView?.loadUrl(normalized)
+                    pageStatus = "正在打开 $normalized"
+                    saveError = null
+                }.onFailure {
+                    saveError = it.message ?: "网址无效。"
+                }
+            }) {
+                Icon(Icons.Outlined.OpenInNew, contentDescription = "打开网址")
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(onClick = {
+                desktopMode = !desktopMode
+                webView?.let { browser ->
+                    browser.settings.apply {
+                        userAgentString = if (desktopMode) {
+                            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                        } else {
+                            WebSettings.getDefaultUserAgent(context)
+                        }
+                        useWideViewPort = desktopMode
+                        loadWithOverviewMode = desktopMode
+                    }
+                    browser.reload()
+                }
+            }) {
+                Text(if (desktopMode) "切回移动版" else "桌面版")
+            }
+            OutlinedButton(onClick = { webView?.reload() }) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("刷新")
+            }
+            Spacer(Modifier.weight(1f))
             Text(
-                "登录状态只保存在本机加密存储中，不会写入日志或剪贴板。",
-                Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodySmall
+                if (desktopMode) "桌面模式" else "移动模式",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         AndroidView(
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.javaScriptCanOpenWindowsAutomatically = false
+            factory = { viewContext ->
+                WebView(viewContext).apply {
+                    webView = this
+                    settings.apply {
+                        javaScriptEnabled = true
+                        javaScriptCanOpenWindowsAutomatically = true
+                        domStorageEnabled = true
+                        databaseEnabled = true
+                        setGeolocationEnabled(true)
+                        allowFileAccess = false
+                        allowContentAccess = false
+                        if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
+                    }
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                            super.onPageStarted(view, url, favicon)
+                            pageStatus = "正在加载网页…"
+                        }
+
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
-                            pageStatus = "页面已加载。登录后保存登录状态。"
+                            loadedUrl = url ?: loadedUrl
+                            pageStatus = view?.title?.takeIf { it.isNotBlank() }
+                                ?.let { "已加载：$it" } ?: "网页已加载。完成登录后保存 Cookie。"
+                            CookieManager.getInstance().flush()
                         }
                     }
-                    loadUrl("https://www.youtube.com/")
+                    loadUrl(loadedUrl)
                 }
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
@@ -193,30 +306,162 @@ fun YoutubeCookieLoginScreen(onBack: () -> Unit, onSave: (String) -> Unit) {
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(pageStatus, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                pageStatus,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "保存时优先读取 WebView 的 Chromium Cookie 数据库，保留域名、路径、有效期、Secure 和 HttpOnly；不可读取时回退到 CookieManager。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             saveError?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton("取消", onBack, Modifier.weight(1f))
-                PrimaryButton(
-                    "保存登录状态",
+                OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text("取消") }
+                Button(
+                    enabled = !isSaving && profileName.isNotBlank(),
                     onClick = {
-                        CookieManager.getInstance().flush()
-                        val cookie = runCatching {
-                            YoutubeWebViewCookieExporter.export(CookieManager.getInstance())
-                        }.getOrElse {
-                            saveError = it.message ?: "没有读取到有效的 YouTube 登录 Cookie。"
-                            ""
-                        }
-                        if (cookie.isNotBlank()) {
+                        scope.launch {
+                            isSaving = true
                             saveError = null
-                            onSave(cookie)
+                            runCatching {
+                                CookieManager.getInstance().flush()
+                                withContext(Dispatchers.IO) {
+                                    YoutubeWebViewCookieExporter.export(
+                                        context = context,
+                                        url = sourceUrl,
+                                        manager = CookieManager.getInstance()
+                                    )
+                                }
+                            }.onSuccess { cookieText ->
+                                onSave(profileName.trim(), sourceUrl.trim(), cookieText)
+                            }.onFailure { failure ->
+                                saveError = failure.message ?: "读取 YouTube Cookie 失败。"
+                            }
+                            isSaving = false
                         }
                     },
                     modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (isSaving) "正在读取…" else "保存 Cookie 配置")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun YoutubeCookieProfilesScreen(
+    profiles: List<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary>,
+    onBack: () -> Unit,
+    onAdd: () -> Unit,
+    onImport: () -> Unit,
+    onImportClipboard: () -> Unit,
+    onToggle: (String, Boolean) -> Unit,
+    onDelete: (String) -> Unit,
+    onCopy: (String) -> Unit,
+    onExport: (String) -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) { Text("返回") }
+            Column(Modifier.weight(1f)) {
+                Text("YouTube Cookie 配置", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "${profiles.size} 份配置 · ${profiles.count { it.enabled }} 份启用",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(onClick = onAdd, modifier = Modifier.weight(1f)) {
+                Text("网页登录 / 新建")
+            }
+            OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f)) {
+                Text("导入文件")
+            }
+        }
+        OutlinedButton(onClick = onImportClipboard, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text("从剪贴板导入 Netscape Cookie")
+        }
+        Text(
+            "启用的配置会合并后同时用于 YouTube 单视频解析、播放列表解析和下载。Cookie 内容使用 Android Keystore 加密保存。",
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (profiles.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "尚无 Cookie 配置。登录 YouTube 后保存，或导入 Netscape 格式 cookies.txt。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(profiles, key = { it.id }) { profile ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(profile.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        profile.sourceUrl,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Switch(
+                                    checked = profile.enabled,
+                                    onCheckedChange = { onToggle(profile.id, it) }
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${profile.cookieCount} 条 Cookie",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { onCopy(profile.id) }) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("复制")
+                                }
+                                TextButton(onClick = { onExport(profile.id) }) {
+                                    Icon(Icons.Outlined.OpenInNew, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("导出文件")
+                                }
+                                TextButton(onClick = { onDelete(profile.id) }) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("删除")
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

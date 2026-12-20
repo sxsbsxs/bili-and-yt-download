@@ -1,6 +1,8 @@
 package com.sxsbsxs.biliandyt.engine.ytdlp
 
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+import com.sxsbsxs.biliandyt.data.settings.YoutubePlayerClientProfile
+import com.sxsbsxs.biliandyt.data.settings.YoutubePoTokenEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +42,59 @@ class YtDlpProbeOptionsTest {
         val extractorArgs = options["extractor_args"] as Map<*, *>
         val youtube = extractorArgs["youtube"] as Map<*, *>
         assertEquals(listOf("default", "web_safari"), youtube["player_client"])
+    }
+
+    @Test
+    fun urlMatchedPlayerClientProfilesAddClientsAndPoTokensOnlyToMatchingVideos() {
+        val settings = YoutubeDownloadSettings(
+            playerClientProfiles = listOf(
+                YoutubePlayerClientProfile(
+                    id = "profile-web-001",
+                    playerClient = "web",
+                    poTokens = listOf(YoutubePoTokenEntry("gvs", "gvs-token-value-123")),
+                    urlRegex = listOf("https://www\\.youtube\\.com/watch\\?v=.*")
+                ),
+                YoutubePlayerClientProfile(
+                    id = "profile-only-02",
+                    playerClient = "ios",
+                    poTokens = listOf(YoutubePoTokenEntry("player", "player-token-value-456")),
+                    useOnlyPoToken = true,
+                    urlRegex = listOf(".*youtube\\.com/shorts/.*")
+                )
+            )
+        )
+        val watch = YtDlpProbeOptions.buildExtractorArgs(settings, "https://www.youtube.com/watch?v=abcdefghijk")
+        val watchArgs = watch["youtube"] as Map<*, *>
+        assertEquals(listOf("default", "web_safari", "web"), watchArgs["player_client"])
+        assertEquals(listOf("web.gvs+gvs-token-value-123"), watchArgs["po_token"])
+
+        val shorts = YtDlpProbeOptions.buildExtractorArgs(settings, "https://www.youtube.com/shorts/abcdefghijk")
+        val shortsArgs = shorts["youtube"] as Map<*, *>
+        assertEquals(listOf("default", "web_safari"), shortsArgs["player_client"])
+        assertEquals(
+            listOf("web.gvs+gvs-token-value-123", "ios.player+player-token-value-456"),
+            shortsArgs["po_token"]
+        )
+    }
+
+    @Test
+    fun disabledCookieSettingSuppressesConfiguredPoTokens() {
+        val settings = YoutubeDownloadSettings(
+            useCookies = false,
+            playerClientProfiles = listOf(
+                YoutubePlayerClientProfile(
+                    id = "profile-web-001",
+                    playerClient = "web",
+                    poTokens = listOf(YoutubePoTokenEntry("gvs", "gvs-token-value-123"))
+                )
+            )
+        )
+        val youtube = YtDlpProbeOptions.buildExtractorArgs(
+            settings,
+            "https://www.youtube.com/watch?v=abcdefghijk"
+        )["youtube"] as Map<*, *>
+        assertFalse(youtube.containsKey("po_token"))
+        assertEquals(listOf("default", "web_safari", "web"), youtube["player_client"])
     }
 
     @Test

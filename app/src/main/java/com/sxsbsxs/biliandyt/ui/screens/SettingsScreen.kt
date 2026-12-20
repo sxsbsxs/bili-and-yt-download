@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
+import com.sxsbsxs.biliandyt.data.settings.YoutubePlayerClientProfile
+import com.sxsbsxs.biliandyt.data.settings.YoutubePoTokenEntry
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
 import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpRunnerPatcher
@@ -458,7 +460,7 @@ fun SettingsScreen(
                                 steps = 59
                             )
                             Text(
-                                "传给 yt-dlp 的最小请求间隔，用于降低连续下载请求频率；不会改变 Bilibili 原生引擎的请求节奏。",
+                                "在本应用内限制独立 YouTube 下载任务的启动频率；不是只传一个对单视频任务不起作用的 sleep-interval 参数，也不会改变 Bilibili 原生引擎。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -879,6 +881,178 @@ fun SettingsScreen(
                                 label = { Text("格式排序表达式") }, supportingText = { Text("yt-dlp format sort 语法，例如 +res,+fps") })
                             Button(onClick = { onYoutubeSettingsChange(youtubeSettings.copy(formatSort = sort)) },
                                 modifier = Modifier.fillMaxWidth()) { Text("保存格式排序") }
+                        }
+
+                        SettingsGroup("按网址匹配 Player Client / PO Token") {
+                            Text(
+                                "与 YTDLnis 一样，可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 YouTube 视频。每行一个规则。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            var profileClient by remember { mutableStateOf("web") }
+                            var profileRegex by remember { mutableStateOf("") }
+                            var profileTokens by remember { mutableStateOf("") }
+                            var profileOnlyToken by remember { mutableStateOf(false) }
+                            var editingProfileId by remember { mutableStateOf<String?>(null) }
+                            var profileError by remember { mutableStateOf<String?>(null) }
+                            OutlinedTextField(
+                                value = profileClient,
+                                onValueChange = { profileClient = it.trim(); profileError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Player Client 名称") },
+                                supportingText = { Text("例如 default、web、web_safari、android、tv；也可填 yt-dlp 支持的客户端名称。") },
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = profileRegex,
+                                onValueChange = { profileRegex = it; profileError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("匹配 YouTube URL 的正则表达式") },
+                                supportingText = { Text("例如：^https://www\\.youtube\\.com/watch\\?v=.*$；留空匹配所有。") },
+                                minLines = 2,
+                                maxLines = 4
+                            )
+                            OutlinedTextField(
+                                value = profileTokens,
+                                onValueChange = { profileTokens = it; profileError = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("PO Token（每行：上下文|Token）") },
+                                supportingText = { Text("上下文可填 gvs、player 或 subs。示例：gvs|在此粘贴 GVS PO Token。") },
+                                minLines = 2,
+                                maxLines = 5
+                            )
+                            SettingsSwitchRow(
+                                "仅使用 PO Token，不把该客户端加入 player_client",
+                                "对应 YTDLnis 的 useOnlyPoToken。需要至少填写一个 PO Token。",
+                                profileOnlyToken
+                            ) {
+                                profileOnlyToken = it
+                            }
+                            if (profileError != null) {
+                                Text(profileError.orEmpty(), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error)
+                            }
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        val tokens = profileTokens.lineSequence()
+                                            .map(String::trim)
+                                            .filter(String::isNotBlank)
+                                            .map { line ->
+                                                val separator = line.indexOf('|')
+                                                require(separator > 0 && separator < line.lastIndex) {
+                                                    "PO Token 每行格式应为：上下文|Token"
+                                                }
+                                                YoutubePoTokenEntry(
+                                                    context = line.substring(0, separator).trim(),
+                                                    token = line.substring(separator + 1).trim()
+                                                )
+                                            }.toList()
+                                        val profile = YoutubePlayerClientProfile(
+                                            id = editingProfileId ?: UUID.randomUUID().toString(),
+                                            playerClient = profileClient,
+                                            poTokens = tokens,
+                                            enabled = youtubeSettings.playerClientProfiles
+                                                .firstOrNull { it.id == editingProfileId }?.enabled ?: true,
+                                            useOnlyPoToken = profileOnlyToken,
+                                            urlRegex = profileRegex.lineSequence()
+                                                .map(String::trim).filter(String::isNotBlank).toList()
+                                        )
+                                        val changedProfiles = if (editingProfileId == null) {
+                                            youtubeSettings.playerClientProfiles + profile
+                                        } else {
+                                            youtubeSettings.playerClientProfiles.map {
+                                                if (it.id == editingProfileId) profile else it
+                                            }
+                                        }
+                                        val normalized = YoutubeSettingsValidation.normalizePlayerClientProfiles(changedProfiles)
+                                        onYoutubeSettingsChange(youtubeSettings.copy(playerClientProfiles = normalized))
+                                        profileClient = "web"
+                                        profileRegex = ""
+                                        profileTokens = ""
+                                        profileOnlyToken = false
+                                        editingProfileId = null
+                                        profileError = null
+                                    }.onFailure {
+                                        profileError = it.message ?: "Player Client 配置无效。"
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = profileClient.isNotBlank()
+                            ) { Text(if (editingProfileId == null) "保存 Player Client 配置" else "保存 Player Client 修改") }
+
+                            if (youtubeSettings.playerClientProfiles.isEmpty()) {
+                                Text(
+                                    "尚未添加网址匹配配置。当前仍使用上方的全局 Player Client。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                youtubeSettings.playerClientProfiles.forEach { profile ->
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(profile.playerClient, style = MaterialTheme.typography.titleSmall)
+                                                    Text(
+                                                        if (profile.urlRegex.isEmpty()) "全部 YouTube 链接"
+                                                        else profile.urlRegex.joinToString(" · "),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                Checkbox(
+                                                    checked = profile.enabled,
+                                                    onCheckedChange = { enabled ->
+                                                        onYoutubeSettingsChange(
+                                                            youtubeSettings.copy(
+                                                                playerClientProfiles = youtubeSettings.playerClientProfiles.map {
+                                                                    if (it.id == profile.id) it.copy(enabled = enabled) else it
+                                                                }
+                                                            )
+                                                        )
+                                                    }
+                                                )
+                                                TextButton(onClick = {
+                                                    profileClient = profile.playerClient
+                                                    profileRegex = profile.urlRegex.joinToString("\n")
+                                                    profileTokens = profile.poTokens.joinToString("\n") {
+                                                        it.context + "|" + it.token
+                                                    }
+                                                    profileOnlyToken = profile.useOnlyPoToken
+                                                    editingProfileId = profile.id
+                                                    profileError = null
+                                                }) { Text("编辑") }
+                                                TextButton(onClick = {
+                                                    onYoutubeSettingsChange(
+                                                        youtubeSettings.copy(
+                                                            playerClientProfiles = youtubeSettings.playerClientProfiles.filterNot {
+                                                                it.id == profile.id
+                                                            }
+                                                        )
+                                                    )
+                                                    if (editingProfileId == profile.id) {
+                                                        editingProfileId = null
+                                                        profileClient = "web"
+                                                        profileRegex = ""
+                                                        profileTokens = ""
+                                                        profileOnlyToken = false
+                                                    }
+                                                }) { Text("删除") }
+                                            }
+                                            Text(
+                                                "${profile.poTokens.size} 个 PO Token · " +
+                                                    if (profile.useOnlyPoToken) "仅 Token 模式" else "客户端 + Token",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         SettingsGroup("下载命令模板") {
