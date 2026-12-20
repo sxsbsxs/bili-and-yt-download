@@ -20,7 +20,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | Logging | SafeLog redacts common Cookie, Authorization, token and password patterns |
 | Link intake | Mixed text, multiple adjacent/newline/Markdown links, raw BV/av identifiers and duplicate removal |
 | Bilibili URL routing | bilibili.com, b23.tv, bili2233.cn and bili2233.ch |
-| Bilibili login | QR generation, scan/confirm polling, expiry handling and local credential clearing; login success requires the expected session cookies |
+| Bilibili login | QR generation, scan/confirm polling, live expiry countdown, one automatic QR refresh after expiry and local credential clearing; login success requires the expected session cookies |
 | Bilibili media | WBI-signed `/x/player/wbi/playurl`, unauthenticated qn=80 request with `fnval=4048` and `try_look=1`, one bounded qn=64 fallback, live quality list, P-page selection, DURL and DASH download |
 | Bilibili WBI | In-memory img/sub key cache, fixed-table mixin key, sorted and filtered URL-encoded parameters, MD5 `w_rid`, seconds-based `wts`; qn=80 prefers H.264/codecid=7 and highest-bandwidth audio |
 | Bilibili collections | Bounded expansion for uploader seasons/series and favorites, with selectable entries and P-page expansion |
@@ -31,6 +31,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | YouTube preferences | Format IDs, codec preferences, separate format sorting, containers, subtitles, chapter splitting, multi-audio, request headers, proxy and independent audio/video output templates |
 | YouTube scheduling | Configurable 1–10 active yt-dlp tasks, inter-download spacing and unmetered-network WorkManager constraint |
 | YouTube credentials | Google/YouTube WebView login; Chromium Cookie database export with CookieManager fallback; multiple encrypted profiles with import/export and enable/disable controls |
+| Cookie integrity | Cookie identity uses domain + path + name when importing from WebView and merging encrypted profiles, preserving same-name cookies scoped to different paths |
 | YouTube extraction | URL-matched Player Client profiles, manual GVS/Player/Subs PO Tokens and automatic Web PO Token generation through a local BotGuard WebView provider shared by probing and downloading |
 | Progress | yt-dlp percentage/size/speed/ETA parsing; native Bilibili transfer byte counts, speed and merge phase |
 | Resume safety | Range/validator handling, task-scoped temporary files and SHA-256 URL fingerprints instead of persisting signed CDN URLs |
