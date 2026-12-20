@@ -23,7 +23,10 @@ class YoutubeAccountProfileService(
 ) {
     fun fetch(cookieText: String): YoutubeAccountProfile? {
         val cookies = NetscapeCookieCodec.parse(cookieText)
-            .filter { it.domain.trimStart('.').endsWith("youtube.com", ignoreCase = true) }
+            .filter {
+                val domain = it.domain.trimStart('.').lowercase()
+                domain == "youtube.com" || domain.endsWith(".youtube.com")
+            }
             .filter { it.expiresEpochSeconds == 0L || it.expiresEpochSeconds > System.currentTimeMillis() / 1000L }
         val cookieHeader = cookies.distinctBy { it.name }.joinToString("; ") { it.name + "=" + it.value }
         if (cookieHeader.isBlank()) return null
@@ -75,6 +78,8 @@ class YoutubeAccountProfileService(
             .header("Referer", "$origin/")
             .header("Cookie", cookieHeader)
             .header("X-Goog-Api-Key", apiKey)
+            .header("X-Goog-AuthUser", "0")
+            .header("X-Origin", origin)
             .header("Content-Type", "application/json")
             .apply { authorization?.let { header("Authorization", it) } }
             .post(requestBody)
