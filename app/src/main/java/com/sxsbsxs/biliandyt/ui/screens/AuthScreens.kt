@@ -238,6 +238,16 @@ fun YoutubeCookieLoginScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var incognitoMode by remember { mutableStateOf(false) }
+    var profileName by remember(initialProfile?.id) { mutableStateOf(initialProfile?.name ?: "主账号") }
+    var sourceUrl by remember(initialProfile?.id) { mutableStateOf(initialProfile?.sourceUrl ?: "https://www.youtube.com/") }
+    var pageStatus by remember { mutableStateOf("请在下方网页完成账号登录。") }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+    var pendingCookieSave by remember { mutableStateOf(false) }
+    var desktopMode by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
+
     val incognitoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -250,16 +260,6 @@ fun YoutubeCookieLoginScreen(
             }
         }
     }
-    var profileName by remember(initialProfile?.id) { mutableStateOf(initialProfile?.name ?: "主账号") }
-    var sourceUrl by remember(initialProfile?.id) { mutableStateOf(initialProfile?.sourceUrl ?: "https://www.youtube.com/") }
-    var pageStatus by remember { mutableStateOf("请在下方网页完成账号登录。") }
-    var saveError by remember { mutableStateOf<String?>(null) }
-    var isSaving by remember { mutableStateOf(false) }
-    var pendingCookieSave by remember { mutableStateOf(false) }
-    var desktopMode by remember { mutableStateOf(false) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
-
     BackHandler(enabled = webView?.canGoBack() == true) {
         webView?.goBack()
     }
