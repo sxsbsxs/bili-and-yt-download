@@ -243,24 +243,34 @@ fun SettingsScreen(
                         (it.title + " " + it.subtitle + " " + it.searchTerms())
                             .contains(searchQuery.trim(), ignoreCase = true)
                 }
-                SettingsSectionTitle("下载与媒体")
-                listOf(SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
-                    SettingsPage.FOLDERS, SettingsPage.ADVANCED).filter(matches).forEach { entry ->
-                    SettingsEntry(entry, entry.subtitle) { page = entry }
+                val downloadPages = listOf(
+                    SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
+                    SettingsPage.FOLDERS, SettingsPage.ADVANCED
+                ).filter(matches)
+                if (downloadPages.isNotEmpty()) {
+                    SettingsGroup("下载与媒体") {
+                        downloadPages.forEach { entry ->
+                            SettingsEntry(entry, entry.subtitle) { page = entry }
+                        }
+                    }
                 }
-                SettingsSectionTitle("账号与应用")
-                listOf(SettingsPage.ACCOUNTS, SettingsPage.APPEARANCE, SettingsPage.UPDATING,
-                    SettingsPage.ABOUT).filter(matches).forEach { entry ->
-                    SettingsEntry(
-                        entry,
-                        if (entry == SettingsPage.ACCOUNTS) {
-                    "网页登录凭证 · " + if (biliCookieSaved || youtubeCookieSaved) "已保存" else "未配置"
-                        } else entry.subtitle
-                    ) { page = entry }
+                val accountPages = listOf(
+                    SettingsPage.ACCOUNTS, SettingsPage.APPEARANCE,
+                    SettingsPage.UPDATING, SettingsPage.ABOUT
+                ).filter(matches)
+                if (accountPages.isNotEmpty()) {
+                    SettingsGroup("账号与应用") {
+                        accountPages.forEach { entry ->
+                            SettingsEntry(
+                                entry,
+                                if (entry == SettingsPage.ACCOUNTS) {
+                                    "网页登录凭证 · " + if (biliCookieSaved || youtubeCookieSaved) "已保存" else "未配置"
+                                } else entry.subtitle
+                            ) { page = entry }
+                        }
+                    }
                 }
-                val allPages = listOf(SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
-                    SettingsPage.FOLDERS, SettingsPage.ADVANCED, SettingsPage.ACCOUNTS,
-                    SettingsPage.APPEARANCE, SettingsPage.UPDATING, SettingsPage.ABOUT)
+                val allPages = downloadPages + accountPages
                 if (allPages.none(matches)) {
                     Text("没有找到匹配的设置项", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
