@@ -461,7 +461,12 @@ private fun AppContent(
         topBar = {
             if (subPage == SubPage.NONE) {
                 TopAppBar(
-                    title = { Text("媒体下载器", style = MaterialTheme.typography.titleLarge) },
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text(if (selectedTab == MainTab.HOME) "新建下载" else "下载管理", style = MaterialTheme.typography.titleLarge)
+                            Text(if (selectedTab == MainTab.HOME) "粘贴链接或搜索媒体" else "查看进度、队列与已完成文件", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
                     navigationIcon = {
                         IconButton(onClick = { subPage = SubPage.SETTINGS }) {
                             Icon(Icons.Outlined.Settings, contentDescription = "设置")
@@ -473,8 +478,9 @@ private fun AppContent(
         bottomBar = {
             if (subPage == SubPage.NONE) {
                 NavigationBar(
-                    modifier = Modifier.heightIn(min = 80.dp),
-                    containerColor = MaterialTheme.colorScheme.surface
+                    modifier = Modifier.heightIn(min = 76.dp),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
                 ) {
                     MainTab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -495,7 +501,14 @@ private fun AppContent(
                                     Icon(tab.icon, contentDescription = tab.label)
                                 }
                             },
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) }
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                 }

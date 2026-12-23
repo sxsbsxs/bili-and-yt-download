@@ -390,7 +390,7 @@ fun FormatSelectionScreen(
                 AppIconButton("‹", "返回", onBack)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("选择媒体", style = MaterialTheme.typography.headlineMedium)
+                    Text("配置下载", style = MaterialTheme.typography.headlineMedium)
                     Text(
                         when {
                             searchQuery != null -> "搜索结果 · 最多 25 条"
@@ -423,8 +423,8 @@ fun FormatSelectionScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text(if (links.size > 1) "批量下载来源" else "下载来源", style = MaterialTheme.typography.titleMedium)
-                        Text("${links.size} 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(if (links.size > 1) "批量来源" else "媒体来源", style = MaterialTheme.typography.titleMedium)
+                        Text(links.size.toString() + " 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         links.take(4).forEachIndexed { index, link ->
                             Text("${index + 1}. $link", style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1320,24 +1320,45 @@ private fun YoutubeFormatRow(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
         else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
+            if (selected) 1.5.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            RadioButton(selected, onClick)
-            Spacer(Modifier.width(9.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(choice.displayName, style = MaterialTheme.typography.titleSmall)
-                Text(choice.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RadioButton(selected = selected, onClick = onClick)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    choice.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    choice.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (selected) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.primary
+                ) {
+                    Text(
+                        "已选",
+                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
             }
         }
     }

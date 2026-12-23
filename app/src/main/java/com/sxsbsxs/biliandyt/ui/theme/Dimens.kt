@@ -10,7 +10,7 @@ object Dimens {
     val xl = 24.dp
     val xxl = 32.dp
 
-    val pageHorizontal = 16.dp
+    val pageHorizontal = 18.dp
     val compactHorizontal = 12.dp
     val buttonHeight = 48.dp
     val secondaryButtonHeight = 44.dp
@@ -21,5 +21,5 @@ object Dimens {
     val queueThumbnailWidth = 72.dp
     val queueThumbnailHeight = 40.dp
     val coverMaxHeight = 220.dp
-    val bottomNavigationHeight = 80.dp
+    val bottomNavigationHeight = 76.dp
 }

@@ -5,11 +5,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
+    extraSmall = RoundedCornerShape(5.dp),
+    small = RoundedCornerShape(9.dp),
     medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    large = RoundedCornerShape(17.dp),
+    extraLarge = RoundedCornerShape(23.dp)
 )
 
 val PillShape = RoundedCornerShape(999.dp)

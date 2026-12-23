@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 enum class AppThemeMode { SYSTEM, LIGHT, DARK, OLED }
 private val LightColors = lightColorScheme(
     primary = PrimaryLight, onPrimary = OnPrimaryLight, primaryContainer = PrimaryContainerLight,
-    secondary = SecondaryLight, tertiary = TertiaryLight, background = SurfaceLight,
+    secondary = SecondaryLight, tertiary = TertiaryLight, background = BackgroundLight,
     surface = SurfaceLight, surfaceVariant = SurfaceVariantLight, outline = OutlineLight,
     outlineVariant = OutlineVariantLight, error = ErrorLight, errorContainer = ErrorContainerLight,
     secondaryContainer = SecondaryContainerLight, onSecondaryContainer = OnSecondaryContainerLight,
@@ -24,7 +24,7 @@ private val LightColors = lightColorScheme(
 )
 private val DarkColors = darkColorScheme(
     primary = PrimaryDark, onPrimary = OnPrimaryDark, primaryContainer = PrimaryContainerDark,
-    secondary = SecondaryDark, tertiary = TertiaryDark, background = SurfaceDark,
+    secondary = SecondaryDark, tertiary = TertiaryDark, background = BackgroundDark,
     surface = SurfaceDark, surfaceVariant = SurfaceVariantDark, outline = OutlineDark,
     outlineVariant = OutlineVariantDark, error = ErrorDark, errorContainer = ErrorContainerDark,
     secondaryContainer = SecondaryContainerDark, onSecondaryContainer = OnSecondaryContainerDark,

@@ -204,25 +204,34 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             IconButton(onClick = { if (page != null) page = null else onBack() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Text(page?.title ?: "设置", style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(page?.title ?: "设置", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    page?.subtitle ?: "管理下载、媒体处理、账号与应用外观",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
 
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (page == null) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     singleLine = true,
                     placeholder = { Text("搜索设置") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
@@ -242,7 +251,7 @@ fun SettingsScreen(
                         (it.title + " " + it.subtitle + " " + it.searchTerms())
                             .contains(searchQuery.trim(), ignoreCase = true)
                 }
-                SettingsSectionTitle("下载设置")
+                SettingsSectionTitle("下载与媒体")
                 listOf(SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
                     SettingsPage.FOLDERS, SettingsPage.ADVANCED).filter(matches).forEach { entry ->
                     SettingsEntry(entry, entry.subtitle) { page = entry }
