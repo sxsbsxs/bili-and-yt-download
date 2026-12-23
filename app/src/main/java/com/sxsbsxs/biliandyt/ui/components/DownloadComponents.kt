@@ -34,8 +34,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.sxsbsxs.biliandyt.ui.theme.BilibiliPink
-import com.sxsbsxs.biliandyt.ui.theme.YouTubeRed
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.SourceType
@@ -137,19 +135,20 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
     Surface(modifier=Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, color=MaterialTheme.colorScheme.surface, border=if(MaterialTheme.colorScheme.surface==MaterialTheme.colorScheme.background) BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant) else null) {
         Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.width(72.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text(if(task.sourceType==SourceType.BILIBILI) "B站" else if(task.sourceType==SourceType.YOUTUBE) "YT" else "WEB", style=MaterialTheme.typography.labelSmall, color=if(task.sourceType==SourceType.BILIBILI) BilibiliPink else if(task.sourceType==SourceType.YOUTUBE) YouTubeRed else MaterialTheme.colorScheme.primary)
-                    if (!task.coverUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = task.coverUrl,
-                            contentDescription = task.title,
-                            modifier = Modifier.size(72.dp, 48.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                if (!task.coverUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = task.coverUrl,
+                        contentDescription = task.title,
+                        modifier = Modifier.size(88.dp, 56.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Box(Modifier.size(88.dp, 56.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (task.format?.contains("audio", ignoreCase = true) == true) "AUDIO" else "MEDIA",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    } else {
-                        Box(Modifier.size(72.dp,48.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)), contentAlignment=Alignment.Center) {
-                            Text(if (task.sourceType == SourceType.BILIBILI) "B站" else "VIDEO", style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
