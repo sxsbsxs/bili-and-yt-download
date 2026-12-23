@@ -47,7 +47,13 @@ fun HomeScreen(
     }
     val recent = remember(recentTasks) { recentTasks.sortedByDescending { it.updatedAt }.take(5) }
     val activeCount = remember(recentTasks) {
-        recentTasks.count { it.status !in setOf(DownloadStatus.COMPLETED, DownloadStatus.CANCELLED) }
+        recentTasks.count {
+            it.status in setOf(
+                DownloadStatus.PENDING, DownloadStatus.FETCHING_INFO, DownloadStatus.READY,
+                DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
+                DownloadStatus.MERGING
+            )
+        }
     }
 
     LazyColumn(
@@ -55,16 +61,6 @@ fun HomeScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("新建下载", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "粘贴链接、分享内容，或输入媒体名称进行搜索。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -101,10 +97,10 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = url,
                         onValueChange = onUrlChange,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp, max = 176.dp),
-                        placeholder = { Text("粘贴一个或多个媒体链接\n也可以输入标题或关键词") },
-                        minLines = 3,
-                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 78.dp, max = 132.dp),
+                        placeholder = { Text("粘贴链接、分享文本或输入关键词") },
+                        minLines = 2,
+                        maxLines = 4,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp
                         ),

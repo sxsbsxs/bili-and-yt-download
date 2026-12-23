@@ -211,15 +211,7 @@ fun SettingsScreen(
             IconButton(onClick = { if (page != null) page = null else onBack() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(page?.title ?: "设置", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    page?.subtitle ?: "管理下载、媒体处理、账号与应用外观",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
+            Text(page?.title ?: "设置", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         }
 
         Column(

@@ -72,22 +72,22 @@ fun DownloadsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("下载管理", style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            tasks.size.toString() + " 个任务 · " + completed.size + " 个已完成",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (section == DownloadSection.ACTIVE || section == DownloadSection.QUEUED) {
+            if (section == DownloadSection.ACTIVE || section == DownloadSection.QUEUED) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (canPause) {
-                            TextButton(onClick = onPauseAll, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("全部暂停") }
+                            TextButton(onClick = onPauseAll, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                Text("全部暂停")
+                            }
                         }
                         if (canResume) {
-                            TextButton(onClick = onResumeAll, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("全部继续") }
+                            TextButton(onClick = onResumeAll, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                Text("全部继续")
+                            }
                         }
                     }
                 }
