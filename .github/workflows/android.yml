@@ -54,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bili-yt-download-test-reports
+          name: media-downloader-test-reports
           path: |
             app/build/test-results/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
@@ -65,7 +65,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: bili-yt-download-debug-apks
+          name: media-downloader-debug-apks
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -151,7 +151,7 @@ jobs:
       - name: Upload signed release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: bili-yt-download-signed-release-apks
+          name: media-downloader-signed-release-apks
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
