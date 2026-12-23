@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
@@ -403,73 +405,120 @@ fun YoutubeCookieProfilesScreen(
     onCopy: (String) -> Unit,
     onExport: (String) -> Unit
 ) {
-    var pendingDeleteProfile by remember { mutableStateOf<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary?>(null) }
+    var pendingDeleteProfile by remember {
+        mutableStateOf<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary?>(null)
+    }
+    var expandedProfileId by remember { mutableStateOf<String?>(null) }
+
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Column(Modifier.weight(1f)) {
-                Text("Cookie 配置", style = MaterialTheme.typography.titleLarge)
+            IconButton(onClick = onBack) {
+                Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("登录配置", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${profiles.size} 份配置 · ${profiles.count { it.enabled }} 份启用",
+                    profiles.size.toString() + " 份配置 · " + profiles.count { it.enabled } + " 份启用",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
+
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Button(onClick = onAdd, modifier = Modifier.weight(1f)) {
-                Text("网页登录 / 新建")
-            }
-            OutlinedButton(onClick = onImport, modifier = Modifier.weight(1f)) {
-                Text("导入文件")
-            }
+            Button(
+                onClick = onAdd,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) { Text("网页登录") }
+            OutlinedButton(
+                onClick = onImport,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) { Text("导入文件") }
         }
-        OutlinedButton(onClick = onImportClipboard, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("从剪贴板导入 Netscape Cookie")
+        TextButton(
+            onClick = onImportClipboard,
+            modifier = Modifier.align(Alignment.Start).padding(start = 12.dp)
+        ) {
+            Icon(Icons.Outlined.ContentCopy, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("从剪贴板导入")
         }
         Text(
-            "启用的配置会合并后用于媒体解析、列表读取和下载。Cookie 内容使用 Android Keystore 加密保存。",
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            "启用的配置会用于媒体解析和下载。登录凭证仅保存在本机的加密存储中。",
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(
-            "读取网页登录数据时优先使用 Chromium Cookie 数据库，保留域名、路径、有效期、Secure 和 HttpOnly；不可读取时回退到 CookieManager。",
-            Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+
         if (profiles.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    "尚无 Cookie 配置。完成网页登录后保存，或导入 Netscape 格式 cookies.txt。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.size(60.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.AccountCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(30.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text("尚无登录配置", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "登录后保存配置，或导入已有的 Cookie 文件。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onAdd) { Text("开始网页登录") }
+                }
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(profiles, key = { it.id }) { profile ->
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large
+                    ) {
                         Column(
                             Modifier.fillMaxWidth().padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(profile.name, style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(
+                                    Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
                                     Text(
-                                        profile.sourceUrl,
+                                        profile.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        profile.sourceUrl.substringAfter("://").substringBefore("/"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -480,29 +529,57 @@ fun YoutubeCookieProfilesScreen(
                                     checked = profile.enabled,
                                     onCheckedChange = { onToggle(profile.id, it) }
                                 )
+                                Box {
+                                    IconButton(onClick = { expandedProfileId = profile.id }) {
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = "更多操作")
+                                    }
+                                    DropdownMenu(
+                                        expanded = expandedProfileId == profile.id,
+                                        onDismissRequest = { expandedProfileId = null }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("复制 Cookie") },
+                                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                            onClick = {
+                                                expandedProfileId = null
+                                                onCopy(profile.id)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("导出文件") },
+                                            leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null) },
+                                            onClick = {
+                                                expandedProfileId = null
+                                                onExport(profile.id)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("删除配置") },
+                                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                                            onClick = {
+                                                expandedProfileId = null
+                                                pendingDeleteProfile = profile
+                                            }
+                                        )
+                                    }
+                                }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    "${profile.cookieCount} 条 Cookie",
+                                    profile.cookieCount.toString() + " 条 Cookie",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { onCopy(profile.id) }) {
-                                    Icon(Icons.Outlined.ContentCopy, contentDescription = null)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("复制")
-                                }
-                                TextButton(onClick = { onExport(profile.id) }) {
-                                    Icon(Icons.Outlined.OpenInNew, contentDescription = null)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("导出文件")
-                                }
-                                TextButton(onClick = { pendingDeleteProfile = profile }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = null)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("删除")
-                                }
+                                Text(
+                                    if (profile.enabled) "用于下载" else "已停用",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (profile.enabled) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -510,16 +587,19 @@ fun YoutubeCookieProfilesScreen(
             }
         }
     }
+
     pendingDeleteProfile?.let { profile ->
         AlertDialog(
             onDismissRequest = { pendingDeleteProfile = null },
-            title = { Text("删除 Cookie 配置？") },
-            text = { Text("将永久删除“${profile.name}”中的登录凭证。此操作不可撤销。") },
+            title = { Text("删除登录配置？") },
+            text = { Text("将永久删除“" + profile.name + "”中的登录凭证。此操作不可撤销。") },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDeleteProfile = null
                     onDelete(profile.id)
-                }) { Text("确认删除", color = MaterialTheme.colorScheme.error) }
+                }) {
+                    Text("确认删除", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteProfile = null }) { Text("取消") }
