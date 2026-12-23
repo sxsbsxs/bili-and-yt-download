@@ -139,7 +139,7 @@ fun FormatSelectionScreen(
                     media = result
                     selectedSelector = null
                 }
-                .onFailure { probeError = it.message ?: "YouTube 媒体解析失败" }
+                .onFailure { probeError = it.message ?: "媒体解析失败" }
             probingVideo = false
         }
     }
@@ -174,7 +174,7 @@ fun FormatSelectionScreen(
                         probingVideo = false
                     } else {
                         playlistError = failure.message
-                            ?: if (searchQuery != null) "YouTube 搜索失败" else "播放列表解析失败"
+                            ?: if (searchQuery != null) "媒体搜索失败" else "播放列表解析失败"
                     }
                 }
             probingPlaylist = false
@@ -201,7 +201,7 @@ fun FormatSelectionScreen(
                         ?: result.qualities.firstOrNull()?.qn
                         ?: -1
                 }
-                .onFailure { biliMediaError = it.message ?: "B站视频解析失败" }
+                .onFailure { biliMediaError = it.message ?: "媒体解析失败" }
             probingBiliMedia = false
         }
     }
@@ -239,7 +239,7 @@ fun FormatSelectionScreen(
                     biliCollection = result
                     selectedBiliCollectionAids = result.entries.map { it.aid }.toSet()
                 }
-                .onFailure { biliCollectionError = it.message ?: "B站合集解析失败" }
+                .onFailure { biliCollectionError = it.message ?: "列表解析失败" }
             probingBiliCollection = false
         }
     }
@@ -280,11 +280,11 @@ fun FormatSelectionScreen(
                     Text("下载设置", style = MaterialTheme.typography.headlineMedium)
                     Text(
                         when {
-                            searchQuery != null -> "YouTube 搜索结果 · 最多 25 条"
+                            searchQuery != null -> "搜索结果 · 最多 25 条"
                             playlist != null || (playlistUrl != null && probingPlaylist) ->
                                 if (genericYtDlpUrl != null) "识别站点并展开播放列表" else "展开播放列表并选择视频"
-                            biliCollectionUrl != null -> "展开 B站合集、系列或收藏夹"
-                            biliVideoUrl != null -> "读取 B站可用画质并选择分P"
+                            biliCollectionUrl != null -> "展开媒体合集或列表"
+                            biliVideoUrl != null -> "读取媒体信息并选择清晰度"
                             probeUrl != null -> "读取视频信息后，选择自动画质或实际可用格式"
                             else -> "选择本次下载的清晰度上限"
                         },
@@ -304,7 +304,7 @@ fun FormatSelectionScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (searchQuery != null) {
-                        Text("YouTube 搜索", style = MaterialTheme.typography.titleMedium)
+                        Text("媒体搜索", style = MaterialTheme.typography.titleMedium)
                         Text(searchQuery, style = MaterialTheme.typography.bodyLarge)
                         Text("按关键词检索最多 25 个结果，可勾选后加入下载队列。",
                             style = MaterialTheme.typography.bodySmall,
@@ -382,7 +382,7 @@ fun FormatSelectionScreen(
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("B站合集/系列", style = MaterialTheme.typography.titleSmall)
+                            Text("媒体合集/列表", style = MaterialTheme.typography.titleSmall)
                             Text(
                                 "该类型需要单独打开原生合集解析，暂不混入批量视频队列。",
                                 style = MaterialTheme.typography.bodySmall,
@@ -426,11 +426,11 @@ fun FormatSelectionScreen(
             item {
                 when {
                     probingPlaylist -> ProbeLoadingCard(
-                        if (searchQuery != null) "正在搜索 YouTube" else "正在展开播放列表",
+                        if (searchQuery != null) "正在搜索媒体" else "正在展开播放列表",
                         if (searchQuery != null) "按关键词读取视频结果，不会开始下载。" else "只读取列表标题和视频条目，不会开始下载。"
                     )
                     playlistError != null -> ProbeErrorCard(
-                        if (searchQuery != null) "YouTube 搜索失败" else "播放列表解析失败",
+                        if (searchQuery != null) "媒体搜索失败" else "播放列表解析失败",
                         playlistError.orEmpty()
                     ) {
                         playlist = null
@@ -489,7 +489,7 @@ fun FormatSelectionScreen(
             item {
                 when {
                     probingBiliCollection -> ProbeLoadingCard("正在展开 B站列表", "读取合集/系列/收藏夹条目，不会开始下载。")
-                    biliCollectionError != null -> ProbeErrorCard("B站合集解析失败", biliCollectionError.orEmpty()) {
+                    biliCollectionError != null -> ProbeErrorCard("列表解析失败", biliCollectionError.orEmpty()) {
                         biliCollection = null
                         selectedBiliCollectionAids = emptySet()
                         biliCollectionAttempt += 1
@@ -526,7 +526,7 @@ fun FormatSelectionScreen(
             item {
                 when {
                     probingBiliMedia -> ProbeLoadingCard("正在读取 B站视频信息", "正在请求视频分P和播放接口，获取本账号实际可用画质。")
-                    biliMediaError != null -> ProbeErrorCard("B站视频解析失败", biliMediaError.orEmpty()) {
+                    biliMediaError != null -> ProbeErrorCard("媒体解析失败", biliMediaError.orEmpty()) {
                         biliMedia = null
                         selectedBiliPages = emptySet()
                         biliMediaAttempt += 1
@@ -543,7 +543,7 @@ fun FormatSelectionScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("本次 Bilibili 下载附加项", style = MaterialTheme.typography.titleMedium)
+                            Text("本次下载附加内容", style = MaterialTheme.typography.titleMedium)
                             SettingsOptionRow("下载封面", "保存原视频封面图片。", downloadSettings.biliDownloadCover) {
                                 onDownloadSettingsChange(downloadSettings.copy(biliDownloadCover = it))
                             }
@@ -716,7 +716,7 @@ fun FormatSelectionScreen(
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("批量输入", style = MaterialTheme.typography.titleSmall)
-                        Text("混合链接会分别识别站点并建立独立任务；单个 YouTube 视频和 B站视频会先读取源站实际可用格式。",
+                        Text("混合链接会分别识别来源并建立独立任务；单条链接会先读取实际可用格式。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -1109,7 +1109,7 @@ private fun BatchNativeLinkRow(
         ) {
             Checkbox(checked = selected, onCheckedChange = onCheckedChange)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Bilibili · 原生解析队列", style = MaterialTheme.typography.titleSmall)
+                Text("媒体解析队列", style = MaterialTheme.typography.titleSmall)
                 Text(sourceUrl, style = MaterialTheme.typography.bodySmall, maxLines = 2,
                     overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
