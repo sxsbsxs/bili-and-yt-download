@@ -933,6 +933,15 @@ class AppSettingsStore(private val context: Context) {
         fun string(old: String, vararg names: String) = value(*names)?.let {
             when (it) { is String -> it; is Number, is Boolean -> it.toString(); else -> null }
         } ?: old
+        fun hasAny(vararg names: String): Boolean = source.keys().asSequence().any { key ->
+            names.any { it.equals(key, ignoreCase = true) }
+        }
+        val importsYoutubeFilenameTemplate = hasAny(
+            "youtubeOutputTemplate", "outputTemplate", "filenameTemplate", "file_name_template", "output_template"
+        )
+        val importsBilibiliFilenameTemplate = hasAny(
+            "biliVideoNameTemplate", "bilibiliVideoTemplate", "biliMixedNameTemplate", "bilibiliMixedTemplate"
+        )
 
         root.optJSONObject("app")?.let { app ->
             runCatching { ThemePreference.valueOf(app.optString("theme", ThemePreference.SYSTEM.name)) }
@@ -1058,9 +1067,17 @@ class AppSettingsStore(private val context: Context) {
             preferredVideoCodec = string(current.preferredVideoCodec, "preferredVideoCodec", "biliVideoCodec").lowercase(),
             autoRefreshExpiredUrls = bool(current.autoRefreshExpiredUrls, "autoRefreshExpiredUrls", "refreshExpiredUrls"),
             biliRetryCount = int(current.biliRetryCount, "biliRetryCount", "bilibiliRetries"),
-            biliVideoNameTemplate = string(current.biliVideoNameTemplate, "biliVideoNameTemplate", "bilibiliVideoTemplate"),
+            // A Seal/YTDLnis filename template is the imported shared/YouTube
+            // template. Do not let a previously persisted Bilibili template win
+            // the shared-template migration unless the backup explicitly includes
+            // a Bilibili-specific filename template too.
+            biliVideoNameTemplate = if (importsYoutubeFilenameTemplate && !importsBilibiliFilenameTemplate) {
+                "{title}"
+            } else string(current.biliVideoNameTemplate, "biliVideoNameTemplate", "bilibiliVideoTemplate"),
             biliAudioNameTemplate = string(current.biliAudioNameTemplate, "biliAudioNameTemplate", "bilibiliAudioTemplate"),
-            biliMixedNameTemplate = string(current.biliMixedNameTemplate, "biliMixedNameTemplate", "bilibiliMixedTemplate"),
+            biliMixedNameTemplate = if (importsYoutubeFilenameTemplate && !importsBilibiliFilenameTemplate) {
+                "{title}"
+            } else string(current.biliMixedNameTemplate, "biliMixedNameTemplate", "bilibiliMixedTemplate"),
             biliOutputContainer = string(current.biliOutputContainer, "biliOutputContainer", "biliOutputFormat", "bilibiliOutputContainer").lowercase(),
             biliDownloadCover = bool(current.biliDownloadCover, "biliDownloadCover", "downloadCover"),
             biliDownloadDanmaku = bool(current.biliDownloadDanmaku, "biliDownloadDanmaku", "downloadDanmaku"),
