@@ -488,7 +488,7 @@ fun FormatSelectionScreen(
         } else if (biliCollectionUrl != null) {
             item {
                 when {
-                    probingBiliCollection -> ProbeLoadingCard("正在展开 B站列表", "读取合集/系列/收藏夹条目，不会开始下载。")
+                    probingBiliCollection -> ProbeLoadingCard("正在展开媒体列表", "读取列表条目，不会开始下载。")
                     biliCollectionError != null -> ProbeErrorCard("列表解析失败", biliCollectionError.orEmpty()) {
                         biliCollection = null
                         selectedBiliCollectionAids = emptySet()
@@ -525,7 +525,7 @@ fun FormatSelectionScreen(
         } else if (biliVideoUrl != null) {
             item {
                 when {
-                    probingBiliMedia -> ProbeLoadingCard("正在读取 B站视频信息", "正在请求视频分P和播放接口，获取本账号实际可用画质。")
+                    probingBiliMedia -> ProbeLoadingCard("正在读取媒体信息", "正在读取可用清晰度和媒体信息。")
                     biliMediaError != null -> ProbeErrorCard("媒体解析失败", biliMediaError.orEmpty()) {
                         biliMedia = null
                         selectedBiliPages = emptySet()
@@ -743,7 +743,7 @@ fun FormatSelectionScreen(
                     enabled = !probingBatch && selectedBatchUrls.isNotEmpty()
                 )
                 biliCollectionUrl != null -> PrimaryButton(
-                    "加入 ${selectedBiliCollectionEntries.size} 条 B站任务",
+                    "加入 ${selectedBiliCollectionEntries.size} 条下载任务",
                     {
                         onEnqueueBilibiliCollection(
                             selectedBiliCollectionEntries,
@@ -947,21 +947,21 @@ private fun ProbeErrorCard(title: String, message: String, onRetry: () -> Unit) 
 private fun friendlyProbeErrorMessage(message: String): String = when {
     message.contains("QuickJS-NG 运行时缺失", ignoreCase = true) ||
         message.contains("内置的 QuickJS-NG 运行时", ignoreCase = true) ->
-        "当前安装包缺少可运行的 YouTube JavaScript 环境。请下载包含设备对应 CPU 架构的完整 APK 后重新安装。"
+        "当前安装包缺少可运行的 JavaScript 环境。请下载包含设备对应 CPU 架构的完整 APK 后重新安装。"
     message.contains("Requested format is not available", ignoreCase = true) ||
         message.contains("Only images are available", ignoreCase = true) ->
-        "YouTube 当前返回的播放器格式与解析器选择不匹配。先保持播放器客户端为“自动”并重新解析；仍失败时，可在“设置 → 高级解析”切换播放器客户端后再试。"
+        "当前返回的播放器格式与解析器选择不匹配。先保持播放器客户端为“自动”并重新解析；仍失败时，可在“设置 → 高级解析”切换客户端后再试。"
     message.contains("No supported JavaScript runtime", ignoreCase = true) ||
         message.contains("JavaScript challenge", ignoreCase = true) ||
         message.contains("n challenge", ignoreCase = true) ->
-        "YouTube 要求完成 JavaScript 验证，但当前内置解析组件没有成功完成验证。重新解析通常无法解决，需要更新解析组件或修复运行环境。"
+        "来源网站要求完成 JavaScript 验证，但当前内置解析组件没有成功完成验证。重新解析通常无法解决，需要更新解析组件或修复运行环境。"
     message.contains("Sign in to confirm", ignoreCase = true) ||
         message.contains("not a bot", ignoreCase = true) ->
-        "YouTube 要求验证账号或访问环境。请确认登录凭证已保存，再重新解析；部分视频还可能受账号年龄、地区或会员权限限制。"
+        "来源网站要求验证账号或访问环境。请确认授权凭证已保存，再重新解析；部分媒体还可能受年龄、地区或会员权限限制。"
     message.contains("HTTP Error 429", ignoreCase = true) ->
-        "YouTube 暂时限制了请求频率。请暂停重复解析，稍后再试。"
+        "来源网站暂时限制了请求频率。请暂停重复解析，稍后再试。"
     message.contains("HTTP Error 403", ignoreCase = true) ->
-        "YouTube 拒绝了当前请求。可能是登录凭证、访问环境或视频权限不匹配，请检查登录状态后重新解析。"
+        "来源网站拒绝了当前请求。可能是登录凭证、访问环境或媒体权限不匹配，请检查授权状态后重新解析。"
     else -> message
 }
 
