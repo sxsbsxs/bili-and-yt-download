@@ -45,7 +45,7 @@ object AppUpdateInstaller {
                 instanceFollowRedirects = true
                 connectTimeout = 20_000
                 readTimeout = 45_000
-                setRequestProperty("User-Agent", "BiliAndYtDownload-Android")
+                setRequestProperty("User-Agent", "MediaDownloader-Android")
             }
             check(connection.responseCode in 200..299) { "下载更新失败：HTTP ${connection.responseCode}" }
             val finalUrl = connection.url.toString()
