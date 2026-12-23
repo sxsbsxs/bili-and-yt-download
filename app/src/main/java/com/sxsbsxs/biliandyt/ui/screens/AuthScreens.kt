@@ -228,12 +228,13 @@ fun BiliQrLoginScreen(
 @Composable
 fun YoutubeCookieLoginScreen(
     onBack: () -> Unit,
-    onSave: (profileName: String, sourceUrl: String, cookieText: String) -> Unit
+    initialProfile: com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary? = null,
+    onSave: (profileName: String, sourceUrl: String, cookieText: String, profileId: String?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var profileName by remember { mutableStateOf("主账号") }
-    var sourceUrl by remember { mutableStateOf("https://www.youtube.com/") }
+    var profileName by remember(initialProfile?.id) { mutableStateOf(initialProfile?.name ?: "主账号") }
+    var sourceUrl by remember(initialProfile?.id) { mutableStateOf(initialProfile?.sourceUrl ?: "https://www.youtube.com/") }
     var pageStatus by remember { mutableStateOf("请在下方网页完成账号登录。") }
     var saveError by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
@@ -259,7 +260,7 @@ fun YoutubeCookieLoginScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Text("网页登录", style = MaterialTheme.typography.titleLarge)
+            Text(if (initialProfile == null) "网页登录" else "更新 Cookie 配置", style = MaterialTheme.typography.titleLarge)
         }
         Text(
             "输入网站地址并完成登录。保存时会读取该网站及 Google / YouTube 相关域名的 Cookie。",
@@ -412,7 +413,7 @@ fun YoutubeCookieLoginScreen(
                                     )
                                 }
                             }.onSuccess { cookieText ->
-                                onSave(profileName.trim(), sourceUrl.trim(), cookieText)
+                                onSave(profileName.trim(), sourceUrl.trim(), cookieText, initialProfile?.id)
                             }.onFailure { failure ->
                                 saveError = failure.message ?: "读取网页登录 Cookie 失败。"
                             }
@@ -440,6 +441,7 @@ fun YoutubeCookieProfilesScreen(
     onDelete: (String) -> Unit,
     onCopy: (String) -> Unit,
     onExport: (String) -> Unit,
+    onEdit: (com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary) -> Unit = {},
     cookiesEnabled: Boolean = true,
     onCookiesEnabledChange: (Boolean) -> Unit = {},
     onDeleteAll: () -> Unit = {}
@@ -597,6 +599,13 @@ fun YoutubeCookieProfilesScreen(
                                         expanded = expandedProfileId == profile.id,
                                         onDismissRequest = { expandedProfileId = null }
                                     ) {
+                                        DropdownMenuItem(
+                                            text = { Text("编辑配置") },
+                                            onClick = {
+                                                expandedProfileId = null
+                                                onEdit(profile)
+                                            }
+                                        )
                                         DropdownMenuItem(
                                             text = { Text("复制 Cookie") },
                                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },

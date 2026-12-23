@@ -69,6 +69,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     var youtubeCookieProfiles by remember(context) {
         mutableStateOf(youtubeCookieProfileStore.listProfiles())
     }
+    var editingYoutubeCookieProfile by remember { mutableStateOf<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary?>(null) }
     var confirmDeleteAllYoutubeCookies by remember { mutableStateOf(false) }
 
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
@@ -701,20 +702,23 @@ private fun AppContent(
                 )
 
                 SubPage.YOUTUBE_LOGIN -> YoutubeCookieLoginScreen(
-                    onBack = { subPage = SubPage.YOUTUBE_COOKIES },
-                    onSave = { profileName, sourceUrl, cookieText ->
+                    onBack = { editingYoutubeCookieProfile = null; subPage = SubPage.YOUTUBE_COOKIES },
+                    initialProfile = editingYoutubeCookieProfile,
+                    onSave = { profileName, sourceUrl, cookieText, profileId ->
                         runAction {
                             val profiles = withContext(Dispatchers.IO) {
                                 youtubeCookieProfileStore.saveProfile(
                                     name = profileName,
                                     sourceUrl = sourceUrl,
                                     cookieText = cookieText,
-                                    enabled = true
+                                    enabled = true,
+                                    profileId = profileId
                                 )
                                 cookieVault.clear(CookieAccount.YOUTUBE)
                                 youtubeCookieProfileStore.listProfiles()
                             }
                             onYoutubeCookieProfilesChange(profiles)
+                            editingYoutubeCookieProfile = null
                             subPage = SubPage.YOUTUBE_COOKIES
                             message = "网页登录 Cookie 已加密保存，并可用于解析和下载。"
                         }
@@ -724,7 +728,7 @@ private fun AppContent(
                 SubPage.YOUTUBE_COOKIES -> YoutubeCookieProfilesScreen(
                     profiles = youtubeCookieProfiles,
                     onBack = { subPage = SubPage.SETTINGS },
-                    onAdd = { subPage = SubPage.YOUTUBE_LOGIN },
+                    onAdd = { editingYoutubeCookieProfile = null; subPage = SubPage.YOUTUBE_LOGIN },
                     onImport = {
                         cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
                     },
@@ -812,6 +816,10 @@ private fun AppContent(
                             context.startActivity(Intent.createChooser(intent, "导出网页登录 Cookie"))
                             message = "已准备 Cookie 文件分享。请只分享给可信任的应用或设备。"
                         }
+                    },
+                    onEdit = { profile ->
+                        editingYoutubeCookieProfile = profile
+                        subPage = SubPage.YOUTUBE_LOGIN
                     },
                     cookiesEnabled = youtubeSettings.useCookies,
                     onCookiesEnabledChange = { enabled ->
