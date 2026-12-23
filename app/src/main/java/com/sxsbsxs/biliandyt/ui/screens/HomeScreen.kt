@@ -33,7 +33,16 @@ fun HomeScreen(
     onShowDownloads: () -> Unit
 ) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val clipboardText = clipboard.getText()?.text.orEmpty()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pasteFromClipboard = {
+        // Read on click: the clipboard can change while this screen stays composed.
+        val latestClipboardText = clipboard.getText()?.text.orEmpty()
+        if (latestClipboardText.isBlank()) {
+            android.widget.Toast.makeText(context, "剪贴板没有可粘贴的文本", android.widget.Toast.LENGTH_SHORT).show()
+        } else {
+            onUrlChange(latestClipboardText)
+        }
+    }
     val links = remember(url) {
         runCatching { LinkInputParser.extractUrls(url) }.getOrDefault(emptyList())
     }
@@ -94,8 +103,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = { if (clipboardText.isNotBlank()) onUrlChange(clipboardText) },
-                            enabled = clipboardText.isNotBlank(),
+                            onClick = pasteFromClipboard,
                             modifier = Modifier.height(48.dp),
                             shape = MaterialTheme.shapes.large,
                             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
@@ -162,8 +170,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(
-                            onClick = { if (clipboardText.isNotBlank()) onUrlChange(clipboardText) },
-                            enabled = clipboardText.isNotBlank(),
+                            onClick = pasteFromClipboard,
                             shape = MaterialTheme.shapes.large
                         ) {
                             Icon(Icons.Outlined.ContentPaste, contentDescription = null)
