@@ -1,6 +1,6 @@
-# Bili & YT Download
+# 媒体下载器
 
-An Android video downloader with two independent media backends and a shared persistent task system.
+A privacy-focused Android media downloader with a unified task pipeline and independent source resolvers.
 
 - **Bilibili native engine** — Kotlin/OkHttp API resolution, DURL/DASH transfer and FFmpegKit muxing.
 - **YouTube and other supported sites** — embedded Android yt-dlp runtime.
