@@ -63,7 +63,7 @@ import java.util.UUID
 import com.sxsbsxs.biliandyt.ui.theme.*
 
 private enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
-    ACCOUNTS("账号与登录", "Bilibili 扫码、YouTube Cookie 与账号状态", Icons.Outlined.AccountCircle),
+    ACCOUNTS("网站授权", "管理需要登录的网站访问权限", Icons.Outlined.AccountCircle),
     DOWNLOAD("下载任务", "最高画质、并发、队列与重复下载", Icons.Outlined.Download),
     NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Wifi),
     PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
@@ -284,7 +284,7 @@ fun SettingsScreen(
                     SettingsEntry(
                         entry,
                         if (entry == SettingsPage.ACCOUNTS) {
-                            "${if (biliCookieSaved) "Bilibili 已保存 Cookie" else "Bilibili 未登录"} · ${if (youtubeCookieSaved) "YouTube 已保存 Cookie" else "YouTube 未登录"}"
+                    "网页登录凭证 · " + if (biliCookieSaved || youtubeCookieSaved) "已保存" else "未配置"
                         } else entry.subtitle
                     ) { page = entry }
                 }
@@ -299,7 +299,7 @@ fun SettingsScreen(
             } else {
                 when (page) {
                     SettingsPage.ACCOUNTS -> {
-                        SettingsGroup("Bilibili") {
+                        SettingsGroup("网站登录凭证") {
                             AccountStatusRow("登录状态", when { !biliCookieSaved -> "未登录"; !biliAccountName.isNullOrBlank() -> "已登录 · $biliAccountName"; else -> "已保存 Cookie" }, biliCookieSaved)
                             if (biliCookieSaved && !biliAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
@@ -307,7 +307,7 @@ fun SettingsScreen(
                                     if (!biliAccountFace.isNullOrBlank()) {
                                         AsyncImage(
                                             model = biliAccountFace,
-                                            contentDescription = "Bilibili 账号头像",
+                                            contentDescription = "网站 账号头像",
                                             modifier = Modifier.size(42.dp),
                                             contentScale = ContentScale.Crop
                                         )
@@ -328,7 +328,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("YouTube") {
+                        SettingsGroup("浏览器 Cookie 配置") {
                             AccountStatusRow("登录状态", when { !youtubeCookieSaved -> "未登录"; !youtubeAccountName.isNullOrBlank() -> "已登录 · $youtubeAccountName"; else -> "已保存 Cookie" }, youtubeCookieSaved)
                             if (youtubeCookieSaved && !youtubeAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
@@ -336,7 +336,7 @@ fun SettingsScreen(
                                     if (!youtubeAccountAvatar.isNullOrBlank()) {
                                         AsyncImage(
                                             model = youtubeAccountAvatar,
-                                            contentDescription = "YouTube 账号头像",
+                                            contentDescription = "网站 账号头像",
                                             modifier = Modifier.size(42.dp),
                                             contentScale = ContentScale.Crop
                                         )
@@ -353,8 +353,8 @@ fun SettingsScreen(
                             OutlinedButton(
                                 onClick = { youtubeBackupCookieLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("从 YTDLnis 备份迁移 YouTube Cookie") }
-                            Text("使用内置 WebView 登录 Google / YouTube。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；Cookie 内容使用 Android Keystore 加密。",
+                            ) { Text("从 YTDLnis 备份迁移 网站 Cookie") }
+                            Text("使用内置 WebView 登录 Google / 网站。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；Cookie 内容使用 Android Keystore 加密。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = onYoutubeLogin, modifier = Modifier.fillMaxWidth()) {
@@ -419,8 +419,8 @@ fun SettingsScreen(
                                 saveSettings(youtubeSettings.copy(cleanupPartialFiles = it))
                             }
                         }
-                        SettingsGroup("YouTube 下载行为") {
-                            SettingsSwitchRow("下载归档", "记录已成功下载的 YouTube 视频，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
+                        SettingsGroup("下载归档与重复任务") {
+                            SettingsSwitchRow("下载归档", "记录已成功下载的媒体，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
                                 saveSettings(youtubeSettings.copy(downloadArchive = it))
                             }
 
@@ -445,7 +445,7 @@ fun SettingsScreen(
                                 },
                                 singleLine = true
                             )
-                            Text("YouTube 重复任务策略", style = MaterialTheme.typography.titleSmall)
+                            Text("重复任务策略", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
                                 listOf("overwrite" to "覆盖", "skip" to "跳过").forEach { (value, label) ->
                                     FilterChip(selected = youtubeSettings.duplicatePolicy == value,
@@ -518,7 +518,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                                                 SettingsGroup("文件名") {
-                            SettingsSwitchRow("限制 YouTube 文件名字符", "将不兼容字符替换为下划线；Bilibili 文件名会由其引擎单独清理。",
+                            SettingsSwitchRow("限制不兼容的文件名字符", "将文件系统不兼容字符替换为下划线，避免保存失败。",
                                 youtubeSettings.restrictFilenames) {
                                 saveSettings(youtubeSettings.copy(restrictFilenames = it))
                             }
@@ -561,7 +561,7 @@ fun SettingsScreen(
                             }
                         }
                         Text(
-                            "Bilibili 与 YouTube 的视频和音频共用这一套模板。点选变量碎片即可插入；B站的 AV 号前缀会自动添加。",
+                            "不同来源的视频和音频共用这一套模板。点选变量即可插入。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -607,12 +607,12 @@ fun SettingsScreen(
                         )
                         val previewName = FileNameTemplate.render(sharedTemplate, previewContext, "mp4")
                         Text(
-                            "B站预览：AV170001-$previewName",
+                            "视频文件预览：$previewName",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "YouTube 预览：$previewName",
+                            "音频文件预览：$previewName",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -640,7 +640,7 @@ fun SettingsScreen(
                         }
                         var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
                         var proxyError by remember { mutableStateOf<String?>(null) }
-                        SettingsGroup("YouTube 身份与请求头") {
+                        SettingsGroup("请求身份与请求头") {
                             SettingsSwitchRow(
                                 "解析与下载时使用已保存 Cookie",
                                 "关闭后仍保留已保存登录信息，但 yt-dlp 不会在请求中携带它。",
@@ -666,7 +666,7 @@ fun SettingsScreen(
                                 singleLine = true
                             )
                         }
-                                                SettingsGroup("YouTube 网络连接") {
+                                                SettingsGroup("网络连接") {
                             OutlinedTextField(
                                 value = proxyDraft,
                                 onValueChange = {
@@ -689,9 +689,9 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                                                SettingsGroup("YouTube 传输与重试") {
+                                                SettingsGroup("传输与重试") {
                                                     Text(
-                                                        "以下参数控制 YouTube 和其他 yt-dlp 站点的连接与重试行为。",
+                                                        "控制网络解析与下载连接的重试行为。",
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -703,7 +703,7 @@ fun SettingsScreen(
                                 steps = 0
                             )
                             Text(
-                                "限制 YouTube 任务的启动频率；对单个视频任务无效。",
+                                "限制新任务的启动频率；对单个视频任务无效。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -719,7 +719,7 @@ fun SettingsScreen(
                             Slider(value = youtubeSettings.socketTimeoutSeconds.toFloat(),
                                 onValueChange = { saveSettings(youtubeSettings.copy(socketTimeoutSeconds = it.toInt())) },
                                 valueRange = 5f..300f, steps = 0)
-                            SettingsSwitchRow("YouTube 优先使用 IPv4", "解析和下载时不尝试 IPv6；部分网络环境下可能更稳定。", youtubeSettings.forceIpv4) {
+                            SettingsSwitchRow("优先使用 IPv4", "解析和下载时不尝试 IPv6；部分网络环境下可能更稳定。", youtubeSettings.forceIpv4) {
                                 saveSettings(youtubeSettings.copy(forceIpv4 = it))
                             }
                             SettingsSwitchRow("跳过证书校验", "会降低 HTTPS 连接安全性；开启前需要再次确认。", youtubeSettings.noCheckCertificates) {
@@ -737,7 +737,7 @@ fun SettingsScreen(
                                     saveSettings(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
                                 }
                             }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("全局下载速度上限") }, placeholder = { Text("例如 2M；同时限制 Bilibili 和 YouTube；留空不限速") }, singleLine = true)
+                                label = { Text("全局下载速度上限") }, placeholder = { Text("例如 2M；留空表示不限速") }, singleLine = true)
                             OutlinedTextField(buffer, {
                                 buffer = it
                                 runCatching {
@@ -747,11 +747,11 @@ fun SettingsScreen(
                                     saveSettings(youtubeSettings.copy(rateLimit = rate.trim(), bufferSize = buffer.trim()))
                                 }
                             }, modifier = Modifier.fillMaxWidth(),
-                                label = { Text("YouTube 接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
+                                label = { Text("接收缓冲区大小") }, placeholder = { Text("例如 16M，留空使用默认值") }, singleLine = true)
                         }
                     }
                     SettingsPage.PROCESSING -> {
-                                                SettingsGroup("Bilibili 下载行为") {
+                                                SettingsGroup("媒体附加文件") {
                             Text("以下选项保存为默认值；只有引擎已实现的选项才会参与下载，不会把未支持的功能伪装成已生效。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -781,7 +781,7 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            SettingsSwitchRow("默认下载字幕", "下载 Bilibili 提供的字幕，可保留 JSON 或转换为 SRT / ASS。", youtubeSettings.biliDownloadSubtitles) {
+                            SettingsSwitchRow("默认下载字幕", "下载 网站 提供的字幕，可保留 JSON 或转换为 SRT / ASS。", youtubeSettings.biliDownloadSubtitles) {
                                 saveSettings(youtubeSettings.copy(biliDownloadSubtitles = it))
                             }
                             if (youtubeSettings.biliDownloadSubtitles) {
@@ -796,7 +796,7 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            Text("视频编码偏好（B站 / YouTube）", style = MaterialTheme.typography.titleSmall)
+                            Text("视频编码偏好", style = MaterialTheme.typography.titleSmall)
                             Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
@@ -827,7 +827,7 @@ fun SettingsScreen(
                                 )
                             }
                             Text("合并容器", style = MaterialTheme.typography.titleSmall)
-                            Text("Bilibili 分P视频和 YouTube 视频统一使用此容器；不确定就选 MP4。", style = MaterialTheme.typography.bodySmall,
+                            Text("不同来源的视频统一使用此容器；不确定时建议选择 MP4。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
@@ -861,8 +861,8 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsGroup("YouTube 格式偏好") {
-                            Text("视频编码已与 B站共用上方的「视频编码偏好」。", style = MaterialTheme.typography.bodySmall,
+                        SettingsGroup("格式偏好") {
+                            Text("视频编码偏好在上方统一设置。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             TextButton(onClick = { showAdvancedFormatOptions = !showAdvancedFormatOptions },
                                 modifier = Modifier.fillMaxWidth()) {
@@ -1109,14 +1109,14 @@ fun SettingsScreen(
                             )
                             }
                         }
-                        SettingsGroup("YouTube 下载增强") {
+                        SettingsGroup("下载增强") {
                             SettingsSwitchRow("aria2c 外部下载器", "HTTP/FTP 可用直链交给 Android 原生 aria2c；DASH/HLS 分片仍由 yt-dlp 原生处理。", youtubeSettings.useAria2c) {
                                 saveSettings(youtubeSettings.copy(useAria2c = it))
                             }
                             SettingsSwitchRow("DeArrow 标题净化", "下载前读取 SponsorBlock 社区确认标题；没有可信标题时保留原始标题。", youtubeSettings.deArrowEnabled) {
                                 saveSettings(youtubeSettings.copy(deArrowEnabled = it))
                             }
-                            SettingsSwitchRow("自动查找并嵌入歌词", "按曲名和作者从 LRCLIB、LrcRed、YouTube Music、Kugou、NetEase 匹配。失败不会中断视频下载。", youtubeSettings.lyricsEnabled) {
+                            SettingsSwitchRow("自动查找并嵌入歌词", "按曲名和作者从 LRCLIB、LrcRed、网站 Music、Kugou、NetEase 匹配。失败不会中断视频下载。", youtubeSettings.lyricsEnabled) {
                                 saveSettings(youtubeSettings.copy(lyricsEnabled = it))
                             }
                             if (youtubeSettings.lyricsEnabled) {
@@ -1201,8 +1201,8 @@ fun SettingsScreen(
                             )
                             FlowRowCompat {
                                 listOf(
-                                    Triple("粉（默认）", BilibiliPink, "粉"),
-                                    Triple("B站蓝", BilibiliBlue, "蓝"),
+                                    Triple("蓝色（默认）", 网站Pink, "粉"),
+                                    Triple("海蓝", 网站Blue, "蓝"),
                                     Triple("靛蓝", AccentIndigo, "靛"),
                                     Triple("紫罗兰", Color(0xFF8B5CF6), "紫"),
                                     Triple("青绿", Color(0xFF0F9D8A), "青"),
@@ -1211,7 +1211,7 @@ fun SettingsScreen(
                                     Triple("珊瑚红", Color(0xFFE05252), "红")
                                 ).forEach { (label, color, short) ->
                                     FilterChip(
-                                        selected = accent == color || (accent == null && color == BilibiliPink),
+                                        selected = accent == color || (accent == null && color == 网站Pink),
                                         onClick = { onAccentChange(color) },
                                         enabled = !dynamicColor,
                                         label = {
@@ -1233,7 +1233,7 @@ fun SettingsScreen(
                     SettingsPage.ADVANCED -> {
                         SettingsGroup("配置迁移与备份") {
                             Text(
-                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也设置 JSON 不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证；YTDLnis 备份中的 YouTube Cookie 可在账号页单独确认导入。系统授权的保存目录需在新设备重新选择。",
+                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也设置 JSON 不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证；YTDLnis 备份中的 网站 Cookie 可在账号页单独确认导入。系统授权的保存目录需在新设备重新选择。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1249,7 +1249,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
-                                                SettingsGroup("YouTube 高级解析") {
+                                                SettingsGroup("高级解析") {
                             Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
                             Text(
                                 "自动模式会依次尝试多个兼容客户端，并跳过缺少播放器地址的电视端配置。只有自动模式反复失败时，才建议手动切换。",
@@ -1342,8 +1342,8 @@ fun SettingsScreen(
 
                         SettingsGroup("自动 PO Token（BotGuard WebView）") {
                             SettingsSwitchRow(
-                                "自动获取 YouTube Web PO Token",
-                                "yt-dlp 需要 GVS、Player 或字幕 PO Token 时，使用内置 WebView 执行 YouTube BotGuard，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
+                                "自动获取 网站 Web PO Token",
+                                "yt-dlp 需要 GVS、Player 或字幕 PO Token 时，使用内置 WebView 执行 网站 BotGuard，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
                                 youtubeSettings.autoPoTokenProvider
                             ) {
                                 saveSettings(youtubeSettings.copy(autoPoTokenProvider = it))
@@ -1358,7 +1358,7 @@ fun SettingsScreen(
                         if (developerOptionsExpanded) {
                         SettingsGroup("按网址匹配 Player Client / PO Token") {
                             Text(
-                                "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 YouTube 视频。每行一个规则。",
+                                "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 网站 视频。每行一个规则。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1380,7 +1380,7 @@ fun SettingsScreen(
                                 value = profileRegex,
                                 onValueChange = { profileRegex = it; profileError = null },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("匹配 YouTube URL 的正则表达式") },
+                                label = { Text("匹配 网站 URL 的正则表达式") },
                                 supportingText = { Text("例如：^https://www\\.youtube\\.com/watch\\?v=.*$；留空匹配所有。") },
                                 minLines = 2,
                                 maxLines = 4
@@ -1471,7 +1471,7 @@ fun SettingsScreen(
                                                 Column(Modifier.weight(1f)) {
                                                     Text(profile.playerClient, style = MaterialTheme.typography.titleSmall)
                                                     Text(
-                                                        if (profile.urlRegex.isEmpty()) "全部 YouTube 链接"
+                                                        if (profile.urlRegex.isEmpty()) "全部 网站 链接"
                                                         else profile.urlRegex.joinToString(" · "),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1633,7 +1633,7 @@ fun SettingsScreen(
                                         label = { Text(label) })
                                 }
                             }
-                            Text("已内置 WebView BotGuard Provider：yt-dlp 会在 YouTube 要求时按视频 content binding 请求新 Token，并根据有效期重新生成。需要可用的 Android System WebView 和网络连接。",
+                            Text("已内置 WebView BotGuard Provider：yt-dlp 会在 网站 要求时按视频 content binding 请求新 Token，并根据有效期重新生成。需要可用的 Android System WebView 和网络连接。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1789,7 +1789,7 @@ fun SettingsScreen(
                             )
                             Text("长按版本信息可复制构建信息。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            InfoRow("下载引擎", "Bilibili 原生引擎 + yt-dlp")
+                            InfoRow("下载引擎", "多引擎媒体解析")
                             InfoRow("开源许可", "应用 GPL-3.0。")
                             OutlinedButton(onClick = { selectedLicenseAsset = "THIRD_PARTY_NOTICES.md"; showThirdPartyLicenses = true }, modifier = Modifier.fillMaxWidth()) { Text("查看第三方组件许可文本") }
                         }
@@ -1807,9 +1807,9 @@ fun SettingsScreen(
         pendingCookieBackup?.let { backup ->
             AlertDialog(
                 onDismissRequest = { if (!importingBackupCookies) pendingCookieBackup = null },
-                title = { Text("导入 YouTube 登录 Cookie？") },
+                title = { Text("导入网站登录 Cookie？") },
                 text = {
-                    Text("该备份包含可用于登录 YouTube 的凭证。导入后会加密保存在本机，并启用为一个新的 Cookie 配置。不要导入来源不可信的备份。")
+                    Text("该备份包含网站登录凭证。导入后会加密保存在本机，并启用为一个新的 Cookie 配置。不要导入来源不可信的备份。")
                 },
                 confirmButton = {
                     TextButton(
@@ -1823,10 +1823,10 @@ fun SettingsScreen(
                                     }
                                 }.onSuccess {
                                     onYoutubeCookieImported()
-                                    transferMessage = "YouTube Cookie 已加密导入为配置：" + it.name
+                                    transferMessage = "登录 Cookie 已加密导入为配置：" + it.name
                                     pendingCookieBackup = null
                                 }.onFailure {
-                                    transferMessage = "Cookie 导入失败：" + (it.message ?: "备份中没有有效的 YouTube 登录凭证")
+                                    transferMessage = "Cookie 导入失败：" + (it.message ?: "备份中没有有效的 网站 登录凭证")
                                 }
                                 importingBackupCookies = false
                             }
@@ -1882,7 +1882,7 @@ fun SettingsScreen(
             )
         }
         if (confirmClearAccount != null) {
-            val accountLabel = if (confirmClearAccount == "bili") "Bilibili" else "YouTube"
+            val accountLabel = if (confirmClearAccount == "bili") "网站" else "网站"
             AlertDialog(
                 onDismissRequest = { confirmClearAccount = null },
                 title = { Text("退出 $accountLabel 登录？") },
