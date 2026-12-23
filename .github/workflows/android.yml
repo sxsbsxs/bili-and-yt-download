@@ -2,7 +2,7 @@ name: Android CI and Release
 
 on:
   push:
-    branches: [main, "fix/**", "work/**", "feature/**"]
+    branches: [main, "fix/**", "work/**", "feature/**", "ui/**"]
     tags: ["v*"]
   pull_request:
     branches: [main]
