@@ -286,7 +286,7 @@ fun FormatSelectionScreen(
                 AppIconButton("‹", "返回", onBack)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("下载设置", style = MaterialTheme.typography.headlineMedium)
+                    Text("选择媒体", style = MaterialTheme.typography.headlineMedium)
                     Text(
                         when {
                             searchQuery != null -> "搜索结果 · 最多 25 条"
@@ -1155,29 +1155,52 @@ private fun YoutubeMediaSummary(media: MediaMetadata) {
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(media.title, style = MaterialTheme.typography.titleMedium)
-            media.uploader?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (!media.thumbnailUrl.isNullOrBlank()) {
+                coil.compose.AsyncImage(
+                    model = media.thumbnailUrl,
+                    contentDescription = media.title,
+                    modifier = Modifier.size(112.dp, 76.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
             }
-            val duration = media.durationSeconds?.let(::durationLabel) ?: "时长未知"
-            val extractor = media.extractorKey ?: media.extractor
-            Text(
-                "$extractor · $duration · ${media.formats.size} 个格式 · ${media.subtitles.size} 种字幕语言",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            media.artists.takeIf { it.isNotEmpty() }?.let {
-                Text("艺术家：${it.joinToString("、")}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            media.viewCount?.let {
-                Text("播放量：${it}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            media.availability?.let {
-                Text("可用性：$it", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    media.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                media.uploader?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val duration = media.durationSeconds?.let(::durationLabel) ?: "时长未知"
+                val extractor = media.extractorKey ?: media.extractor
+                Text(
+                    extractor + " · " + duration + " · " + media.formats.size + " 种格式",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (media.subtitles.isNotEmpty()) {
+                    Text(
+                        media.subtitles.size.toString() + " 种字幕语言",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
