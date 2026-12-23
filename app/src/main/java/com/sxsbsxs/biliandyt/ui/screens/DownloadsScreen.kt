@@ -1,6 +1,9 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -11,12 +14,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.ui.components.*
 
 private enum class DownloadSection { ACTIVE, COMPLETED }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(
     tasks: List<DownloadTask>,
@@ -36,6 +43,7 @@ fun DownloadsScreen(
 ) {
     var section by remember { mutableStateOf(DownloadSection.ACTIVE) }
     var query by remember { mutableStateOf("") }
+    var selectedTask by remember { mutableStateOf<DownloadTask?>(null) }
     val activeAll = remember(tasks) {
         tasks.filter { it.status != DownloadStatus.COMPLETED }
             .sortedByDescending { it.updatedAt }
@@ -66,6 +74,7 @@ fun DownloadsScreen(
         "已取消" to active.filter { it.status == DownloadStatus.CANCELLED }
     ).filter { it.second.isNotEmpty() }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -187,7 +196,8 @@ fun DownloadsScreen(
                                 onCancel = if (task.status !in setOf(DownloadStatus.CANCELLED, DownloadStatus.COMPLETED)) {
                                     { onCancel(task.id) }
                                 } else null,
-                                onDelete = { onDelete(task.id) }
+                                onDelete = { onDelete(task.id) },
+                                onDetails = { selectedTask = task }
                             )
                             if (task.status == DownloadStatus.FAILED && task.errorCode == "YOUTUBE_PLAYER_URL") {
                                 OutlinedButton(
@@ -216,7 +226,7 @@ fun DownloadsScreen(
                     var confirm by remember(task.id) { mutableStateOf(false) }
                     var deleteFile by remember(task.id) { mutableStateOf(false) }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DownloadQueueItem(task)
+                        DownloadQueueItem(task, onDetails = { selectedTask = task })
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
@@ -268,4 +278,66 @@ fun DownloadsScreen(
             }
         }
     }
+
+        selectedTask?.let { task ->
+            ModalBottomSheet(onDismissRequest = { selectedTask = null }) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = 620.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("任务详情", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    TaskDetailLine("任务状态", task.status.name)
+                    TaskDetailLine("来源链接", task.sourceUrl)
+                    if (task.normalizedUrl != task.sourceUrl) {
+                        TaskDetailLine("规范化链接", task.normalizedUrl)
+                    }
+                    task.uploader?.takeIf(String::isNotBlank)?.let {
+                        TaskDetailLine("发布者", it)
+                    }
+                    task.fileName?.takeIf(String::isNotBlank)?.let {
+                        TaskDetailLine("文件名", it)
+                    }
+                    task.outputPath?.takeIf(String::isNotBlank)?.let {
+                        TaskDetailLine("保存位置", it)
+                    }
+                    task.quality?.let { TaskDetailLine("画质", it) }
+                    task.format?.let { TaskDetailLine("格式", it) }
+                    task.codec?.let { TaskDetailLine("编码", it) }
+                    TaskDetailLine("已接收", task.downloadedBytes.toString() + " B")
+                    task.totalBytes?.let {
+                        TaskDetailLine("总大小", it.toString() + " B")
+                    }
+                    TaskDetailLine("创建时间", detailTime(task.createdAt))
+                    TaskDetailLine("最近更新", detailTime(task.updatedAt))
+                    task.errorMessage?.takeIf(String::isNotBlank)?.let {
+                        Text("错误信息", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                        SelectionContainer {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+        }
+    }
 }
+
+@Composable
+private fun TaskDetailLine(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer {
+            Text(value, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private fun detailTime(timestamp: Long): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
