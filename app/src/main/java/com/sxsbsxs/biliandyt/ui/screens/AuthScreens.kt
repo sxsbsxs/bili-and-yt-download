@@ -150,17 +150,21 @@ fun BiliQrLoginScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Text("扫码授权", style = MaterialTheme.typography.titleLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("扫码登录", style = MaterialTheme.typography.titleLarge)
+                Text("使用官方手机客户端确认授权", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Surface(
-            Modifier.size(272.dp),
-            shape = MaterialTheme.shapes.large,
+            Modifier.size(260.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             color = Color.White,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -177,22 +181,43 @@ fun BiliQrLoginScreen(
                 }
             }
         }
-        Text(status, style = MaterialTheme.typography.bodyMedium)
-        if (!expired && challenge != null) {
-            Text(
-                "二维码剩余有效时间：${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (remainingSeconds <= 30) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(status, style = MaterialTheme.typography.titleSmall)
+                if (!expired && challenge != null) {
+                    Text(
+                        "二维码剩余时间  ${remainingSeconds / 60}:${(remainingSeconds % 60).toString().padStart(2, '0')}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (remainingSeconds <= 30) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
         }
-        error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("登录步骤", style = MaterialTheme.typography.titleSmall)
+            listOf(
+                "打开手机客户端，进入扫一扫",
+                "扫描上方二维码并确认登录",
+                "授权成功后凭证将加密保存在本机"
+            ).forEachIndexed { index, label ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(Modifier.size(25.dp), shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text((index + 1).toString(), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    Text(label, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
-        Text(
-            "登录凭证加密保存在本机。二维码有效期约 3 分钟。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Spacer(Modifier.weight(1f))
         if (expired) PrimaryButton("重新生成二维码", { automaticRefreshCount = 0; reload++ }, Modifier.fillMaxWidth())
         SecondaryButton("取消", onBack, Modifier.fillMaxWidth())

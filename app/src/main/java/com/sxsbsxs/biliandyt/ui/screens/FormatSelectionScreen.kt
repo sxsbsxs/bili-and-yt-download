@@ -736,8 +736,20 @@ fun FormatSelectionScreen(
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("本次下载选项", style = MaterialTheme.typography.titleMedium)
-                            SettingsOptionRow("仅下载音频", "使用当前默认音频格式和码率。", downloadSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {
-                                onDownloadSettingsChange(downloadSettings.copy(downloadMode = if (it) YoutubeDownloadSettings.AUDIO_ONLY else YoutubeDownloadSettings.VIDEO))
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("下载类型", style = MaterialTheme.typography.labelLarge)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = downloadSettings.downloadMode == YoutubeDownloadSettings.VIDEO,
+                                        onClick = { onDownloadSettingsChange(downloadSettings.copy(downloadMode = YoutubeDownloadSettings.VIDEO)) },
+                                        label = { Text("视频") }
+                                    )
+                                    FilterChip(
+                                        selected = downloadSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY,
+                                        onClick = { onDownloadSettingsChange(downloadSettings.copy(downloadMode = YoutubeDownloadSettings.AUDIO_ONLY)) },
+                                        label = { Text("仅音频") }
+                                    )
+                                }
                             }
                             SettingsOptionRow("保存手动字幕", "保存视频源站提供的字幕。", downloadSettings.writeSubtitles) {
                                 onDownloadSettingsChange(downloadSettings.copy(writeSubtitles = it))
@@ -915,47 +927,31 @@ private fun SettingsOptionRow(title: String, description: String, checked: Boole
 private fun BiliMediaSummary(info: BiliMediaInfo) {
     Surface(
         Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column {
             if (!info.coverUrl.isNullOrBlank()) {
                 coil.compose.AsyncImage(
                     model = info.coverUrl,
                     contentDescription = info.title,
-                    modifier = Modifier.size(112.dp, 76.dp),
+                    modifier = Modifier.fillMaxWidth().height(184.dp),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 )
             }
-            Column(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    info.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(info.title, style = MaterialTheme.typography.titleLarge, maxLines = 3,
+                    overflow = TextOverflow.Ellipsis)
                 info.uploader?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Text(it, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
                 }
-                Text(
-                    info.pages.size.toString() + " 个视频段落 · " + info.qualities.size + " 种可用画质",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    AssistChip(onClick = {}, label = { Text("${info.pages.size} 个分P") })
+                    AssistChip(onClick = {}, label = { Text("${info.qualities.size} 种画质") })
+                }
             }
         }
     }
@@ -1257,55 +1253,38 @@ private fun BatchNativeLinkRow(
 private fun YoutubeMediaSummary(media: MediaMetadata) {
     Surface(
         Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column {
             if (!media.thumbnailUrl.isNullOrBlank()) {
                 coil.compose.AsyncImage(
                     model = media.thumbnailUrl,
                     contentDescription = media.title,
-                    modifier = Modifier.size(112.dp, 76.dp),
+                    modifier = Modifier.fillMaxWidth().height(184.dp),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 )
             }
-            Column(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    media.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(media.title, style = MaterialTheme.typography.titleLarge, maxLines = 3,
+                    overflow = TextOverflow.Ellipsis)
                 media.uploader?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Text(it, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
                 }
                 val duration = media.durationSeconds?.let(::durationLabel) ?: "时长未知"
                 val extractor = media.extractorKey ?: media.extractor
-                Text(
-                    extractor + " · " + duration + " · " + media.formats.size + " 种格式",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    AssistChip(onClick = {}, label = { Text(extractor) })
+                    AssistChip(onClick = {}, label = { Text(duration) })
+                    AssistChip(onClick = {}, label = { Text("${media.formats.size} 种格式") })
+                }
                 if (media.subtitles.isNotEmpty()) {
-                    Text(
-                        media.subtitles.size.toString() + " 种字幕语言",
+                    Text("检测到 ${media.subtitles.size} 种字幕语言",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
