@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,29 +50,57 @@ fun DownloadsScreen(
     }
     val active = activeAll.filter(matches)
     val completed = completedAll.filter(matches)
-    val canPause = activeAll.any { it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING) }
+    val canPause = activeAll.any {
+        it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING)
+    }
     val canResume = activeAll.any { it.status == DownloadStatus.PAUSED }
+    val activeGroups = listOf(
+        "正在处理" to active.filter {
+            it.status in setOf(DownloadStatus.FETCHING_INFO, DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)
+        },
+        "等待开始" to active.filter {
+            it.status in setOf(DownloadStatus.PENDING, DownloadStatus.READY, DownloadStatus.QUEUED)
+        },
+        "已暂停" to active.filter { it.status == DownloadStatus.PAUSED },
+        "需要处理" to active.filter { it.status == DownloadStatus.FAILED },
+        "已取消" to active.filter { it.status == DownloadStatus.CANCELLED }
+    ).filter { it.second.isNotEmpty() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("下载", style = MaterialTheme.typography.headlineMedium)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("下载管理", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        activeAll.size.toString() + " 个任务 · " + completedAll.size + " 个已完成",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (section == DownloadSection.ACTIVE && (canPause || canResume)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (canPause) TextButton(onClick = onPauseAll) { Text("全部暂停") }
-                        if (canResume) TextButton(onClick = onResumeAll) { Text("全部继续") }
+                        if (canPause) {
+                            TextButton(onClick = onPauseAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("全部暂停")
+                            }
+                        }
+                        if (canResume) {
+                            TextButton(onClick = onResumeAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("继续任务")
+                            }
+                        }
                     }
                 }
             }
         }
+
         item {
             OutlinedTextField(
                 value = query,
@@ -81,50 +110,92 @@ fun DownloadsScreen(
                 placeholder = { Text("搜索标题、作者或链接") },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (query.isNotBlank()) TextButton(onClick = { query = "" }) { Text("清除") }
+                    if (query.isNotBlank()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "清除搜索")
+                        }
+                    }
                 },
                 shape = MaterialTheme.shapes.large
             )
         }
+
         item {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = section == DownloadSection.ACTIVE,
                     onClick = { section = DownloadSection.ACTIVE },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                ) { Text("下载任务  ${activeAll.size}") }
+                ) {
+                    Text("任务  " + activeAll.size)
+                }
                 SegmentedButton(
                     selected = section == DownloadSection.COMPLETED,
                     onClick = { section = DownloadSection.COMPLETED },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                ) { Text("已完成  ${completedAll.size}") }
+                ) {
+                    Text("已完成  " + completedAll.size)
+                }
             }
         }
+
         if (section == DownloadSection.ACTIVE) {
             if (active.isEmpty()) {
                 item {
-                    Box(Modifier.fillParentMaxHeight(0.68f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillParentMaxHeight(0.62f), contentAlignment = Alignment.Center) {
                         if (activeAll.isEmpty() && query.isBlank()) {
-                            EmptyState("暂无下载任务", "粘贴链接并解析后，任务会显示在这里。", "去粘贴链接", onGoHome)
+                            EmptyState(
+                                "队列暂时为空",
+                                "粘贴媒体链接并解析，任务会自动出现在这里。",
+                                "新建下载",
+                                onGoHome
+                            )
                         } else {
                             EmptyState("没有匹配的任务", "检查关键词，或切换到已完成记录。")
                         }
                     }
                 }
             } else {
-                items(active, key = { it.id }) { task ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DownloadQueueItem(
-                            task,
-                            onPause = if (task.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING)) ({ onPause(task.id) }) else null,
-                            onResume = if (task.status == DownloadStatus.PAUSED) ({ onResume(task.id) }) else null,
-                            onRetry = if (task.status == DownloadStatus.FAILED) ({ onRetry(task.id) }) else null,
-                            onCancel = if (task.status !in setOf(DownloadStatus.CANCELLED, DownloadStatus.COMPLETED)) ({ onCancel(task.id) }) else null,
-                            onDelete = { onDelete(task.id) }
-                        )
-                        if (task.status == DownloadStatus.FAILED && task.errorCode == "YOUTUBE_PLAYER_URL") {
-                            OutlinedButton(onClick = onOpenUpdateSettings, modifier = Modifier.fillMaxWidth()) {
-                                Text("检查解析组件更新")
+                activeGroups.forEach { (title, group) ->
+                    item(key = "section-$title") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(title, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                group.size.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(group, key = { it.id }) { task ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DownloadQueueItem(
+                                task,
+                                onPause = if (task.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING)) {
+                                    { onPause(task.id) }
+                                } else null,
+                                onResume = if (task.status == DownloadStatus.PAUSED) {
+                                    { onResume(task.id) }
+                                } else null,
+                                onRetry = if (task.status == DownloadStatus.FAILED) {
+                                    { onRetry(task.id) }
+                                } else null,
+                                onCancel = if (task.status !in setOf(DownloadStatus.CANCELLED, DownloadStatus.COMPLETED)) {
+                                    { onCancel(task.id) }
+                                } else null,
+                                onDelete = { onDelete(task.id) }
+                            )
+                            if (task.status == DownloadStatus.FAILED && task.errorCode == "YOUTUBE_PLAYER_URL") {
+                                OutlinedButton(
+                                    onClick = onOpenUpdateSettings,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("检查解析组件更新")
+                                }
                             }
                         }
                     }
@@ -133,10 +204,10 @@ fun DownloadsScreen(
         } else {
             if (completed.isEmpty()) {
                 item {
-                    Box(Modifier.fillParentMaxHeight(0.68f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillParentMaxHeight(0.62f), contentAlignment = Alignment.Center) {
                         EmptyState(
-                            if (completedAll.isEmpty()) "还没有已完成的下载" else "没有匹配的记录",
-                            if (completedAll.isEmpty()) "下载完成的媒体会自动归档在这里。" else "尝试更换搜索关键词。"
+                            if (completedAll.isEmpty()) "还没有已完成的媒体" else "没有匹配的记录",
+                            if (completedAll.isEmpty()) "下载完成的文件会自动归档在这里。" else "尝试更换搜索关键词。"
                         )
                     }
                 }
@@ -144,16 +215,27 @@ fun DownloadsScreen(
                 items(completed, key = { it.id }) { task ->
                     var confirm by remember(task.id) { mutableStateOf(false) }
                     var deleteFile by remember(task.id) { mutableStateOf(false) }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DownloadQueueItem(task)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { onOpen(task) }, enabled = !task.outputPath.isNullOrBlank()) { Text("打开") }
-                            TextButton(onClick = { onShare(task) }, enabled = !task.outputPath.isNullOrBlank()) { Text("分享") }
-                            TextButton(onClick = { deleteFile = false; confirm = true }) { Text("移除记录") }
-                            TextButton(onClick = { deleteFile = true; confirm = true }) { Text("删除文件") }
+                            TextButton(
+                                onClick = { onOpen(task) },
+                                enabled = !task.outputPath.isNullOrBlank()
+                            ) { Text("打开") }
+                            TextButton(
+                                onClick = { onShare(task) },
+                                enabled = !task.outputPath.isNullOrBlank()
+                            ) { Text("分享") }
+                            TextButton(onClick = { deleteFile = false; confirm = true }) {
+                                Text("移除记录")
+                            }
+                            TextButton(onClick = { deleteFile = true; confirm = true }) {
+                                Text("删除文件", color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                     if (confirm) {
@@ -162,17 +244,24 @@ fun DownloadsScreen(
                             title = { Text(if (deleteFile) "删除下载文件？" else "移除任务记录？") },
                             text = {
                                 Text(
-                                    if (deleteFile) "将删除设备中的媒体文件和对应任务记录。此操作不可撤销。"
-                                    else "只移除应用中的记录，已下载的文件会保留。"
+                                    if (deleteFile) {
+                                        "将删除设备中的媒体文件和对应任务记录。此操作不可撤销。"
+                                    } else {
+                                        "只移除应用中的记录，已下载的文件会保留。"
+                                    }
                                 )
                             },
                             confirmButton = {
                                 TextButton(onClick = {
                                     confirm = false
                                     if (deleteFile) onDeleteFile(task.id) else onRemoveRecord(task.id)
-                                }) { Text("确认") }
+                                }) {
+                                    Text("确认", color = if (deleteFile) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                }
                             },
-                            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } }
+                            dismissButton = {
+                                TextButton(onClick = { confirm = false }) { Text("取消") }
+                            }
                         )
                     }
                 }
