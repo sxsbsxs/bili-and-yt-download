@@ -238,6 +238,7 @@ fun YoutubeCookieLoginScreen(
     var pageStatus by remember { mutableStateOf("请在下方网页完成账号登录。") }
     var saveError by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var pendingCookieSave by remember { mutableStateOf(false) }
     var desktopMode by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
@@ -250,6 +251,28 @@ fun YoutubeCookieLoginScreen(
             webView?.stopLoading()
             webView?.destroy()
             webView = null
+        }
+    }
+
+    fun saveCurrentCookies() {
+        scope.launch {
+            isSaving = true
+            saveError = null
+            runCatching {
+                CookieManager.getInstance().flush()
+                withContext(Dispatchers.IO) {
+                    YoutubeWebViewCookieExporter.export(
+                        context = context,
+                        url = sourceUrl,
+                        manager = CookieManager.getInstance()
+                    )
+                }
+            }.onSuccess { cookieText ->
+                onSave(profileName.trim(), sourceUrl.trim(), cookieText, initialProfile?.id)
+            }.onFailure { failure ->
+                saveError = failure.message ?: "读取网页登录 Cookie 失败。"
+            }
+            isSaving = false
         }
     }
 
@@ -371,6 +394,10 @@ fun YoutubeCookieLoginScreen(
                             pageStatus = view?.title?.takeIf { it.isNotBlank() }
                                 ?.let { "已加载：$it" } ?: "网页已加载。完成登录后保存 Cookie。"
                             CookieManager.getInstance().flush()
+                            if (pendingCookieSave && url?.contains("youtube.com/robots.txt", ignoreCase = true) == true) {
+                                pendingCookieSave = false
+                                saveCurrentCookies()
+                            }
                         }
                     }
                     loadUrl(loadedUrl)
@@ -400,24 +427,16 @@ fun YoutubeCookieLoginScreen(
                 Button(
                     enabled = !isSaving && profileName.isNotBlank(),
                     onClick = {
-                        scope.launch {
-                            isSaving = true
-                            saveError = null
-                            runCatching {
-                                CookieManager.getInstance().flush()
-                                withContext(Dispatchers.IO) {
-                                    YoutubeWebViewCookieExporter.export(
-                                        context = context,
-                                        url = sourceUrl,
-                                        manager = CookieManager.getInstance()
-                                    )
-                                }
-                            }.onSuccess { cookieText ->
-                                onSave(profileName.trim(), sourceUrl.trim(), cookieText, initialProfile?.id)
-                            }.onFailure { failure ->
-                                saveError = failure.message ?: "读取网页登录 Cookie 失败。"
-                            }
-                            isSaving = false
+                        val isYoutube = runCatching {
+                            YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
+                                .host.endsWith("youtube.com", ignoreCase = true)
+                        }.getOrDefault(false)
+                        if (isYoutube && !loadedUrl.contains("robots.txt", ignoreCase = true)) {
+                            pendingCookieSave = true
+                            pageStatus = "正在刷新 YouTube 登录会话…"
+                            webView?.loadUrl("https://www.youtube.com/robots.txt")
+                        } else {
+                            saveCurrentCookies()
                         }
                     },
                     modifier = Modifier.weight(1f)
