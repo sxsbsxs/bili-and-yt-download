@@ -52,7 +52,7 @@ fun FormatSelectionScreen(
     onEnqueueBilibiliCollection: (List<com.sxsbsxs.biliandyt.engine.bilibili.model.BiliCollectionEntry>, String, String?) -> Unit,
     onDownload: (String, String?, MediaMetadata?) -> Unit
 ) {
-    var selectedQuality by remember(defaultQuality) { mutableStateOf("BEST") }
+    var selectedQuality by remember(defaultQuality) { mutableStateOf(defaultQuality) }
     val links = remember(sourceText) {
         runCatching { LinkInputParser.extractUrls(sourceText) }.getOrDefault(emptyList())
     }
@@ -102,6 +102,7 @@ fun FormatSelectionScreen(
     var probingVideo by remember(probeUrl, genericYtDlpUrl) { mutableStateOf(probeUrl != null) }
     var videoProbeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
     var selectedSelector by remember(probeUrl) { mutableStateOf<String?>(null) }
+    var selectedHeight by remember(probeUrl) { mutableStateOf<Int?>(null) }
 
     var playlist by remember(playlistUrl, searchQuery) { mutableStateOf<YtDlpPlaylistInfo?>(null) }
     var playlistError by remember(playlistUrl, searchQuery) { mutableStateOf<String?>(null) }
@@ -254,10 +255,18 @@ fun FormatSelectionScreen(
             }
         }
     }
+    val resolutionOptions = remember(visibleChoices) {
+        visibleChoices.mapNotNull { it.primaryFormat.height }.distinct().sortedDescending()
+    }
+    val filteredChoices = remember(visibleChoices, selectedHeight) {
+        if (selectedHeight == null) visibleChoices
+        else visibleChoices.filter { it.primaryFormat.height == selectedHeight }
+    }
     LaunchedEffect(downloadSettings.downloadMode) {
         // A format selected for video must never silently survive an audio-only
         // mode switch (or vice versa).
         selectedSelector = null
+        selectedHeight = null
     }
     val selectedPlaylistEntries = remember(playlist, selectedEntryIds) {
         playlist?.entries?.filter { it.id in selectedEntryIds }.orEmpty()
@@ -688,12 +697,33 @@ fun FormatSelectionScreen(
                                 }
                             }
                         }
-                        if (visibleChoices.isNotEmpty()) {
+                        if (resolutionOptions.size > 1 && downloadSettings.downloadMode == YoutubeDownloadSettings.VIDEO) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp)
+                            ) {
+                                item {
+                                    FilterChip(
+                                        selected = selectedHeight == null,
+                                        onClick = { selectedHeight = null },
+                                        label = { Text("全部") }
+                                    )
+                                }
+                                items(resolutionOptions) { height ->
+                                    FilterChip(
+                                        selected = selectedHeight == height,
+                                        onClick = { selectedHeight = height },
+                                        label = { Text(height.toString() + "P") }
+                                    )
+                                }
+                            }
+                        }
+                        if (filteredChoices.isNotEmpty()) {
                             Text(
-                                "手动选择 · ${visibleChoices.size} 种可用格式",
+                                "手动选择 · ${filteredChoices.size} 种可用格式",
                                 style = MaterialTheme.typography.titleSmall
                             )
-                            visibleChoices.forEach { choice ->
+                            filteredChoices.forEach { choice ->
                                 YoutubeFormatRow(
                                     choice = choice,
                                     selected = selectedSelector == choice.selector
