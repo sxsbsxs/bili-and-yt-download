@@ -400,49 +400,79 @@ fun YoutubeCookieLoginScreen(
             Switch(
                 checked = incognitoMode,
                 enabled = android.os.Build.VERSION.SDK_INT >= 28,
-                onCheckedChange = { incognitoMode = it }
+                onCheckedChange = { enabled ->\n                    incognitoMode = enabled\n                    saveError = null\n                    pageStatus = if (enabled) "无痕模式已启用，点击下方按钮开始独立网页登录。" else "请在下方网页完成账号登录。"\n                }
             )
         }
-        AndroidView(
-            factory = { viewContext ->
-                WebView(viewContext).apply {
-                    webView = this
-                    settings.apply {
-                        javaScriptEnabled = true
-                        javaScriptCanOpenWindowsAutomatically = true
-                        domStorageEnabled = true
-                        databaseEnabled = true
-                        setGeolocationEnabled(true)
-                        allowFileAccess = false
-                        allowContentAccess = false
-                        if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
-                    }
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                            super.onPageStarted(view, url, favicon)
-                            pageStatus = "正在加载网页…"
+        if (!incognitoMode) {
+            AndroidView(
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        webView = this
+                        settings.apply {
+                            javaScriptEnabled = true
+                            javaScriptCanOpenWindowsAutomatically = true
+                            domStorageEnabled = true
+                            databaseEnabled = true
+                            setGeolocationEnabled(true)
+                            allowFileAccess = false
+                            allowContentAccess = false
+                            if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
                         }
-
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            loadedUrl = url ?: loadedUrl
-                            pageStatus = view?.title?.takeIf { it.isNotBlank() }
-                                ?.let { "已加载：$it" } ?: "网页已加载。完成登录后保存 Cookie。"
-                            CookieManager.getInstance().flush()
-                            if (pendingCookieSave && url?.contains("youtube.com/robots.txt", ignoreCase = true) == true) {
-                                pendingCookieSave = false
-                                saveCurrentCookies()
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        webChromeClient = WebChromeClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                                super.onPageStarted(view, url, favicon)
+                                pageStatus = "正在加载网页…"
+                            }
+    
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                loadedUrl = url ?: loadedUrl
+                                pageStatus = view?.title?.takeIf { it.isNotBlank() }
+                                    ?.let { "已加载：$it" } ?: "网页已加载。完成登录后保存 Cookie。"
+                                CookieManager.getInstance().flush()
+                                if (pendingCookieSave && url?.contains("youtube.com/robots.txt", ignoreCase = true) == true) {
+                                    pendingCookieSave = false
+                                    saveCurrentCookies()
+                                }
                             }
                         }
+                        loadUrl(loadedUrl)
                     }
-                    loadUrl(loadedUrl)
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+    
+        } else {
+            Surface(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.Security,
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text("独立无痕登录", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "登录页面将在单独的 Android 进程和 Cookie 数据目录中打开。普通 WebView 的登录状态不会被读取或修改。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-            },
-            modifier = Modifier.weight(1f).fillMaxWidth()
-        )
+            }
+        }
         Surface(
             Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface,
@@ -493,7 +523,7 @@ fun YoutubeCookieLoginScreen(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (isSaving) "正在读取…" else "保存 Cookie 配置")
+                    Text(if (isSaving) "正在读取…" else if (incognitoMode) "开始无痕登录并保存 Cookie" else "保存 Cookie 配置")
                 }
             }
         }
