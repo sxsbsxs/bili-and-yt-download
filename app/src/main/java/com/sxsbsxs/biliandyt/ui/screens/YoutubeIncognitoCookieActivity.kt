@@ -4,7 +4,6 @@ import android.app.Activity
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -31,7 +30,7 @@ class YoutubeIncognitoCookieActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            WebView.setDataDirectorySuffix("youtube_cookie_incognito")
+            WebView.setDataDirectorySuffix(COOKIE_WEBVIEW_SUFFIX)
         }
         super.onCreate(savedInstanceState)
 
@@ -148,7 +147,7 @@ class YoutubeIncognitoCookieActivity : Activity() {
         saveButton.isEnabled = false
         runCatching {
             CookieManager.getInstance().flush()
-            YoutubeWebViewCookieExporter.export(CookieManager.getInstance())
+            YoutubeWebViewCookieExporter.export(\n                context = this,\n                url = targetUrl,\n                manager = CookieManager.getInstance(),\n                dataDirectorySuffix = COOKIE_WEBVIEW_SUFFIX\n            )
         }.onSuccess { cookieText ->
             setResult(RESULT_OK, intent.putExtra(EXTRA_COOKIE_TEXT, cookieText))
             finish()
@@ -171,7 +170,7 @@ class YoutubeIncognitoCookieActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_URL = "youtube_incognito_url"
+        const val COOKIE_WEBVIEW_SUFFIX = "youtube_cookie_incognito"\n        const val EXTRA_URL = "youtube_incognito_url"
         const val EXTRA_DESKTOP = "youtube_incognito_desktop"
         const val EXTRA_COOKIE_TEXT = "youtube_incognito_cookie_text"
         const val EXTRA_ERROR = "youtube_incognito_error"
