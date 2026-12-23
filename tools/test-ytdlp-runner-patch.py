@@ -29,6 +29,8 @@ def main() -> None:
         "generic:formats=progressive,dash",
         "--compat-options",
         "no-keep-subs",
+        "--cookies",
+        "/tmp/youtube-profile.cookies.txt",
     ]
     options = namespace["_patched_cli_to_opts"](arguments)
     extractor_args = options["extractor_args"]
@@ -39,8 +41,9 @@ def main() -> None:
     assert extractor_args["youtube"]["fetch_pot"] == ["always"], extractor_args
     assert extractor_args["generic"]["formats"] == ["progressive", "dash"], extractor_args
     assert options["compat_opts"] == ["no-keep-subs"], options
+    assert options["cookiefile"] == "/tmp/youtube-profile.cookies.txt", options
 
-    print("PASS: yt-dlp runner arguments, subtitle compatibility options and PO Token plugin syntax are valid.")
+    print("PASS: yt-dlp runner arguments, saved Cookie forwarding, subtitle compatibility options and PO Token plugin syntax are valid.")
 
 
 if __name__ == "__main__":
