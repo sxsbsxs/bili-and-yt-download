@@ -965,15 +965,18 @@ class AppSettingsStore(private val context: Context) {
                 else -> current.wifiOnly
             },
             meteredNetworks = bool(current.meteredNetworks, "meteredNetworks", "allowMeteredNetworks", "metered_networks", "cellular_download"),
-            downloadMode = string(
-                current.downloadMode,
-                "downloadMode", "mediaMode", "preferred_download_type", "download_type"
-            ).uppercase().let {
-                when (it) {
-                    "AUDIO", "AUDIO_ONLY" -> YoutubeDownloadSettings.AUDIO_ONLY
-                    "VIDEO", "AUTO" -> YoutubeDownloadSettings.VIDEO
-                    else -> if (bool(false, "extractAudio", "extract_audio")) YoutubeDownloadSettings.AUDIO_ONLY else current.downloadMode
+            downloadMode = when {
+                hasAny("downloadMode", "mediaMode", "preferred_download_type", "download_type") -> {
+                    when (string(current.downloadMode, "downloadMode", "mediaMode", "preferred_download_type", "download_type").uppercase()) {
+                        "AUDIO", "AUDIO_ONLY" -> YoutubeDownloadSettings.AUDIO_ONLY
+                        "VIDEO", "AUTO" -> YoutubeDownloadSettings.VIDEO
+                        else -> current.downloadMode
+                    }
                 }
+                hasAny("extractAudio", "extract_audio") ->
+                    if (bool(false, "extractAudio", "extract_audio")) YoutubeDownloadSettings.AUDIO_ONLY
+                    else YoutubeDownloadSettings.VIDEO
+                else -> current.downloadMode
             },
             container = when {
                 bool(false, "merge_to_mkv") -> "mkv"
