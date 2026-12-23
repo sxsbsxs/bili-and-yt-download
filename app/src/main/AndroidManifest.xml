@@ -21,6 +21,13 @@
         android:usesCleartextTraffic="false">
 
         <activity
+            android:name=".ui.screens.YoutubeIncognitoCookieActivity"
+            android:process=":incognito_process"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
