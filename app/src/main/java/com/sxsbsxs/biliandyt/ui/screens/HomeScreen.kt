@@ -3,6 +3,7 @@ package com.sxsbsxs.biliandyt.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -111,6 +112,17 @@ fun HomeScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Button(
+                            onClick = onAdd,
+                            enabled = links.isNotEmpty(),
+                            modifier = Modifier.height(48.dp),
+                            shape = MaterialTheme.shapes.large,
+                            contentPadding = PaddingValues(horizontal = 14.dp)
+                        ) {
+                            Icon(Icons.Outlined.Download, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("解析")
+                        }
                     }
                 }
             }
@@ -162,8 +174,7 @@ fun HomeScreen(
                 }
             }
         } else {
-            items(recent.size) { index ->
-                val task = recent[index]
+            items(recent, key = { it.id }) { task ->
                 val status = when (task.status) {
                     DownloadStatus.COMPLETED -> "已完成"
                     DownloadStatus.FAILED -> "失败"
