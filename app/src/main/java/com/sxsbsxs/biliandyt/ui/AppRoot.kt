@@ -929,7 +929,7 @@ private data class AppRelease(
 )
 
 private fun fetchLatestAppRelease(): AppRelease {
-    val connection = (URL("https://api.github.com/repos/sxsbsxs/bili-and-yt-download/releases/latest")
+    val connection = (URL("https://api.github.com/repos/sxsbsxs/video-downloader/releases/latest")
         .openConnection() as HttpURLConnection)
     try {
         connection.requestMethod = "GET"
