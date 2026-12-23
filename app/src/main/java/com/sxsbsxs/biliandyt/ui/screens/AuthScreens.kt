@@ -261,6 +261,13 @@ fun YoutubeCookieLoginScreen(
             }
         }
     }
+    LaunchedEffect(incognitoMode) {
+        if (incognitoMode) {
+            webView?.stopLoading()
+            webView?.destroy()
+            webView = null
+        }
+    }
     BackHandler(enabled = webView?.canGoBack() == true) {
         webView?.goBack()
     }
@@ -625,6 +632,7 @@ fun YoutubeCookieProfilesScreen(
         ) {
             Button(
                 onClick = onAdd,
+                enabled = cookiesEnabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
             ) { Text("网页登录") }
             OutlinedButton(

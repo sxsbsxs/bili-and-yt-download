@@ -84,7 +84,7 @@ class YoutubeIncognitoCookieActivity : Activity() {
         browser.apply {
             settings.javaScriptEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.domStorageEnabled = true
+            settings.domStorageEnabled = false
             settings.databaseEnabled = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
             settings.setGeolocationEnabled(false)

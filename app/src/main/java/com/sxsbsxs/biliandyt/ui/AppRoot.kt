@@ -824,7 +824,7 @@ private fun AppContent(
                     onExportAllClipboard = {
                         runAction {
                             val cookieText = withContext(Dispatchers.IO) {
-                                val merged = youtubeCookieProfiles.flatMap { profile ->
+                                val merged = youtubeCookieProfiles.filter { it.enabled }.flatMap { profile ->
                                     NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
                                 }.distinctBy { Triple(it.domain, it.path, it.name) }
                                 NetscapeCookieCodec.serialize(merged)
@@ -838,7 +838,7 @@ private fun AppContent(
                     onExportAllFile = {
                         runAction {
                             val file = withContext(Dispatchers.IO) {
-                                val merged = youtubeCookieProfiles.flatMap { profile ->
+                                val merged = youtubeCookieProfiles.filter { it.enabled }.flatMap { profile ->
                                     NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
                                 }.distinctBy { Triple(it.domain, it.path, it.name) }
                                 File(context.cacheDir, "shared").apply { mkdirs() }
