@@ -175,7 +175,8 @@ class YoutubeIncognitoCookieActivity : Activity() {
     }
 
     companion object {
-        const val COOKIE_WEBVIEW_SUFFIX = "youtube_cookie_incognito"\n        const val EXTRA_URL = "youtube_incognito_url"
+        const val COOKIE_WEBVIEW_SUFFIX = "youtube_cookie_incognito"
+        const val EXTRA_URL = "youtube_incognito_url"
         const val EXTRA_DESKTOP = "youtube_incognito_desktop"
         const val EXTRA_COOKIE_TEXT = "youtube_incognito_cookie_text"
         const val EXTRA_ERROR = "youtube_incognito_error"
