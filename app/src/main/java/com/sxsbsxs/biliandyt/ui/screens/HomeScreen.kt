@@ -104,10 +104,10 @@ fun HomeScreen(
                         OutlinedTextField(
                             value = url,
                             onValueChange = onUrlChange,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 92.dp, max = 160.dp),
-                            placeholder = { Text("在此粘贴一个或多个链接，也可以粘贴分享文本或输入搜索词。") },
-                            minLines = 3,
-                            maxLines = 5,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp, max = 140.dp),
+                            placeholder = { Text("粘贴一个或多个链接，也可以粘贴分享文本或输入搜索词。") },
+                            minLines = 2,
+                            maxLines = 4,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp
                             ),

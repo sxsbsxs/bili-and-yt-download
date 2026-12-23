@@ -23,7 +23,7 @@ import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.ui.components.*
 
 private enum class DownloadSection(val label: String) {
-    ACTIVE("进行中"), QUEUED("队列"), COMPLETED("已完成"), ISSUES("异常")
+    ACTIVE("进行中"), QUEUED("队列"), COMPLETED("已完成"), FAILED("失败"), CANCELLED("已取消")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,16 +53,17 @@ fun DownloadsScreen(
         DownloadStatus.MERGING, DownloadStatus.PAUSED
     )
     val queuedStatuses = setOf(DownloadStatus.PENDING, DownloadStatus.READY, DownloadStatus.QUEUED)
-    val issueStatuses = setOf(DownloadStatus.FAILED, DownloadStatus.CANCELLED)
     val active = tasks.filter { it.status in activeStatuses }.sortedByDescending { it.updatedAt }
     val queued = tasks.filter { it.status in queuedStatuses }.sortedByDescending { it.updatedAt }
     val completed = tasks.filter { it.status == DownloadStatus.COMPLETED }.sortedByDescending { it.updatedAt }
-    val issues = tasks.filter { it.status in issueStatuses }.sortedByDescending { it.updatedAt }
+    val failed = tasks.filter { it.status == DownloadStatus.FAILED }.sortedByDescending { it.updatedAt }
+    val cancelled = tasks.filter { it.status == DownloadStatus.CANCELLED }.sortedByDescending { it.updatedAt }
     val current = when (section) {
         DownloadSection.ACTIVE -> active
         DownloadSection.QUEUED -> queued
         DownloadSection.COMPLETED -> completed
-        DownloadSection.ISSUES -> issues
+        DownloadSection.FAILED -> failed
+        DownloadSection.CANCELLED -> cancelled
     }
     val visible = current.filter { task ->
         query.isBlank() || listOfNotNull(task.title, task.uploader, task.sourceUrl, task.errorMessage)
@@ -82,7 +83,7 @@ fun DownloadsScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("下载任务", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "${tasks.size} 个任务 · ${completed.size} 个已完成 · ${issues.size} 个异常",
+                        "${tasks.size} 个任务 · ${completed.size} 个已完成 · ${failed.size} 个失败 · ${cancelled.size} 个已取消",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -120,7 +121,8 @@ fun DownloadsScreen(
                         DownloadSection.ACTIVE -> active.size
                         DownloadSection.QUEUED -> queued.size
                         DownloadSection.COMPLETED -> completed.size
-                        DownloadSection.ISSUES -> issues.size
+                        DownloadSection.FAILED -> failed.size
+                        DownloadSection.CANCELLED -> cancelled.size
                     }
                     FilterChip(
                         selected = section == tab, onClick = { section = tab },
@@ -137,7 +139,8 @@ fun DownloadsScreen(
                         section == DownloadSection.ACTIVE -> EmptyState("当前没有进行中的任务", "正在解析、下载或封装的任务会显示在这里。", "新建下载", onGoHome)
                         section == DownloadSection.QUEUED -> EmptyState("下载队列为空", "解析媒体后，可以将任务加入队列。", "新建下载", onGoHome)
                         section == DownloadSection.COMPLETED -> EmptyState("还没有完成的下载", "成功下载的媒体会自动归档在这里。")
-                        else -> EmptyState("没有异常任务", "失败或取消的任务会集中显示在这里。")
+                        section == DownloadSection.FAILED -> EmptyState("没有失败任务", "需要重试或检查原因的任务会显示在这里。")
+                        else -> EmptyState("没有已取消任务", "手动取消的下载会单独归档在这里。")
                     }
                 }
             }
