@@ -34,6 +34,11 @@ jobs:
           packages: ndk;27.2.12479018
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
+      - name: Install pinned Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          test -f "$ANDROID_SDK_ROOT/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -90,6 +95,11 @@ jobs:
           packages: ndk;27.2.12479018
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
+      - name: Install pinned Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          test -f "$ANDROID_SDK_ROOT/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
