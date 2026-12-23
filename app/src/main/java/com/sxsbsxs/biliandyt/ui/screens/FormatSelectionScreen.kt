@@ -949,8 +949,8 @@ private fun BiliMediaSummary(info: BiliMediaInfo) {
                         overflow = TextOverflow.Ellipsis)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    AssistChip(onClick = {}, label = { Text("${info.pages.size} 个分P") })
-                    AssistChip(onClick = {}, label = { Text("${info.qualities.size} 种画质") })
+                    MediaMetaTag("${info.pages.size} 个分P")
+                    MediaMetaTag("${info.qualities.size} 种画质")
                 }
             }
         }
@@ -1277,9 +1277,9 @@ private fun YoutubeMediaSummary(media: MediaMetadata) {
                 val duration = media.durationSeconds?.let(::durationLabel) ?: "时长未知"
                 val extractor = media.extractorKey ?: media.extractor
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    AssistChip(onClick = {}, label = { Text(extractor) })
-                    AssistChip(onClick = {}, label = { Text(duration) })
-                    AssistChip(onClick = {}, label = { Text("${media.formats.size} 种格式") })
+                    MediaMetaTag(extractor)
+                    MediaMetaTag(duration)
+                    MediaMetaTag("${media.formats.size} 种格式")
                 }
                 if (media.subtitles.isNotEmpty()) {
                     Text("检测到 ${media.subtitles.size} 种字幕语言",
@@ -1288,6 +1288,14 @@ private fun YoutubeMediaSummary(media: MediaMetadata) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MediaMetaTag(label: String) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Text(label, Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
