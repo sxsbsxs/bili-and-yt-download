@@ -204,14 +204,14 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             IconButton(onClick = { if (page != null) page = null else onBack() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineMedium)
+            Text(page?.title ?: "设置", style = MaterialTheme.typography.titleLarge)
         }
 
         Column(
@@ -236,11 +236,6 @@ fun SettingsScreen(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
                     )
-                )
-                Text(
-                    "可搜索：代理、字幕、文件名、主题、并发和账号。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 val matches: (SettingsPage) -> Boolean = {
                     searchQuery.isBlank() ||
