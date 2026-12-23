@@ -821,6 +821,44 @@ private fun AppContent(
                         editingYoutubeCookieProfile = profile
                         subPage = SubPage.YOUTUBE_LOGIN
                     },
+                    onExportAllClipboard = {
+                        runAction {
+                            val cookieText = withContext(Dispatchers.IO) {
+                                val merged = youtubeCookieProfiles.flatMap { profile ->
+                                    NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
+                                }.distinctBy { Triple(it.domain, it.path, it.name) }
+                                NetscapeCookieCodec.serialize(merged)
+                            }
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("cookies.txt", cookieText))
+                            message = "全部 Cookie 已导出到剪贴板。请注意剪贴板隐私。"
+                        }
+                    },
+                    onExportAllFile = {
+                        runAction {
+                            val file = withContext(Dispatchers.IO) {
+                                val merged = youtubeCookieProfiles.flatMap { profile ->
+                                    NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
+                                }.distinctBy { Triple(it.domain, it.path, it.name) }
+                                File(context.cacheDir, "shared").apply { mkdirs() }
+                                File(context.cacheDir, "shared/all-cookies.txt").apply {
+                                    writeText(NetscapeCookieCodec.serialize(merged))
+                                }
+                            }
+                            val uri = FileProvider.getUriForFile(
+                                context, context.packageName + ".fileprovider", file
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "导出全部 Cookie"))
+                            message = "已准备全部 Cookie 文件。请只分享给可信任的应用或设备。"
+                        }
+                    },
                     cookiesEnabled = youtubeSettings.useCookies,
                     onCookiesEnabledChange = { enabled ->
                         onYoutubeSettingsChange(youtubeSettings.copy(useCookies = enabled))

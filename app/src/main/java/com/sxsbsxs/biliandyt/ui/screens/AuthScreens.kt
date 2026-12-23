@@ -442,6 +442,8 @@ fun YoutubeCookieProfilesScreen(
     onCopy: (String) -> Unit,
     onExport: (String) -> Unit,
     onEdit: (com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary) -> Unit = {},
+    onExportAllClipboard: () -> Unit = {},
+    onExportAllFile: () -> Unit = {},
     cookiesEnabled: Boolean = true,
     onCookiesEnabledChange: (Boolean) -> Unit = {},
     onDeleteAll: () -> Unit = {}
@@ -450,6 +452,7 @@ fun YoutubeCookieProfilesScreen(
         mutableStateOf<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary?>(null)
     }
     var expandedProfileId by remember { mutableStateOf<String?>(null) }
+    var expandedManageMenu by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -468,10 +471,30 @@ fun YoutubeCookieProfilesScreen(
                 )
             }
             if (profiles.isNotEmpty()) {
-                TextButton(onClick = onDeleteAll) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("清空")
+                Box {
+                    IconButton(onClick = { expandedManageMenu = true }) {
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "Cookie 管理菜单")
+                    }
+                    DropdownMenu(
+                        expanded = expandedManageMenu,
+                        onDismissRequest = { expandedManageMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("导出全部到剪贴板") },
+                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                            onClick = { expandedManageMenu = false; onExportAllClipboard() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("导出全部为文件") },
+                            leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null) },
+                            onClick = { expandedManageMenu = false; onExportAllFile() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("删除全部配置") },
+                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                            onClick = { expandedManageMenu = false; onDeleteAll() }
+                        )
+                    }
                 }
             }
         }
