@@ -294,11 +294,97 @@ fun FormatSelectionScreen(
     }
     val selectedBiliQuality = biliMedia?.qualities?.firstOrNull { it.qn == selectedBiliQn }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Scaffold(
+        bottomBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp
+            ) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    when {
+                        playlist != null -> PrimaryButton(
+                            "加入 " + selectedPlaylistEntries.size + " 条任务",
+                            { onEnqueueYoutubePlaylist(selectedPlaylistEntries, selectedQuality) },
+                            Modifier.fillMaxWidth(),
+                            enabled = !probingPlaylist && selectedPlaylistEntries.isNotEmpty()
+                        )
+                        links.size > 1 -> PrimaryButton(
+                            "加入 " + selectedBatchUrls.size + " 条任务",
+                            {
+                                onEnqueueBatch(
+                                    selectedBatchUrls.toList(),
+                                    YtDlpBatchSelection.successfulFor(selectedBatchUrls, batchResults)
+                                )
+                            },
+                            Modifier.fillMaxWidth(),
+                            enabled = !probingBatch && selectedBatchUrls.isNotEmpty()
+                        )
+                        biliCollectionUrl != null -> PrimaryButton(
+                            "加入 " + selectedBiliCollectionEntries.size + " 条下载任务",
+                            {
+                                onEnqueueBilibiliCollection(
+                                    selectedBiliCollectionEntries,
+                                    selectedQuality,
+                                    biliCollection?.uploader
+                                )
+                            },
+                            Modifier.fillMaxWidth(),
+                            enabled = !probingBiliCollection && selectedBiliCollectionEntries.isNotEmpty()
+                        )
+                        biliVideoUrl != null -> PrimaryButton(
+                            "加入 " + selectedBiliPages.size + " 个分P · 自动最高画质",
+                            {
+                                val urls = biliMedia?.let { info ->
+                                    selectedBiliPages.sorted().map { buildBiliPageUrl(info.webpageUrl, it) }
+                                }.orEmpty()
+                                onDownloadBilibili(urls, selectedBiliQn.toString(), requireNotNull(biliMedia))
+                            },
+                            Modifier.fillMaxWidth(),
+                            enabled = !probingBiliMedia && selectedBiliPages.isNotEmpty() && selectedBiliQn > 0
+                        )
+                        (playlistUrl != null || searchQuery != null) && (probingPlaylist || playlistError != null) -> PrimaryButton(
+                            when {
+                                probingPlaylist && searchQuery != null -> "正在搜索…"
+                                probingPlaylist -> "正在解析播放列表…"
+                                searchQuery != null -> "搜索失败"
+                                else -> "播放列表解析失败"
+                            },
+                            {},
+                            Modifier.fillMaxWidth(),
+                            enabled = false
+                        )
+                        else -> PrimaryButton(
+                            if (probeUrl != null || genericVideoUrl != null) {
+                                val formatLabel = if (selectedSelector == null) {
+                                    "自动最佳画质"
+                                } else {
+                                    visibleChoices.firstOrNull { it.selector == selectedSelector }?.displayName ?: "手动格式"
+                                }
+                                "加入下载队列 · " + formatLabel
+                            } else if (links.size > 1) {
+                                "加入 " + links.size + " 条任务"
+                            } else {
+                                "开始下载 · 自动最高画质"
+                            },
+                            { onDownload(defaultQuality, selectedSelector, media) },
+                            Modifier.fillMaxWidth(),
+                            enabled = links.isNotEmpty() && !probingVideo &&
+                                (media != null || (links.size > 1 && probeUrl == null))
+                        )
+                    }
+                }
+            }
+        }
+    ) { contentPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(contentPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIconButton("‹", "返回", onBack)
@@ -805,77 +891,7 @@ fun FormatSelectionScreen(
             }
         }
 
-        item {
-            when {
-                playlist != null -> PrimaryButton(
-                    "加入 ${selectedPlaylistEntries.size} 条任务",
-                    { onEnqueueYoutubePlaylist(selectedPlaylistEntries, selectedQuality) },
-                    Modifier.fillMaxWidth(),
-                    enabled = !probingPlaylist && selectedPlaylistEntries.isNotEmpty()
-                )
-                links.size > 1 -> PrimaryButton(
-                    "加入 ${selectedBatchUrls.size} 条任务",
-                    {
-                        onEnqueueBatch(
-                            selectedBatchUrls.toList(),
-                            YtDlpBatchSelection.successfulFor(selectedBatchUrls, batchResults)
-                        )
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = !probingBatch && selectedBatchUrls.isNotEmpty()
-                )
-                biliCollectionUrl != null -> PrimaryButton(
-                    "加入 ${selectedBiliCollectionEntries.size} 条下载任务",
-                    {
-                        onEnqueueBilibiliCollection(
-                            selectedBiliCollectionEntries,
-                            selectedQuality,
-                            biliCollection?.uploader
-                        )
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = !probingBiliCollection && selectedBiliCollectionEntries.isNotEmpty()
-                )
-                biliVideoUrl != null -> PrimaryButton(
-                    "加入 ${selectedBiliPages.size} 个分P · 自动最高画质",
-                    {
-                        val urls = biliMedia?.let { info ->
-                            selectedBiliPages.sorted().map { buildBiliPageUrl(info.webpageUrl, it) }
-                        }.orEmpty()
-                        onDownloadBilibili(urls, selectedBiliQn.toString(), requireNotNull(biliMedia))
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = !probingBiliMedia && selectedBiliPages.isNotEmpty() && selectedBiliQn > 0
-                )
-                (playlistUrl != null || searchQuery != null) && (probingPlaylist || playlistError != null) -> PrimaryButton(
-                    when {
-                        probingPlaylist && searchQuery != null -> "正在搜索…"
-                        probingPlaylist -> "正在解析播放列表…"
-                        searchQuery != null -> "搜索失败"
-                        else -> "播放列表解析失败"
-                    },
-                    {},
-                    Modifier.fillMaxWidth(),
-                    enabled = false
-                )
-                else -> PrimaryButton(
-                    if (probeUrl != null || genericVideoUrl != null) {
-                        val formatLabel = if (selectedSelector == null) {
-                            "自动最佳画质"
-                        } else {
-                            visibleChoices.firstOrNull { it.selector == selectedSelector }?.displayName ?: "手动格式"
-                        }
-                        "加入下载队列 · $formatLabel"
-                    } else if (links.size > 1) "加入 ${links.size} 条任务"
-                    else "开始下载 · 自动最高画质",
-                    {
-                        onDownload(defaultQuality, selectedSelector, media)
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = links.isNotEmpty() && !probingVideo &&
-                        (media != null || (links.size > 1 && probeUrl == null))
-                )
-            }
+
         }
     }
 }
