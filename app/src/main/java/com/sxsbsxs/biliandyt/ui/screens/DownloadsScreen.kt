@@ -36,7 +36,7 @@ fun DownloadsScreen(
     var section by remember { mutableStateOf(DownloadSection.ACTIVE) }
     var query by remember { mutableStateOf("") }
     val activeAll = remember(tasks) {
-        tasks.filter { it.status !in setOf(DownloadStatus.COMPLETED, DownloadStatus.CANCELLED) }
+        tasks.filter { it.status != DownloadStatus.COMPLETED }
             .sortedByDescending { it.updatedAt }
     }
     val completedAll = remember(tasks) {
@@ -92,7 +92,7 @@ fun DownloadsScreen(
                     selected = section == DownloadSection.ACTIVE,
                     onClick = { section = DownloadSection.ACTIVE },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                ) { Text("进行中  ${activeAll.size}") }
+                ) { Text("下载任务  ${activeAll.size}") }
                 SegmentedButton(
                     selected = section == DownloadSection.COMPLETED,
                     onClick = { section = DownloadSection.COMPLETED },
