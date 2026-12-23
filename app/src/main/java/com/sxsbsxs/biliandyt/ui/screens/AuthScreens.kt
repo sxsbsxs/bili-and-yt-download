@@ -212,6 +212,7 @@ fun YoutubeCookieLoginScreen(
     var saveError by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var desktopMode by remember { mutableStateOf(false) }
+    var advancedOptionsExpanded by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
 
@@ -228,51 +229,61 @@ fun YoutubeCookieLoginScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 18.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("网页登录", style = MaterialTheme.typography.titleLarge)
-                Text("登录后将凭证加密保存在本机", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text("网页登录", style = MaterialTheme.typography.titleLarge)
         }
-        OutlinedTextField(
-            value = profileName,
-            onValueChange = { profileName = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            label = { Text("配置名称") },
-            singleLine = true
+        Text(
+            "在下方网页完成登录，确认账号已登录后再保存状态。",
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        TextButton(
+            onClick = { advancedOptionsExpanded = !advancedOptionsExpanded },
+            modifier = Modifier.align(Alignment.Start).padding(start = 8.dp)
         ) {
+            Text(if (advancedOptionsExpanded) "收起高级选项" else "高级选项")
+        }
+        if (advancedOptionsExpanded) {
             OutlinedTextField(
-                value = sourceUrl,
-                onValueChange = { sourceUrl = it },
-                modifier = Modifier.weight(1f),
-                label = { Text("登录 / Cookie 来源网址") },
+                value = profileName,
+                onValueChange = { profileName = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                label = { Text("账号配置名称") },
                 singleLine = true
             )
-            IconButton(onClick = {
-                runCatching {
-                    YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
-                }.onSuccess { uri ->
-                    val normalized = uri.toString()
-                    sourceUrl = normalized
-                    loadedUrl = normalized
-                    webView?.loadUrl(normalized)
-                    pageStatus = "正在打开 $normalized"
-                    saveError = null
-                }.onFailure {
-                    saveError = it.message ?: "网址无效。"
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = sourceUrl,
+                    onValueChange = { sourceUrl = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("登录网址") },
+                    singleLine = true
+                )
+                IconButton(onClick = {
+                    runCatching {
+                        YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
+                    }.onSuccess { uri ->
+                        val normalized = uri.toString()
+                        sourceUrl = normalized
+                        loadedUrl = normalized
+                        webView?.loadUrl(normalized)
+                        pageStatus = "正在打开 $normalized"
+                        saveError = null
+                    }.onFailure {
+                        saveError = it.message ?: "网址无效。"
+                    }
+                }) {
+                    Icon(Icons.Outlined.OpenInNew, contentDescription = "打开网址")
                 }
-            }) {
-                Icon(Icons.Outlined.OpenInNew, contentDescription = "打开网址")
             }
         }
         Row(
