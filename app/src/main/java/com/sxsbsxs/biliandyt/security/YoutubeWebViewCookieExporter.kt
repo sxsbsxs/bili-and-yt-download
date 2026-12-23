@@ -87,8 +87,8 @@ object YoutubeWebViewCookieExporter {
     }
 
     internal fun cookieDomainForHost(host: String): String = when (host.lowercase()) {
-        "www.youtube.com", "youtube.com", "m.youtube.com", "music.youtube.com",
-        "accounts.google.com", "google.com", "www.google.com" -> host.lowercase()
+        "www.youtube.com", "youtube.com", "m.youtube.com", "music.youtube.com" -> ".youtube.com"
+        "accounts.google.com", "google.com", "www.google.com" -> ".google.com"
         "googlevideo.com" -> ".googlevideo.com"
         else -> throw IllegalArgumentException("Unsupported YouTube cookie host")
     }
@@ -183,7 +183,10 @@ object YoutubeWebViewCookieExporter {
     }
 
     private fun parseCookieHeader(header: String, domain: String): List<NetscapeCookie> {
-        val expiry = System.currentTimeMillis() / 1000L + 365L * 24 * 60 * 60
+        // CookieManager exposes name/value only, not Max-Age/Expires. Do not
+        // invent a one-year lifetime for session cookies; encode them as session
+        // cookies and let the server decide whether the credential is still valid.
+        val expiry = 0L
         return header.split(';').mapNotNull { pair ->
             val index = pair.indexOf('=')
             if (index <= 0) return@mapNotNull null
