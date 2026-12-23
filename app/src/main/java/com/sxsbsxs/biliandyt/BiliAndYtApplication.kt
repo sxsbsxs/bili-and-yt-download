@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt
 
 import android.app.Application
+import android.os.Build
 import android.util.Log
 import androidx.work.Configuration
 import com.sxsbsxs.biliandyt.engine.DownloadEngineRegistry
@@ -23,6 +24,13 @@ class BiliAndYtApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The dedicated WebView process must initialize its data-directory suffix
+        // before any WebView/Chromium runtime is touched. Keep download engines,
+        // Python and token services in the default app process only.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            Application.getProcessName().endsWith(":incognito_process")
+        ) return
+
         val cookieVault = CookieVault(this)
         DownloadEngineRegistry.register(BiliDownloadEngine(this, cookieVault))
         runCatching { YtDlp.init(this) }
