@@ -101,10 +101,10 @@ fun FormatSelectionScreen(
     var probeError by remember(probeUrl, genericYtDlpUrl) { mutableStateOf<String?>(null) }
     var probingVideo by remember(probeUrl, genericYtDlpUrl) { mutableStateOf(probeUrl != null) }
     var videoProbeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
-    var selectedSelector by remember(probeUrl) { mutableStateOf<String?>(null) }
-    var selectedHeight by remember(probeUrl) { mutableStateOf<Int?>(null) }
-    var formatSort by remember(probeUrl) { mutableStateOf("quality") }
-    var formatSortExpanded by remember(probeUrl) { mutableStateOf(false) }
+    var selectedSelector by remember(probeUrl, genericYtDlpUrl) { mutableStateOf<String?>(null) }
+    var selectedHeight by remember(probeUrl, genericYtDlpUrl) { mutableStateOf<Int?>(null) }
+    var formatSort by remember(probeUrl, genericYtDlpUrl) { mutableStateOf("quality") }
+    var formatSortExpanded by remember(probeUrl, genericYtDlpUrl) { mutableStateOf(false) }
 
     var playlist by remember(playlistUrl, searchQuery) { mutableStateOf<YtDlpPlaylistInfo?>(null) }
     var playlistError by remember(playlistUrl, searchQuery) { mutableStateOf<String?>(null) }
