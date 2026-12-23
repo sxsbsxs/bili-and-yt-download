@@ -1,5 +1,7 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.webkit.CookieManager
@@ -8,6 +10,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebSettings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -233,6 +237,19 @@ fun YoutubeCookieLoginScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var incognitoMode by remember { mutableStateOf(false) }
+    val incognitoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cookieText = result.data?.getStringExtra(YoutubeIncognitoCookieActivity.EXTRA_COOKIE_TEXT)
+        if (result.resultCode == Activity.RESULT_OK && !cookieText.isNullOrBlank()) {
+            onSave(profileName.trim(), sourceUrl.trim(), cookieText, initialProfile?.id)
+        } else {
+            result.data?.getStringExtra(YoutubeIncognitoCookieActivity.EXTRA_ERROR)?.let {
+                saveError = it
+            }
+        }
+    }
     var profileName by remember(initialProfile?.id) { mutableStateOf(initialProfile?.name ?: "主账号") }
     var sourceUrl by remember(initialProfile?.id) { mutableStateOf(initialProfile?.sourceUrl ?: "https://www.youtube.com/") }
     var pageStatus by remember { mutableStateOf("请在下方网页完成账号登录。") }
@@ -365,6 +382,27 @@ fun YoutubeCookieLoginScreen(
                 Text("刷新")
             }
         }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("无痕登录", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (android.os.Build.VERSION.SDK_INT >= 28)
+                        "使用独立 WebView 进程，不读取或清除普通登录 Cookie"
+                    else
+                        "当前 Android 版本不支持安全的独立 WebView 数据目录",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = incognitoMode,
+                enabled = android.os.Build.VERSION.SDK_INT >= 28,
+                onCheckedChange = { incognitoMode = it }
+            )
+        }
         AndroidView(
             factory = { viewContext ->
                 WebView(viewContext).apply {
@@ -427,16 +465,30 @@ fun YoutubeCookieLoginScreen(
                 Button(
                     enabled = !isSaving && profileName.isNotBlank(),
                     onClick = {
-                        val isYoutube = runCatching {
-                            YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
-                                .host.endsWith("youtube.com", ignoreCase = true)
-                        }.getOrDefault(false)
-                        if (isYoutube && !loadedUrl.contains("robots.txt", ignoreCase = true)) {
-                            pendingCookieSave = true
-                            pageStatus = "正在刷新 YouTube 登录会话…"
-                            webView?.loadUrl("https://www.youtube.com/robots.txt")
+                        if (incognitoMode) {
+                            runCatching {
+                                val normalized = YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
+                                require(normalized.host.endsWith("youtube.com", true) ||
+                                    normalized.host.endsWith("google.com", true)) {
+                                    "无痕 Cookie 登录仅支持 Google / YouTube 网站。"
+                                }
+                                val intent = Intent(context, YoutubeIncognitoCookieActivity::class.java)
+                                    .putExtra(YoutubeIncognitoCookieActivity.EXTRA_URL, normalized.toString())
+                                    .putExtra(YoutubeIncognitoCookieActivity.EXTRA_DESKTOP, desktopMode)
+                                incognitoLauncher.launch(intent)
+                            }.onFailure { saveError = it.message ?: "无法启动无痕网页登录。" }
                         } else {
-                            saveCurrentCookies()
+                            val isYoutube = runCatching {
+                                YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
+                                    .host.endsWith("youtube.com", ignoreCase = true)
+                            }.getOrDefault(false)
+                            if (isYoutube && !loadedUrl.contains("robots.txt", ignoreCase = true)) {
+                                pendingCookieSave = true
+                                pageStatus = "正在刷新 YouTube 登录会话…"
+                                webView?.loadUrl("https://www.youtube.com/robots.txt")
+                            } else {
+                                saveCurrentCookies()
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f)
