@@ -43,13 +43,14 @@ object YoutubeWebViewCookieExporter {
     fun export(
         context: Context,
         url: String = "https://www.youtube.com/",
-        manager: CookieManager = CookieManager.getInstance()
+        manager: CookieManager = CookieManager.getInstance(),
+        dataDirectorySuffix: String? = null
     ): String {
         manager.flush()
         val target = normalizeTargetUrl(url)
         val cookies = LinkedHashMap<Triple<String, String, String>, NetscapeCookie>()
 
-        runCatching { readChromiumCookieDatabase(context, target.host) }
+        runCatching { readChromiumCookieDatabase(context, target.host, dataDirectorySuffix) }
             .getOrDefault(emptyList())
             .forEach { cookie ->
                 cookies[cookieIdentity(cookie)] = cookie
@@ -105,17 +106,35 @@ object YoutubeWebViewCookieExporter {
         return value
     }
 
-    private fun readChromiumCookieDatabase(context: Context, targetHost: String): List<NetscapeCookie> {
+    private fun readChromiumCookieDatabase(
+        context: Context,
+        targetHost: String,
+        dataDirectorySuffix: String? = null
+    ): List<NetscapeCookie> {
         val root = File(context.applicationInfo.dataDir)
-        val databaseFile = sequenceOf(
-            File(root, "app_webview/Default/Cookies"),
-            File(root, "app_webview/Cookies"),
-            File(root, "app_webview/Default/Network/Cookies")
-        ).firstOrNull { it.isFile } ?: runCatching {
-            root.walkTopDown().maxDepth(7).firstOrNull {
-                it.isFile && it.name == "Cookies" && !it.path.contains("incognito_store")
-            }
-        }.getOrNull() ?: return emptyList()
+        val databaseCandidates = if (dataDirectorySuffix.isNullOrBlank()) {
+            sequenceOf(
+                File(root, "app_webview/Default/Cookies"),
+                File(root, "app_webview/Cookies"),
+                File(root, "app_webview/Default/Network/Cookies")
+            )
+        } else {
+            // Never fall back to the default WebView profile when exporting
+            // private-session cookies: that would mix the user's normal account.
+            val isolatedRoot = File(root, "app_webview_$dataDirectorySuffix")
+            sequenceOf(
+                File(isolatedRoot, "Default/Cookies"),
+                File(isolatedRoot, "Cookies"),
+                File(isolatedRoot, "Default/Network/Cookies")
+            )
+        }
+        val databaseFile = databaseCandidates.firstOrNull { it.isFile }
+            ?: if (dataDirectorySuffix.isNullOrBlank()) runCatching {
+                root.walkTopDown().maxDepth(7).firstOrNull {
+                    it.isFile && it.name == "Cookies" && !it.path.contains("incognito_store")
+                }
+            }.getOrNull() else null
+            ?: return emptyList()
 
         val suffixes = linkedSetOf(
             "youtube.com",
