@@ -147,7 +147,12 @@ class YoutubeIncognitoCookieActivity : Activity() {
         saveButton.isEnabled = false
         runCatching {
             CookieManager.getInstance().flush()
-            YoutubeWebViewCookieExporter.export(\n                context = this,\n                url = targetUrl,\n                manager = CookieManager.getInstance(),\n                dataDirectorySuffix = COOKIE_WEBVIEW_SUFFIX\n            )
+            YoutubeWebViewCookieExporter.export(
+                context = this,
+                url = targetUrl,
+                manager = CookieManager.getInstance(),
+                dataDirectorySuffix = COOKIE_WEBVIEW_SUFFIX
+            )
         }.onSuccess { cookieText ->
             setResult(RESULT_OK, intent.putExtra(EXTRA_COOKIE_TEXT, cookieText))
             finish()
