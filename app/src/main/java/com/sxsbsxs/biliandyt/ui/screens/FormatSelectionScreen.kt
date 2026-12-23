@@ -103,6 +103,8 @@ fun FormatSelectionScreen(
     var videoProbeAttempt by remember(probeUrl) { mutableIntStateOf(0) }
     var selectedSelector by remember(probeUrl) { mutableStateOf<String?>(null) }
     var selectedHeight by remember(probeUrl) { mutableStateOf<Int?>(null) }
+    var formatSort by remember(probeUrl) { mutableStateOf("quality") }
+    var formatSortExpanded by remember(probeUrl) { mutableStateOf(false) }
 
     var playlist by remember(playlistUrl, searchQuery) { mutableStateOf<YtDlpPlaylistInfo?>(null) }
     var playlistError by remember(playlistUrl, searchQuery) { mutableStateOf<String?>(null) }
@@ -258,9 +260,25 @@ fun FormatSelectionScreen(
     val resolutionOptions = remember(visibleChoices) {
         visibleChoices.mapNotNull { it.primaryFormat.height }.distinct().sortedDescending()
     }
-    val filteredChoices = remember(visibleChoices, selectedHeight) {
-        if (selectedHeight == null) visibleChoices
+    val filteredChoices = remember(visibleChoices, selectedHeight, formatSort) {
+        val filtered = if (selectedHeight == null) visibleChoices
         else visibleChoices.filter { it.primaryFormat.height == selectedHeight }
+        when (formatSort) {
+            "size" -> filtered.sortedByDescending { it.primaryFormat.fileSize ?: -1L }
+            "container" -> filtered.sortedBy { it.primaryFormat.extension.lowercase() }
+            "codec" -> filtered.sortedBy {
+                (it.primaryFormat.videoCodec.orEmpty() + " " + it.primaryFormat.audioCodec.orEmpty()).lowercase()
+            }
+            "id" -> filtered.sortedBy { it.primaryFormat.id }
+            else -> filtered
+        }
+    }
+    val formatSortLabel = when (formatSort) {
+        "size" -> "文件大小"
+        "container" -> "容器"
+        "codec" -> "编码"
+        "id" -> "格式 ID"
+        else -> "画质优先"
     }
     LaunchedEffect(downloadSettings.downloadMode) {
         // A format selected for video must never silently survive an audio-only
@@ -719,10 +737,44 @@ fun FormatSelectionScreen(
                             }
                         }
                         if (filteredChoices.isNotEmpty()) {
-                            Text(
-                                "手动选择 · ${filteredChoices.size} 种可用格式",
-                                style = MaterialTheme.typography.titleSmall
-                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "手动选择 · ${filteredChoices.size} 种格式",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Box {
+                                    TextButton(
+                                        onClick = { formatSortExpanded = true },
+                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    ) {
+                                        Text("排序：$formatSortLabel")
+                                    }
+                                    DropdownMenu(
+                                        expanded = formatSortExpanded,
+                                        onDismissRequest = { formatSortExpanded = false }
+                                    ) {
+                                        listOf(
+                                            "quality" to "画质优先",
+                                            "size" to "文件大小",
+                                            "container" to "容器",
+                                            "codec" to "编码",
+                                            "id" to "格式 ID"
+                                        ).forEach { (value, label) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                onClick = {
+                                                    formatSort = value
+                                                    formatSortExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             filteredChoices.forEach { choice ->
                                 YoutubeFormatRow(
                                     choice = choice,
