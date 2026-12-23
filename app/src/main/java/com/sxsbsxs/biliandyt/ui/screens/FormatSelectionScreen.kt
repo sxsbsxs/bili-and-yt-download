@@ -712,7 +712,7 @@ fun FormatSelectionScreen(
                                 items(resolutionOptions) { height ->
                                     FilterChip(
                                         selected = selectedHeight == height,
-                                        onClick = { selectedHeight = height },
+                                        onClick = { selectedHeight = height; selectedSelector = null },
                                         label = { Text(height.toString() + "P") }
                                     )
                                 }
@@ -817,7 +817,7 @@ fun FormatSelectionScreen(
                     } else if (links.size > 1) "加入 ${links.size} 条任务"
                     else "开始下载 · 自动最高画质",
                     {
-                        onDownload("BEST", selectedSelector, media)
+                        onDownload(defaultQuality, selectedSelector, media)
                     },
                     Modifier.fillMaxWidth(),
                     enabled = links.isNotEmpty() && !probingVideo &&
