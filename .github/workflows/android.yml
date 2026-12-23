@@ -53,8 +53,15 @@ jobs:
         run: bash tools/prepare-ytdlp-runtime.sh
       - name: Test yt-dlp extractor argument parsing
         run: python3 tools/test-ytdlp-runner-patch.py
-      - name: Verify Android project
-        run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - name: Run Android Lint
+        if: always() && !cancelled()
+        run: gradle --no-daemon :app:lintDebug
+      - name: Run unit tests
+        if: always() && !cancelled()
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Assemble debug APKs
+        if: always() && !cancelled()
+        run: gradle --no-daemon :app:assembleDebug
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,12 +74,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: Upload debug APKs
-        if: success()
+        if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: media-downloader-debug-apks
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
   release:
