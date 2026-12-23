@@ -39,7 +39,7 @@ This repository is an actively developed alpha. Site APIs, account permissions, 
 | Thumbnails and sidecars | Source thumbnails, info/description files, subtitles and lyrics are published beside completed media in the selected output location |
 | Bilibili danmaku | Save original XML or convert to ASS; optional FFmpeg burn-in; subtitle JSON can be kept or converted to SRT/ASS |
 | Output storage | Android 10+ defaults to public `Download/BiliAndYtDownload` through MediaStore; SAF can select another public folder; Android 9 and earlier retain app-specific storage |
-| UI | Home, queue, completed and settings tabs; batch-link preview; pause/resume/retry/cancel and completed-file actions |
+| UI | Two primary destinations (Home and Downloads); settings opened from the top app bar; compact multi-link intake; recent tasks; separate task/completed views; pause/resume/retry/cancel and completed-file actions |
 
 ## Known limitations
 
@@ -115,7 +115,7 @@ gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
 
 GitHub Actions installs the required NDK and performs both preparation steps automatically for verification and release builds. The repository stores the source/build scripts, not precompiled QuickJS binaries or the rebuilt AAR.
 
-GitHub Actions runs lint, unit tests and a debug APK build. The release workflow additionally runs release lint and creates signed ABI-specific and universal APKs when a `v*` tag is pushed. A downloadable APK should be treated as valid only after its workflow completes successfully.
+GitHub Actions runs lint, unit tests and a debug APK build as independent steps so one failure does not suppress the remaining diagnostics or a usable debug artifact. The release workflow additionally runs release lint and creates signed ABI-specific and universal APKs when a `v*` tag is pushed. A downloadable APK should be treated as valid only after its workflow completes successfully.
 
 ## Compliance
 
