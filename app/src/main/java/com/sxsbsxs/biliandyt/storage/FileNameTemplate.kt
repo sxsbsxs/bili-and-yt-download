@@ -72,9 +72,15 @@ object FileNameTemplate {
     ): String {
         val bili = bilibiliTemplate.trim()
         val mixed = bilibiliMixedTemplate.trim()
-        val legacyYtDlpDefault = "%(uploader).30B_%(title).120B"
-        val biliDefaults = setOf("", "{title}", "视频-{视频标题}-{分P标题}", legacyYtDlpDefault)
-        val mixedDefaults = setOf("", "{title}", "{视频标题}-{分P标题}", legacyYtDlpDefault)
+        // Both the pre-migration and current normalized forms have been used
+        // as the app's implicit default. Neither should override an imported
+        // YouTube filename template.
+        val legacyYtDlpDefaults = setOf(
+            "%(uploader).30B_%(title).120B",
+            "%(uploader).80B_%(title).150B"
+        )
+        val biliDefaults = setOf("", "{title}", "视频-{视频标题}-{分P标题}") + legacyYtDlpDefaults
+        val mixedDefaults = setOf("", "{title}", "{视频标题}-{分P标题}") + legacyYtDlpDefaults
 
         // The current app initializes both site-specific editors to {title}.
         // Treat that value as a default, not as a deliberate Bilibili override,
