@@ -25,5 +25,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BiliAndYtDownload"
+rootProject.name = "MediaDownloader"
 include(":app")
