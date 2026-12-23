@@ -95,7 +95,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 val legacyCookie = runCatching { cookieVault.read(CookieAccount.YOUTUBE) }.getOrNull()
                 if (!legacyCookie.isNullOrBlank() && NetscapeCookieCodec.parse(legacyCookie).isNotEmpty()) {
                     youtubeCookieProfileStore.saveProfile(
-                        name = "旧版 YouTube Cookie",
+                        name = "旧版网页登录 Cookie",
                         sourceUrl = "https://www.youtube.com/",
                         cookieText = legacyCookie,
                         enabled = true
@@ -392,7 +392,7 @@ private fun AppContent(
                 biliAccountFace = null
                 withContext(Dispatchers.IO) { cookieVault.clear(CookieAccount.BILIBILI) }
                 onBiliCookieSavedChange(false)
-                message = "Bilibili 登录状态已失效，请重新扫码登录。"
+                message = "网站授权状态已失效，请重新授权。"
             }
         }
     }
@@ -436,7 +436,7 @@ private fun AppContent(
                 }
                 withContext(Dispatchers.IO) {
                     youtubeCookieProfileStore.saveProfile(
-                        name = "导入的 YouTube Cookie",
+                        name = "导入的网页登录 Cookie",
                         sourceUrl = "https://www.youtube.com/",
                         cookieText = cookieText,
                         enabled = true
@@ -445,7 +445,7 @@ private fun AppContent(
                     youtubeCookieProfileStore.listProfiles()
                 }.also(onYoutubeCookieProfilesChange)
                 onYoutubeCookieSavedChange(true)
-                message = "YouTube Cookie 已加密导入为新配置。"
+                message = "网页登录 Cookie 已加密导入为新配置。"
             }
         }
     }
@@ -540,7 +540,7 @@ private fun AppContent(
                                 onBiliCookieSavedChange(false)
                                 biliAccountName = null
                                 biliAccountFace = null
-                                message = "Bilibili 登录凭证已清除。"
+                                message = "网页登录凭证已清除。"
                             }
                         },
                         onClearYoutubeCookie = {
@@ -554,7 +554,7 @@ private fun AppContent(
                                 CookieManager.getInstance().flush()
                                 android.webkit.WebStorage.getInstance().deleteAllData()
                                 onYoutubeCookieSavedChange(false)
-                                message = "YouTube Cookie 配置和本机 WebView 登录状态已清除。"
+                                message = "网页登录 Cookie 配置和本机浏览器登录状态已清除。"
                             }
                         },
                         onCleanupTemporaryFiles = {
@@ -612,7 +612,7 @@ private fun AppContent(
                             pendingInput = ""
                             subPage = SubPage.NONE
                             selectedTab = MainTab.DOWNLOADS
-                            message = "已将 ${added.size} 个B站分P加入下载队列。"
+                            message = "已将 ${added.size} 个视频分段加入下载队列。"
                         }
                     },
                     onEnqueueBilibiliCollection = { entries, quality, uploader ->
@@ -622,7 +622,7 @@ private fun AppContent(
                             pendingInput = ""
                             subPage = SubPage.NONE
                             selectedTab = MainTab.DOWNLOADS
-                            message = "已将 ${added.size} 条B站合集视频加入下载队列。"
+                            message = "已将 ${added.size} 条列表视频加入下载队列。"
                         }
                     },
                     onDownload = { quality, formatSelector, mediaMetadata ->
@@ -656,7 +656,7 @@ private fun AppContent(
                             biliAccountName = profile?.name
                             biliAccountFace = profile?.faceUrl
                             subPage = SubPage.NONE
-                            message = "Bilibili 登录成功，凭证已加密保存在本机。"
+                            message = "网页登录成功，凭证已加密保存在本机。"
                         }
                     }
                 )
@@ -677,7 +677,7 @@ private fun AppContent(
                             }
                             onYoutubeCookieProfilesChange(profiles)
                             subPage = SubPage.YOUTUBE_COOKIES
-                            message = "YouTube Cookie 配置已加密保存，并可用于解析和下载。"
+                            message = "网页登录 Cookie 已加密保存，并可用于解析和下载。"
                         }
                     }
                 )
@@ -742,7 +742,7 @@ private fun AppContent(
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                                 as android.content.ClipboardManager
                             clipboard.setPrimaryClip(
-                                android.content.ClipData.newPlainText("YouTube cookies.txt", cookieText)
+                                android.content.ClipData.newPlainText("网页登录 cookies.txt", cookieText)
                             )
                             message = "Cookie 已复制到剪贴板。复制后请注意剪贴板隐私。"
                         }
@@ -770,7 +770,7 @@ private fun AppContent(
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
                             }
-                            context.startActivity(Intent.createChooser(intent, "导出 YouTube Cookie"))
+                            context.startActivity(Intent.createChooser(intent, "导出网页登录 Cookie"))
                             message = "已准备 Cookie 文件分享。请只分享给可信任的应用或设备。"
                         }
                     }
