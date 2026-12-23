@@ -293,7 +293,7 @@ fun DownloadsScreen(
                         task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
                         style = MaterialTheme.typography.titleMedium
                     )
-                    TaskDetailLine("任务状态", task.status.name)
+                    TaskDetailLine("任务状态", detailStatusLabel(task.status))
                     TaskDetailLine("来源链接", task.sourceUrl)
                     if (task.normalizedUrl != task.sourceUrl) {
                         TaskDetailLine("规范化链接", task.normalizedUrl)
@@ -310,10 +310,11 @@ fun DownloadsScreen(
                     task.quality?.let { TaskDetailLine("画质", it) }
                     task.format?.let { TaskDetailLine("格式", it) }
                     task.codec?.let { TaskDetailLine("编码", it) }
-                    TaskDetailLine("已接收", task.downloadedBytes.toString() + " B")
+                    TaskDetailLine("已接收", detailBytes(task.downloadedBytes))
                     task.totalBytes?.let {
-                        TaskDetailLine("总大小", it.toString() + " B")
+                        TaskDetailLine("总大小", detailBytes(it))
                     }
+                    TaskDetailLine("进度", task.progress.toInt().toString() + "%")
                     TaskDetailLine("创建时间", detailTime(task.createdAt))
                     TaskDetailLine("最近更新", detailTime(task.updatedAt))
                     task.errorMessage?.takeIf(String::isNotBlank)?.let {
@@ -341,3 +342,26 @@ private fun TaskDetailLine(label: String, value: String) {
 
 private fun detailTime(timestamp: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
+
+private fun detailStatusLabel(status: DownloadStatus): String = when (status) {
+    DownloadStatus.PENDING -> "等待处理"
+    DownloadStatus.FETCHING_INFO -> "正在解析"
+    DownloadStatus.READY -> "已就绪"
+    DownloadStatus.QUEUED -> "排队中"
+    DownloadStatus.DOWNLOADING -> "下载中"
+    DownloadStatus.PAUSED -> "已暂停"
+    DownloadStatus.MERGING -> "正在封装"
+    DownloadStatus.COMPLETED -> "已完成"
+    DownloadStatus.FAILED -> "失败"
+    DownloadStatus.CANCELLED -> "已取消"
+}
+
+private fun detailBytes(bytes: Long): String {
+    val value = bytes.coerceAtLeast(0L)
+    return when {
+        value >= (1L shl 30) -> "%.2f GB".format(value / (1L shl 30).toDouble())
+        value >= (1L shl 20) -> "%.1f MB".format(value / (1L shl 20).toDouble())
+        value >= (1L shl 10) -> "%.0f KB".format(value / (1L shl 10).toDouble())
+        else -> value.toString() + " B"
+    }
+}
