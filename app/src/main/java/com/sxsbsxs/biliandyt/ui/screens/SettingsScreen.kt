@@ -1877,7 +1877,7 @@ fun SettingsScreen(
                 },
                 confirmButton = { TextButton(onClick = { showThirdPartyLicenses = false }) { Text("关闭") } },
                 dismissButton = {
-                    TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/bili-and-yt-download/blob/fix/youtube-format-parse-settings-20261220/THIRD_PARTY_NOTICES.md") }) { Text("打开完整声明") }
+                    TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/video-downloader/blob/main/THIRD_PARTY_NOTICES.md") }) { Text("打开完整声明") }
                 }
             )
         }
