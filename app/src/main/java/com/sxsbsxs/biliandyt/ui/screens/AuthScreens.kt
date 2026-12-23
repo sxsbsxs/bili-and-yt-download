@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -400,7 +401,11 @@ fun YoutubeCookieLoginScreen(
             Switch(
                 checked = incognitoMode,
                 enabled = android.os.Build.VERSION.SDK_INT >= 28,
-                onCheckedChange = { enabled ->\n                    incognitoMode = enabled\n                    saveError = null\n                    pageStatus = if (enabled) "无痕模式已启用，点击下方按钮开始独立网页登录。" else "请在下方网页完成账号登录。"\n                }
+                onCheckedChange = { enabled ->
+                    incognitoMode = enabled
+                    saveError = null
+                    pageStatus = if (enabled) "无痕模式已启用，点击下方按钮开始独立网页登录。" else "请在下方网页完成账号登录。"
+                }
             )
         }
         if (!incognitoMode) {
