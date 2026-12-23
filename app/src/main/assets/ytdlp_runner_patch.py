@@ -64,6 +64,9 @@ def _patched_cli_to_opts(cli_flags):
         "--sub-langs": "subtitleslangs",
         "--download-archive": "download_archive",
         "--convert-subs": "convertsubtitles",
+        # The Android runner's reduced CLI map omits --cookies. Translate it
+        # explicitly or the saved login profile is silently ignored on download.
+        "--cookies": "cookiefile",
     }
 
     index = 0
