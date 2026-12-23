@@ -130,8 +130,10 @@ object YoutubeWebViewCookieExporter {
         }
         val databaseFile = databaseCandidates.firstOrNull { it.isFile }
             ?: if (dataDirectorySuffix.isNullOrBlank()) runCatching {
+                val normalWebViewRoot = File(root, "app_webview").canonicalPath + File.separator
                 root.walkTopDown().maxDepth(7).firstOrNull {
-                    it.isFile && it.name == "Cookies" && !it.path.contains("incognito_store")
+                    it.isFile && it.name == "Cookies" &&
+                        it.canonicalPath.startsWith(normalWebViewRoot)
                 }
             }.getOrNull() else null
             ?: return emptyList()
