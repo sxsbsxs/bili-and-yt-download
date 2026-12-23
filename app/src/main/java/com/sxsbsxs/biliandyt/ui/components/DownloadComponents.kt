@@ -232,7 +232,9 @@ fun DownloadQueueItem(
                         onPause != null -> AppIconButton("Ⅱ", "暂停", onPause, compact = true)
                         onResume != null -> AppIconButton("▶", "继续", onResume, compact = true)
                         onRetry != null -> AppIconButton("↻", "重试", onRetry, compact = true)
-                        onDetails != null -> AppIconButton("⋯", "详情", onDetails, compact = true)
+                    }
+                    if (onDetails != null) {
+                        AppIconButton("⋯", "详情", onDetails, compact = true)
                     }
                 }
             }
