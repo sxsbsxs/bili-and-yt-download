@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.engine.LinkInputParser
@@ -46,7 +47,7 @@ fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("粘贴媒体链接", style = MaterialTheme.typography.headlineSmall)
+                Text("添加下载", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "支持单条链接、分享文本和批量网址。",
                     style = MaterialTheme.typography.bodyMedium,
@@ -65,42 +66,27 @@ fun HomeScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = url,
-                            onValueChange = onUrlChange,
-                            modifier = Modifier.weight(1f).heightIn(min = 68.dp),
-                            placeholder = { Text("粘贴视频网址或分享内容") },
-                            minLines = 2,
-                            maxLines = 4,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            shape = MaterialTheme.shapes.large,
-                            trailingIcon = {
-                                if (url.isNotEmpty()) {
-                                    IconButton(onClick = { onUrlChange("") }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = "清空链接")
-                                    }
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = onUrlChange,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp, max = 132.dp),
+                        placeholder = { Text("粘贴视频网址或分享内容") },
+                        minLines = 1,
+                        maxLines = 3,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp
+                        ),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        shape = MaterialTheme.shapes.large,
+                        trailingIcon = {
+                            if (url.isNotEmpty()) {
+                                IconButton(onClick = { onUrlChange("") }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "清空链接")
                                 }
                             }
-                        )
-                        Button(
-                            onClick = onAdd,
-                            enabled = links.isNotEmpty(),
-                            modifier = Modifier.width(84.dp).height(56.dp),
-                            shape = MaterialTheme.shapes.large,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Outlined.Download, contentDescription = null)
-                                Text("解析", style = MaterialTheme.typography.labelMedium)
-                            }
                         }
-                    }
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -109,9 +95,9 @@ fun HomeScreen(
                         OutlinedButton(
                             onClick = { if (clipboardText.isNotBlank()) onUrlChange(clipboardText) },
                             enabled = clipboardText.isNotBlank(),
-                            modifier = Modifier.height(42.dp),
+                            modifier = Modifier.height(48.dp),
                             shape = MaterialTheme.shapes.large,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
                         ) {
                             Icon(Icons.Outlined.ContentPaste, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
@@ -136,7 +122,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("最近任务", style = MaterialTheme.typography.titleLarge)
-                if (recent.isNotEmpty()) TextButton(onClick = onShowDownloads) { Text("查看全部") }
+                if (recent.isNotEmpty()) TextButton(onClick = onShowDownloads) { Text("全部记录") }
             }
         }
         if (recent.isEmpty()) {
