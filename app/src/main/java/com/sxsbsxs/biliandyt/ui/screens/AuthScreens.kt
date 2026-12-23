@@ -238,7 +238,6 @@ fun YoutubeCookieLoginScreen(
     var saveError by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var desktopMode by remember { mutableStateOf(false) }
-    var advancedOptionsExpanded by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
 
@@ -263,53 +262,42 @@ fun YoutubeCookieLoginScreen(
             Text("网页登录", style = MaterialTheme.typography.titleLarge)
         }
         Text(
-            "在下方网页完成登录，确认账号已登录后再保存状态。",
+            "输入网站地址并完成登录。保存时会读取该网站及 Google / YouTube 相关域名的 Cookie。",
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        TextButton(
-            onClick = { advancedOptionsExpanded = !advancedOptionsExpanded },
-            modifier = Modifier.align(Alignment.Start).padding(start = 8.dp)
+        OutlinedTextField(
+            value = profileName,
+            onValueChange = { profileName = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            label = { Text("配置名称") },
+            singleLine = true
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (advancedOptionsExpanded) "收起高级选项" else "高级选项")
-        }
-        if (advancedOptionsExpanded) {
             OutlinedTextField(
-                value = profileName,
-                onValueChange = { profileName = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                label = { Text("账号配置名称") },
+                value = sourceUrl,
+                onValueChange = { sourceUrl = it },
+                modifier = Modifier.weight(1f),
+                label = { Text("网站地址") },
                 singleLine = true
             )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = sourceUrl,
-                    onValueChange = { sourceUrl = it },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("登录网址") },
-                    singleLine = true
-                )
-                IconButton(onClick = {
-                    runCatching {
-                        YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
-                    }.onSuccess { uri ->
+            IconButton(onClick = {
+                runCatching { YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl) }
+                    .onSuccess { uri ->
                         val normalized = uri.toString()
                         sourceUrl = normalized
                         loadedUrl = normalized
                         webView?.loadUrl(normalized)
-                        pageStatus = "正在打开 $normalized"
+                        pageStatus = "正在打开网站…"
                         saveError = null
-                    }.onFailure {
-                        saveError = it.message ?: "网址无效。"
-                    }
-                }) {
-                    Icon(Icons.Outlined.OpenInNew, contentDescription = "打开网址")
-                }
+                    }.onFailure { saveError = it.message ?: "网址无效。" }
+            }) {
+                Icon(Icons.Outlined.OpenInNew, contentDescription = "打开网址")
             }
         }
         Row(
@@ -451,7 +439,10 @@ fun YoutubeCookieProfilesScreen(
     onToggle: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onCopy: (String) -> Unit,
-    onExport: (String) -> Unit
+    onExport: (String) -> Unit,
+    cookiesEnabled: Boolean = true,
+    onCookiesEnabledChange: (Boolean) -> Unit = {},
+    onDeleteAll: () -> Unit = {}
 ) {
     var pendingDeleteProfile by remember {
         mutableStateOf<com.sxsbsxs.biliandyt.security.YoutubeCookieProfileSummary?>(null)
@@ -467,13 +458,34 @@ fun YoutubeCookieProfilesScreen(
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("登录配置", style = MaterialTheme.typography.titleLarge)
+                Text("Cookie 管理", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    profiles.size.toString() + " 份配置 · " + profiles.count { it.enabled } + " 份启用",
+                    profiles.size.toString() + " 个配置 · " + profiles.count { it.enabled } + " 个启用",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (profiles.isNotEmpty()) {
+                TextButton(onClick = onDeleteAll) {
+                    Icon(Icons.Outlined.Delete, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("清空")
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("使用 Cookie", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "关闭后，解析和下载均不注入已保存的登录凭证。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = cookiesEnabled, onCheckedChange = onCookiesEnabledChange)
         }
 
         Row(

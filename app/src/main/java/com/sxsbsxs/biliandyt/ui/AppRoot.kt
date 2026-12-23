@@ -69,6 +69,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     var youtubeCookieProfiles by remember(context) {
         mutableStateOf(youtubeCookieProfileStore.listProfiles())
     }
+    var confirmDeleteAllYoutubeCookies by remember { mutableStateOf(false) }
 
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val dynamicColor by store.dynamicColor.collectAsState(initial = false)
@@ -207,6 +208,30 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
                 youtubeCookieSaved = profiles.any { it.enabled }
             }
         )
+        if (confirmDeleteAllYoutubeCookies) {
+            AlertDialog(
+                onDismissRequest = { confirmDeleteAllYoutubeCookies = false },
+                title = { Text("清空全部 Cookie 配置？") },
+                text = { Text("所有已保存的登录凭证都会从本机删除，且无法恢复。") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDeleteAllYoutubeCookies = false
+                        runAction {
+                            withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.deleteAll()
+                                cookieVault.clear(CookieAccount.YOUTUBE)
+                            }
+                            onYoutubeCookieProfilesChange(emptyList())
+                            onYoutubeCookieSavedChange(false)
+                            message = "全部 Cookie 配置已删除。"
+                        }
+                    }) { Text("清空", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDeleteAllYoutubeCookies = false }) { Text("取消") }
+                }
+            )
+        }
         if (showYtDlpUpdateDialog && latestYtDlpVersion != null) {
             val version = latestYtDlpVersion!!
             val prefs = context.getSharedPreferences("ytdlp_update_check", android.content.Context.MODE_PRIVATE)
@@ -787,7 +812,13 @@ private fun AppContent(
                             context.startActivity(Intent.createChooser(intent, "导出网页登录 Cookie"))
                             message = "已准备 Cookie 文件分享。请只分享给可信任的应用或设备。"
                         }
-                    }
+                    },
+                    cookiesEnabled = youtubeSettings.useCookies,
+                    onCookiesEnabledChange = { enabled ->
+                        onYoutubeSettingsChange(youtubeSettings.copy(useCookies = enabled))
+                        message = if (enabled) "已启用 Cookie 注入。" else "已停用 Cookie 注入。"
+                    },
+                    onDeleteAll = { confirmDeleteAllYoutubeCookies = true }
                 )
 
                 SubPage.PLAYER -> LocalPlayerScreen(
