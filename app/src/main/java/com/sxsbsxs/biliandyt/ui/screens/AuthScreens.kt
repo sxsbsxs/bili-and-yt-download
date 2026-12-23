@@ -123,7 +123,7 @@ fun BiliQrLoginScreen(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = failure.message ?: "B站二维码登录失败"
+            error = failure.message ?: "扫码授权失败"
             expired = true
         }
     }
@@ -154,7 +154,7 @@ fun BiliQrLoginScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Text("Bilibili 扫码登录", style = MaterialTheme.typography.titleLarge)
+            Text("扫码授权", style = MaterialTheme.typography.titleLarge)
         }
         Surface(
             Modifier.size(272.dp),
@@ -165,7 +165,7 @@ fun BiliQrLoginScreen(
             if (qrBitmap != null) {
                 Image(
                     bitmap = qrBitmap!!.asImageBitmap(),
-                    contentDescription = "Bilibili 登录二维码",
+                    contentDescription = "授权二维码",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(12.dp)
                 )
@@ -204,9 +204,9 @@ fun YoutubeCookieLoginScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var profileName by remember { mutableStateOf("YouTube 主账号") }
+    var profileName by remember { mutableStateOf("主账号") }
     var sourceUrl by remember { mutableStateOf("https://www.youtube.com/") }
-    var pageStatus by remember { mutableStateOf("请在下方网页完成 Google / YouTube 登录。") }
+    var pageStatus by remember { mutableStateOf("请在下方网页完成账号登录。") }
     var saveError by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var desktopMode by remember { mutableStateOf(false) }
@@ -230,7 +230,7 @@ fun YoutubeCookieLoginScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Text("YouTube 登录", style = MaterialTheme.typography.titleLarge)
+            Text("网页登录", style = MaterialTheme.typography.titleLarge)
         }
         OutlinedTextField(
             value = profileName,
@@ -377,7 +377,7 @@ fun YoutubeCookieLoginScreen(
                             }.onSuccess { cookieText ->
                                 onSave(profileName.trim(), sourceUrl.trim(), cookieText)
                             }.onFailure { failure ->
-                                saveError = failure.message ?: "读取 YouTube Cookie 失败。"
+                                saveError = failure.message ?: "读取网页登录 Cookie 失败。"
                             }
                             isSaving = false
                         }
@@ -411,7 +411,7 @@ fun YoutubeCookieProfilesScreen(
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
             Column(Modifier.weight(1f)) {
-                Text("YouTube Cookie 配置", style = MaterialTheme.typography.titleLarge)
+                Text("Cookie 配置", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "${profiles.size} 份配置 · ${profiles.count { it.enabled }} 份启用",
                     style = MaterialTheme.typography.bodySmall,
@@ -434,7 +434,7 @@ fun YoutubeCookieProfilesScreen(
             Text("从剪贴板导入 Netscape Cookie")
         }
         Text(
-            "启用的配置会合并后同时用于 YouTube 单视频解析、播放列表解析和下载。Cookie 内容使用 Android Keystore 加密保存。",
+            "启用的配置会合并后用于媒体解析、列表读取和下载。Cookie 内容使用 Android Keystore 加密保存。",
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -448,7 +448,7 @@ fun YoutubeCookieProfilesScreen(
         if (profiles.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    "尚无 Cookie 配置。登录 YouTube 后保存，或导入 Netscape 格式 cookies.txt。",
+                    "尚无 Cookie 配置。完成网页登录后保存，或导入 Netscape 格式 cookies.txt。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
