@@ -1774,12 +1774,12 @@ fun SettingsScreen(
                     SettingsPage.ABOUT -> {
                         SettingsGroup("应用信息") {
                             Text(
-                                "Bili & YT Download · " + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME,
+                                "媒体下载器 · " + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME,
                                 modifier = Modifier.fillMaxWidth().combinedClickable(
                                     onClick = {},
                                     onLongClick = {
                                         clipboard.setText(AnnotatedString(
-                                            "Bili & YT Download\nversion=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME +
+                                            "媒体下载器\nversion=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME +
                                                 "\nversionCode=" + com.sxsbsxs.biliandyt.BuildConfig.VERSION_CODE +
                                                 "\napplicationId=" + com.sxsbsxs.biliandyt.BuildConfig.APPLICATION_ID
                                         ))
