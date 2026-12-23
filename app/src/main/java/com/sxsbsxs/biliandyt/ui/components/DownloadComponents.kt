@@ -14,6 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -101,7 +105,7 @@ fun AppIconButton(symbol: String, description: String, onClick: () -> Unit, modi
 
 @Composable
 fun AppFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FloatingActionButton(onClick, modifier=modifier.size(56.dp), shape=MaterialTheme.shapes.large, containerColor=MaterialTheme.colorScheme.primaryContainer, contentColor=MaterialTheme.colorScheme.onPrimaryContainer) { Text("+", style=MaterialTheme.typography.headlineMedium) }
+    FloatingActionButton(onClick, modifier=modifier.size(56.dp), shape=MaterialTheme.shapes.large, containerColor=MaterialTheme.colorScheme.primaryContainer, contentColor=MaterialTheme.colorScheme.onPrimaryContainer) { Icon(Icons.Outlined.Add, contentDescription = "添加") }
 }
 
 @Composable
@@ -327,7 +331,7 @@ fun DownloadQueueItem(
 fun LoginBanner(title: String, description: String, action: String, onClick: () -> Unit, modifier: Modifier=Modifier) {
     Surface(modifier=modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, color=MaterialTheme.colorScheme.surfaceVariant, onClick=onClick) {
         Row(Modifier.padding(14.dp), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("◉", style=MaterialTheme.typography.headlineMedium, color=MaterialTheme.colorScheme.primary)
+            Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
             Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) { Text(title, style=MaterialTheme.typography.titleMedium); Text(description, style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(action, style=MaterialTheme.typography.labelLarge, color=MaterialTheme.colorScheme.primary)
         }
@@ -339,7 +343,7 @@ fun ErrorBanner(message: String, action: String?=null, onAction: (() -> Unit)?=n
     val colors=LocalDownloadColors.current
     Surface(color=colors.errorContainer, shape=MaterialTheme.shapes.medium, modifier=Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), verticalAlignment=Alignment.CenterVertically) {
-            Text("!", color=colors.error, style=MaterialTheme.typography.titleLarge)
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp)); Text(message, Modifier.weight(1f), color=colors.error, style=MaterialTheme.typography.bodySmall)
             if(action!=null && onAction!=null) AppTextButton(action,onAction)
         }
@@ -349,7 +353,7 @@ fun ErrorBanner(message: String, action: String?=null, onAction: (() -> Unit)?=n
 @Composable
 fun EmptyState(title: String, description: String, action: String?=null, onAction: (() -> Unit)?=null) {
     Column(Modifier.fillMaxWidth().padding(vertical=28.dp, horizontal=24.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape), contentAlignment=Alignment.Center) { Text("↓", style=MaterialTheme.typography.headlineMedium, color=MaterialTheme.colorScheme.primary) }
+        Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape), contentAlignment=Alignment.Center) { Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary) }
         Text(title, style=MaterialTheme.typography.titleMedium)
         Text(description, style=MaterialTheme.typography.bodyMedium, color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(action!=null && onAction!=null) SecondaryButton(action,onAction)
