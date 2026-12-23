@@ -151,34 +151,28 @@ fun DownloadQueueItem(
         DownloadStatus.MERGING -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.primary
     }
-    val transferring = task.status in setOf(
-        DownloadStatus.DOWNLOADING, DownloadStatus.FETCHING_INFO, DownloadStatus.MERGING
-    )
+    val isActive = task.status in setOf(DownloadStatus.FETCHING_INFO, DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)
     var menuExpanded by remember(task.id) { androidx.compose.runtime.mutableStateOf(false) }
     val formatLabel = task.format?.let { value ->
         if (value.startsWith("audio:")) "音频 · " + value.removePrefix("audio:") else value.uppercase()
     }
     val progressMeta = buildString {
-        append(task.progress.toInt())
-        append("%")
         if (task.totalBytes != null && task.totalBytes > 0L) {
-            append(" · ")
-            append(formatBytes(task.downloadedBytes))
-            append(" / ")
-            append(formatBytes(task.totalBytes))
-        } else if (task.downloadedBytes > 0L) {
-            append(" · ")
-            append(formatBytes(task.downloadedBytes))
-        }
+            append(formatBytes(task.downloadedBytes)); append(" / "); append(formatBytes(task.totalBytes))
+        } else if (task.downloadedBytes > 0L) append(formatBytes(task.downloadedBytes))
         if (task.speed > 0L) {
-            append(" · ")
-            append(formatBytes(task.speed))
-            append("/s")
+            if (isNotEmpty()) append("  ·  ")
+            append(formatBytes(task.speed)); append("/s")
         }
         if (task.totalBytes != null && task.speed > 0L && task.totalBytes > task.downloadedBytes) {
-            append(" · 剩余 ")
-            append(formatDuration((task.totalBytes - task.downloadedBytes) / task.speed))
+            append("  ·  剩余 "); append(formatDuration((task.totalBytes - task.downloadedBytes) / task.speed))
         }
+    }
+    val primaryAction: (() -> Unit)? = when {
+        onPause != null -> onPause
+        onResume != null -> onResume
+        onRetry != null -> onRetry
+        else -> null
     }
 
     Surface(
@@ -187,78 +181,50 @@ fun DownloadQueueItem(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(
-            Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
+        Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (!task.coverUrl.isNullOrBlank()) {
                     AsyncImage(
-                        model = task.coverUrl,
-                        contentDescription = task.title,
-                        modifier = Modifier.size(76.dp, 52.dp).background(
-                            MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small
+                        model = task.coverUrl, contentDescription = task.title,
+                        modifier = Modifier.size(88.dp, 62.dp).background(
+                            MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium
                         ),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
                     Box(
-                        Modifier.size(76.dp, 52.dp).background(
-                            MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small
+                        Modifier.size(88.dp, 62.dp).background(
+                            MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium
                         ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.Outlined.Download,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Icon(Icons.Outlined.Download, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp))
                     }
                 }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
                         task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.13f)) {
-                            Text(
-                                statusText(task.status),
-                                Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = statusColor
-                            )
+                            Text(statusText(task.status), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall, color = statusColor)
                         }
                         task.uploader?.takeIf(String::isNotBlank)?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Text(it, style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
-
-                val primaryAction: (() -> Unit)? = when {
-                    onPause != null -> onPause
-                    onResume != null -> onResume
-                    onRetry != null -> onRetry
-                    else -> null
-                }
                 if (primaryAction != null) {
-                    IconButton(onClick = primaryAction, modifier = Modifier.size(42.dp)) {
+                    FilledTonalIconButton(onClick = primaryAction, modifier = Modifier.size(44.dp)) {
                         when {
                             onPause != null -> Icon(Icons.Outlined.Pause, contentDescription = "暂停")
                             onResume != null -> Icon(Icons.Outlined.PlayArrow, contentDescription = "继续")
@@ -268,84 +234,53 @@ fun DownloadQueueItem(
                 }
                 if (onDetails != null || onCancel != null || onDelete != null) {
                     Box {
-                        IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(40.dp)) {
+                        IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(42.dp)) {
                             Icon(Icons.Outlined.MoreVert, contentDescription = "更多操作")
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            if (onDetails != null) {
-                                DropdownMenuItem(
-                                    text = { Text("任务详情") },
-                                    onClick = { menuExpanded = false; onDetails() }
-                                )
-                            }
-                            if (onCancel != null) {
-                                DropdownMenuItem(
-                                    text = { Text("取消任务") },
-                                    onClick = { menuExpanded = false; onCancel() }
-                                )
-                            }
-                            if (onDelete != null) {
-                                DropdownMenuItem(
-                                    text = { Text("删除任务") },
-                                    onClick = { menuExpanded = false; onDelete() }
-                                )
-                            }
+                            if (onDetails != null) DropdownMenuItem(
+                                text = { Text("任务详情") }, onClick = { menuExpanded = false; onDetails() }
+                            )
+                            if (onCancel != null) DropdownMenuItem(
+                                text = { Text("取消任务") }, onClick = { menuExpanded = false; onCancel() }
+                            )
+                            if (onDelete != null) DropdownMenuItem(
+                                text = { Text("删除任务") }, onClick = { menuExpanded = false; onDelete() }
+                            )
                         }
                     }
                 }
             }
-
-            if (transferring || task.progress > 0f) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (task.totalBytes != null && task.totalBytes > 0L) {
-                        LinearProgressIndicator(
-                            progress = { (task.progress / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(5.dp),
-                            color = statusColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().height(5.dp),
-                            color = statusColor,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    }
-                    if (progressMeta.isNotBlank()) {
-                        Text(
-                            progressMeta,
-                            style = ProgressNumberStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            if (!task.errorMessage.isNullOrBlank()) {
-                Surface(color = semantic.errorContainer, shape = MaterialTheme.shapes.small) {
-                    Text(
-                        task.errorMessage,
-                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = semantic.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+            if (isActive || task.progress > 0f) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgressIndicator(
+                        progress = { (task.progress / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(5.dp),
+                        color = statusColor, trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (task.status == DownloadStatus.MERGING) "正在合并媒体" else "${task.progress.toInt()}%",
+                            style = ProgressNumberStyle, color = statusColor
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(progressMeta.ifBlank { statusText(task.status) }, style = ProgressNumberStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-
-            val details = listOfNotNull(task.quality, formatLabel, task.codec)
-            if (details.isNotEmpty()) {
-                Text(
-                    details.joinToString("  ·  "),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (!task.errorMessage.isNullOrBlank()) {
+                Surface(color = semantic.errorContainer, shape = MaterialTheme.shapes.medium) {
+                    Text(task.errorMessage.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+                        color = semantic.error, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
             }
+            val details = listOfNotNull(task.quality, formatLabel, task.codec)
+            if (details.isNotEmpty()) Text(details.joinToString("  ·  "),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

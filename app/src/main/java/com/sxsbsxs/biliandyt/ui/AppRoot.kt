@@ -400,7 +400,11 @@ private fun AppContent(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val pending = tasks.count {
-        it.status !in setOf(DownloadStatus.COMPLETED, DownloadStatus.CANCELLED)
+        it.status in setOf(
+            DownloadStatus.PENDING, DownloadStatus.FETCHING_INFO, DownloadStatus.READY,
+            DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
+            DownloadStatus.MERGING
+        )
     }
 
     LaunchedEffect(message) {
@@ -462,10 +466,7 @@ private fun AppContent(
             if (subPage == SubPage.NONE) {
                 TopAppBar(
                     title = {
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text(if (selectedTab == MainTab.HOME) "新建下载" else "下载管理", style = MaterialTheme.typography.titleLarge)
-                            Text(if (selectedTab == MainTab.HOME) "粘贴链接或搜索媒体" else "查看进度、队列与已完成文件", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text(if (selectedTab == MainTab.HOME) "首页" else "下载", style = MaterialTheme.typography.titleLarge)
                     },
                     navigationIcon = {
                         IconButton(onClick = { subPage = SubPage.SETTINGS }) {

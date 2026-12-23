@@ -295,6 +295,30 @@ fun FormatSelectionScreen(
     val selectedBiliQuality = biliMedia?.qualities?.firstOrNull { it.qn == selectedBiliQn }
 
     Scaffold(
+        topBar = {
+            Surface(color = MaterialTheme.colorScheme.background) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppIconButton("‹", "返回", onBack)
+                    Spacer(Modifier.width(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("下载选项", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            when {
+                                searchQuery != null -> "搜索媒体并选择结果"
+                                links.size > 1 -> "检查多个来源并批量加入"
+                                biliCollectionUrl != null -> "选择列表中的媒体"
+                                else -> "确认媒体信息与输出格式"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -385,29 +409,6 @@ fun FormatSelectionScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIconButton("‹", "返回", onBack)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text("配置下载", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        when {
-                            searchQuery != null -> "搜索结果 · 最多 25 条"
-                            playlist != null || (playlistUrl != null && probingPlaylist) ->
-                                if (genericYtDlpUrl != null) "识别站点并展开播放列表" else "展开播放列表并选择视频"
-                            biliCollectionUrl != null -> "展开媒体合集或列表"
-                            biliVideoUrl != null -> "读取媒体信息并选择清晰度"
-                            probeUrl != null -> "读取视频信息后，选择自动画质或实际可用格式"
-                            else -> "选择本次下载的清晰度上限"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
         item {
             Surface(
                 Modifier.fillMaxWidth(),
