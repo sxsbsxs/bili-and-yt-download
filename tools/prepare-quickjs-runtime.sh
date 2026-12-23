@@ -12,12 +12,13 @@ readonly MIN_ANDROID_API=24
 readonly NDK_VERSION="${ANDROID_NDK_VERSION:-27.2.12479018}"
 readonly ABIS=("arm64-v8a" "x86_64")
 
-if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
-  SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-  if [[ -n "$SDK_ROOT" && -d "$SDK_ROOT/ndk/$NDK_VERSION" ]]; then
-    ANDROID_NDK_HOME="$SDK_ROOT/ndk/$NDK_VERSION"
-  fi
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+# Prefer the pinned NDK even when the runner predefines ANDROID_NDK_HOME to a
+# different side-by-side installation. Reproducible native builds depend on it.
+if [[ -n "$SDK_ROOT" && -d "$SDK_ROOT/ndk/$NDK_VERSION" ]]; then
+  ANDROID_NDK_HOME="$SDK_ROOT/ndk/$NDK_VERSION"
 fi
+export ANDROID_NDK_HOME
 
 if [[ -z "${ANDROID_NDK_HOME:-}" || ! -f "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" ]]; then
   echo "Android NDK is required. Set ANDROID_NDK_HOME or install NDK $NDK_VERSION." >&2
