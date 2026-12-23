@@ -129,21 +129,64 @@ fun ProgressBarWithMeta(progress: Float, meta: String, modifier: Modifier=Modifi
 }
 
 @Composable
-fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume: (() -> Unit)?=null, onRetry: (() -> Unit)?=null, onCancel: (() -> Unit)?=null, onDelete: (() -> Unit)?=null, onDetails: (() -> Unit)?=null) {
-    val semantic=LocalDownloadColors.current
-    val statusColor=when(task.status) { DownloadStatus.FAILED->semantic.error; DownloadStatus.PAUSED->semantic.warning; DownloadStatus.COMPLETED->semantic.success; DownloadStatus.MERGING->MaterialTheme.colorScheme.tertiary; else->MaterialTheme.colorScheme.primary }
-    Surface(modifier=Modifier.fillMaxWidth(), shape=MaterialTheme.shapes.medium, color=MaterialTheme.colorScheme.surface, border=if(MaterialTheme.colorScheme.surface==MaterialTheme.colorScheme.background) BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant) else null) {
-        Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+fun DownloadQueueItem(
+    task: DownloadTask,
+    onPause: (() -> Unit)? = null,
+    onResume: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null
+) {
+    val semantic = LocalDownloadColors.current
+    val statusColor = when (task.status) {
+        DownloadStatus.FAILED -> semantic.error
+        DownloadStatus.PAUSED -> semantic.warning
+        DownloadStatus.COMPLETED -> semantic.success
+        DownloadStatus.MERGING -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val isTransferring = task.status in setOf(
+        DownloadStatus.DOWNLOADING,
+        DownloadStatus.FETCHING_INFO,
+        DownloadStatus.MERGING
+    )
+    val formatLabel = task.format?.let { value ->
+        if (value.startsWith("audio:")) "音频 · " + value.removePrefix("audio:") else value.uppercase()
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 if (!task.coverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = task.coverUrl,
                         contentDescription = task.title,
-                        modifier = Modifier.size(88.dp, 56.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(88.dp, 58.dp).background(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            RoundedCornerShape(9.dp)
+                        ),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
-                    Box(Modifier.size(88.dp, 56.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(88.dp, 58.dp).background(
+                            MaterialTheme.colorScheme.surfaceVariant,
+                            RoundedCornerShape(9.dp)
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             if (task.format?.contains("audio", ignoreCase = true) == true) "AUDIO" else "MEDIA",
                             style = MaterialTheme.typography.labelSmall,
@@ -151,73 +194,129 @@ fun DownloadQueueItem(task: DownloadTask, onPause: (() -> Unit)?=null, onResume:
                         )
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Text(task.title ?: task.sourceUrl, style=MaterialTheme.typography.titleMedium, maxLines=1, overflow=TextOverflow.Ellipsis)
-                    Text(statusText(task.status), style=MaterialTheme.typography.labelMedium, color=statusColor)
-                    if (task.totalBytes != null && task.totalBytes > 0L) {
-                        val remainingBytes = (task.totalBytes - task.downloadedBytes).coerceAtLeast(0L)
-                        val etaSeconds = if (task.speed > 0L && remainingBytes > 0L) {
-                            remainingBytes / task.speed
-                        } else {
-                            null
-                        }
-                        val meta = buildString {
-                            append("${task.progress.toInt()}% · ")
-                            append(formatBytes(task.downloadedBytes))
-                            append(" / ")
-                            append(formatBytes(task.totalBytes))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!task.uploader.isNullOrBlank()) {
+                        Text(
+                            task.uploader,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = statusColor.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            statusText(task.status),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusColor
+                        )
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    when {
+                        onPause != null -> AppIconButton("Ⅱ", "暂停", onPause, compact = true)
+                        onResume != null -> AppIconButton("▶", "继续", onResume, compact = true)
+                        onRetry != null -> AppIconButton("↻", "重试", onRetry, compact = true)
+                        onDetails != null -> AppIconButton("⋯", "详情", onDetails, compact = true)
+                    }
+                }
+            }
+
+            if (task.totalBytes != null && task.totalBytes > 0L) {
+                val remainingBytes = (task.totalBytes - task.downloadedBytes).coerceAtLeast(0L)
+                val etaSeconds = if (task.speed > 0L && remainingBytes > 0L) {
+                    remainingBytes / task.speed
+                } else null
+                val meta = buildString {
+                    append(task.progress.toInt())
+                    append("% · ")
+                    append(formatBytes(task.downloadedBytes))
+                    append(" / ")
+                    append(formatBytes(task.totalBytes))
+                    if (task.speed > 0L) {
+                        append(" · ")
+                        append(formatBytes(task.speed))
+                        append("/s")
+                    }
+                    if (etaSeconds != null) {
+                        append(" · 剩余 ")
+                        append(formatDuration(etaSeconds))
+                    }
+                }
+                ProgressBarWithMeta(task.progress / 100f, meta)
+            } else if (isTransferring) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(5.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                if (task.downloadedBytes > 0L || task.speed > 0L) {
+                    Text(
+                        buildString {
+                            if (task.downloadedBytes > 0L) append(formatBytes(task.downloadedBytes))
                             if (task.speed > 0L) {
-                                append(" · ")
+                                if (isNotEmpty()) append(" · ")
                                 append(formatBytes(task.speed))
                                 append("/s")
                             }
-                            if (etaSeconds != null) {
-                                append(" · 剩余 ")
-                                append(formatDuration(etaSeconds))
-                            }
-                        }
-                        ProgressBarWithMeta(task.progress / 100f, meta)
-                    } else if (task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.FETCHING_INFO) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (task.downloadedBytes > 0L || task.speed > 0L) {
-                            Text(
-                                buildString {
-                                    if (task.downloadedBytes > 0L) append(formatBytes(task.downloadedBytes))
-                                    if (task.speed > 0L) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append(formatBytes(task.speed))
-                                        append("/s")
-                                    }
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                    when {
-                        task.status in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED) && onPause != null ->
-                            AppIconButton("Ⅱ", "暂停", onPause, compact = true)
-                        task.status == DownloadStatus.PAUSED && onResume != null ->
-                            AppIconButton("▶", "继续", onResume, compact = true)
-                        task.status == DownloadStatus.FAILED && onRetry != null ->
-                            AppIconButton("↻", "重试", onRetry, compact = true)
-                        onDetails != null ->
-                            AppIconButton("⋯", "详情", onDetails, compact = true)
-                    }
-                    if(onDetails!=null) AppTextButton("详情",onDetails)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-            if(task.errorMessage!=null) Surface(color=semantic.errorContainer, shape=MaterialTheme.shapes.small) { Text(task.errorMessage, Modifier.fillMaxWidth().padding(8.dp), color=semantic.error, style=MaterialTheme.typography.bodySmall) }
-            if(task.quality!=null || task.format!=null || task.codec!=null) {
-                val formatLabel = task.format?.let { value ->
-                    if (value.startsWith("audio:")) "仅音频 · ${value.removePrefix("audio:")}"
-                    else "格式 ${value}"
+
+            if (task.errorMessage != null) {
+                Surface(
+                    color = semantic.errorContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        task.errorMessage,
+                        Modifier.fillMaxWidth().padding(9.dp),
+                        color = semantic.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
-                Text(listOfNotNull(task.quality, formatLabel, task.codec).joinToString(" · "), style=MaterialTheme.typography.labelSmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if(onCancel!=null || onDelete!=null) Row(horizontalArrangement=Arrangement.End, modifier=Modifier.fillMaxWidth()) { onCancel?.let { AppTextButton("取消",it) }; onDelete?.let { AppTextButton("删除任务",it) } }
+
+            if (formatLabel != null || task.quality != null || task.codec != null || onCancel != null || onDelete != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val details = listOfNotNull(task.quality, formatLabel, task.codec)
+                    if (details.isNotEmpty()) {
+                        Text(
+                            details.joinToString(" · "),
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (onCancel != null) AppTextButton("取消", onCancel)
+                    if (onDelete != null) AppTextButton("删除任务", onDelete)
+                }
+            }
         }
     }
 }
