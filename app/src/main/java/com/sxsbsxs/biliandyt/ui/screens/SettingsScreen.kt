@@ -300,7 +300,7 @@ fun SettingsScreen(
                 when (page) {
                     SettingsPage.ACCOUNTS -> {
                         SettingsGroup("网站登录凭证") {
-                            AccountStatusRow("登录状态", when { !biliCookieSaved -> "未登录"; !biliAccountName.isNullOrBlank() -> "已登录 · $biliAccountName"; else -> "已保存 Cookie" }, biliCookieSaved)
+                            AccountStatusRow("扫码授权", when { !biliCookieSaved -> "未配置"; !biliAccountName.isNullOrBlank() -> "已授权 · $biliAccountName"; else -> "凭证已保存" }, biliCookieSaved)
                             if (biliCookieSaved && !biliAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -316,11 +316,11 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
-                            Text("使用手机客户端扫描二维码登录。登录凭证经过 Android Keystore 加密后保存在本机。",
+                            Text("通过受支持的移动端扫码完成授权。凭证经过 Android Keystore 加密后保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = onBiliLogin, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (biliCookieSaved) "重新扫码登录" else "扫码登录")
+                                Text(if (biliCookieSaved) "重新授权" else "开始扫码授权")
                             }
                             if (biliCookieSaved) {
                                 TextButton(onClick = { confirmClearAccount = "bili" }, modifier = Modifier.fillMaxWidth()) {
@@ -329,7 +329,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("浏览器 Cookie 配置") {
-                            AccountStatusRow("登录状态", when { !youtubeCookieSaved -> "未登录"; !youtubeAccountName.isNullOrBlank() -> "已登录 · $youtubeAccountName"; else -> "已保存 Cookie" }, youtubeCookieSaved)
+                            AccountStatusRow("浏览器授权", when { !youtubeCookieSaved -> "未配置"; !youtubeAccountName.isNullOrBlank() -> "已授权 · $youtubeAccountName"; else -> "凭证已保存" }, youtubeCookieSaved)
                             if (youtubeCookieSaved && !youtubeAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -353,12 +353,12 @@ fun SettingsScreen(
                             OutlinedButton(
                                 onClick = { youtubeBackupCookieLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("从 YTDLnis 备份迁移 网站 Cookie") }
-                            Text("使用内置 WebView 登录 Google / 网站。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；Cookie 内容使用 Android Keystore 加密。",
+                            ) { Text("导入网页登录 Cookie 备份") }
+                            Text("使用内置浏览器完成网页登录。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；凭证使用 Android Keystore 加密。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = onYoutubeLogin, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (youtubeCookieSaved) "网页登录 / 新建 Cookie 配置" else "应用内登录")
+                                Text(if (youtubeCookieSaved) "重新授权 / 新建配置" else "开始网页登录")
                             }
                             OutlinedButton(onClick = onManageYoutubeCookies, modifier = Modifier.fillMaxWidth()) {
                                 Text("管理 Cookie 配置")
@@ -1201,8 +1201,8 @@ fun SettingsScreen(
                             )
                             FlowRowCompat {
                                 listOf(
-                                    Triple("蓝色（默认）", 网站Pink, "粉"),
-                                    Triple("海蓝", 网站Blue, "蓝"),
+                                    Triple("蓝色（默认）", BilibiliPink, "蓝"),
+                                    Triple("海蓝", BilibiliBlue, "蓝"),
                                     Triple("靛蓝", AccentIndigo, "靛"),
                                     Triple("紫罗兰", Color(0xFF8B5CF6), "紫"),
                                     Triple("青绿", Color(0xFF0F9D8A), "青"),
@@ -1211,7 +1211,7 @@ fun SettingsScreen(
                                     Triple("珊瑚红", Color(0xFFE05252), "红")
                                 ).forEach { (label, color, short) ->
                                     FilterChip(
-                                        selected = accent == color || (accent == null && color == 网站Pink),
+                                        selected = accent == color || (accent == null && color == BilibiliPink),
                                         onClick = { onAccentChange(color) },
                                         enabled = !dynamicColor,
                                         label = {
@@ -1233,7 +1233,7 @@ fun SettingsScreen(
                     SettingsPage.ADVANCED -> {
                         SettingsGroup("配置迁移与备份") {
                             Text(
-                                "支持导出本应用设置备份，并导入本应用、Seal 或 YTDLnis 可导出的 JSON 设置。只迁移可识别的下载偏好；不会读取其他应用私有目录，也设置 JSON 不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证；YTDLnis 备份中的 网站 Cookie 可在账号页单独确认导入。系统授权的保存目录需在新设备重新选择。",
+                                "支持导出和导入兼容的 JSON 设置备份。只迁移可识别的下载偏好；不会读取其他应用私有目录，设置文件也不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证。系统授权的保存目录需在新设备重新选择。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1342,8 +1342,8 @@ fun SettingsScreen(
 
                         SettingsGroup("自动 PO Token（BotGuard WebView）") {
                             SettingsSwitchRow(
-                                "自动获取 网站 Web PO Token",
-                                "yt-dlp 需要 GVS、Player 或字幕 PO Token 时，使用内置 WebView 执行 网站 BotGuard，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
+                                "自动获取网页验证令牌",
+                                "解析器需要播放器或字幕验证令牌时，使用内置 WebView 完成网页验证，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
                                 youtubeSettings.autoPoTokenProvider
                             ) {
                                 saveSettings(youtubeSettings.copy(autoPoTokenProvider = it))
@@ -1358,7 +1358,7 @@ fun SettingsScreen(
                         if (developerOptionsExpanded) {
                         SettingsGroup("按网址匹配 Player Client / PO Token") {
                             Text(
-                                "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有 网站 视频。每行一个规则。",
+                                "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有视频。每行一个规则。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1380,7 +1380,7 @@ fun SettingsScreen(
                                 value = profileRegex,
                                 onValueChange = { profileRegex = it; profileError = null },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("匹配 网站 URL 的正则表达式") },
+                                label = { Text("匹配视频 URL 的正则表达式") },
                                 supportingText = { Text("例如：^https://www\\.youtube\\.com/watch\\?v=.*$；留空匹配所有。") },
                                 minLines = 2,
                                 maxLines = 4
@@ -1471,7 +1471,7 @@ fun SettingsScreen(
                                                 Column(Modifier.weight(1f)) {
                                                     Text(profile.playerClient, style = MaterialTheme.typography.titleSmall)
                                                     Text(
-                                                        if (profile.urlRegex.isEmpty()) "全部 网站 链接"
+                                                        if (profile.urlRegex.isEmpty()) "全部视频链接"
                                                         else profile.urlRegex.joinToString(" · "),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1633,7 +1633,7 @@ fun SettingsScreen(
                                         label = { Text(label) })
                                 }
                             }
-                            Text("已内置 WebView BotGuard Provider：yt-dlp 会在 网站 要求时按视频 content binding 请求新 Token，并根据有效期重新生成。需要可用的 Android System WebView 和网络连接。",
+                            Text("已内置网页验证 Provider：解析器会在需要时按视频 content binding 请求新 Token，并根据有效期重新生成。需要可用的 Android System WebView 和网络连接。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1826,7 +1826,7 @@ fun SettingsScreen(
                                     transferMessage = "登录 Cookie 已加密导入为配置：" + it.name
                                     pendingCookieBackup = null
                                 }.onFailure {
-                                    transferMessage = "Cookie 导入失败：" + (it.message ?: "备份中没有有效的 网站 登录凭证")
+                                    transferMessage = "Cookie 导入失败：" + (it.message ?: "备份中没有有效的网页登录凭证")
                                 }
                                 importingBackupCookies = false
                             }
@@ -1882,7 +1882,7 @@ fun SettingsScreen(
             )
         }
         if (confirmClearAccount != null) {
-            val accountLabel = if (confirmClearAccount == "bili") "网站" else "网站"
+            val accountLabel = "网页登录"
             AlertDialog(
                 onDismissRequest = { confirmClearAccount = null },
                 title = { Text("退出 $accountLabel 登录？") },
