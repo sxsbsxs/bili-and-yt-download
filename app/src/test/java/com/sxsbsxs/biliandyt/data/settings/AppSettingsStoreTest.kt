@@ -185,6 +185,11 @@ class AppSettingsStoreTest {
     fun importsSealStylePreferenceMap() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = AppSettingsStore(context)
+        // Simulate a previously persisted legacy shared template. A newly
+        // imported Seal output_template must take precedence over this value.
+        store.setYoutubeSettings(
+            YoutubeDownloadSettings(youtubeOutputTemplate = "%(uploader).80B_%(title).150B")
+        )
         store.importSettingsJson(
             """{
                 "settings": {
