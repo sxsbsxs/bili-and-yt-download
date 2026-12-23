@@ -99,12 +99,12 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = url,
                         onValueChange = onUrlChange,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 116.dp, max = 180.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp, max = 164.dp),
                         placeholder = {
                             Text("在此粘贴一个或多个链接，也可以输入搜索关键词")
                         },
-                        minLines = 3,
-                        maxLines = 5,
+                        minLines = 2,
+                        maxLines = 4,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 13.sp,
@@ -309,14 +309,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                }
-            }
-            item {
-                TextButton(
-                    onClick = onShowDownloads,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("打开下载管理")
                 }
             }
         }
