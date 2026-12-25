@@ -49,6 +49,24 @@ class YoutubeWebViewCookieExporterTest {
     }
 
     @Test
+    fun derivesCookieScopeForGenericLoginSites() {
+        assertEquals("nicovideo.jp", YoutubeWebViewCookieExporter.cookieScopeDomain("www.nicovideo.jp"))
+        assertEquals("nicovideo.jp", YoutubeWebViewCookieExporter.cookieScopeDomain("secure.nicovideo.jp"))
+        assertEquals("example.co.jp", YoutubeWebViewCookieExporter.cookieScopeDomain("www.example.co.jp"))
+        assertEquals("example.com.br", YoutubeWebViewCookieExporter.cookieScopeDomain("www.example.com.br"))
+        assertEquals("example.com", YoutubeWebViewCookieExporter.cookieScopeDomain("example.com"))
+        org.junit.Assert.assertNotEquals("co.jp", YoutubeWebViewCookieExporter.cookieScopeDomain("www.example.co.jp"))
+    }
+
+    @Test
+    fun identifiesOnlyGoogleServicesForStrictAuthenticationCheck() {
+        org.junit.Assert.assertTrue(YoutubeWebViewCookieExporter.isYoutubeLoginTarget("m.youtube.com"))
+        org.junit.Assert.assertTrue(YoutubeWebViewCookieExporter.isYoutubeLoginTarget("accounts.google.com"))
+        org.junit.Assert.assertFalse(YoutubeWebViewCookieExporter.isYoutubeLoginTarget("www.nicovideo.jp"))
+        org.junit.Assert.assertFalse(YoutubeWebViewCookieExporter.isYoutubeLoginTarget("notyoutube.com"))
+    }
+
+    @Test
     fun acceptsOnlyHttpAndHttpsLoginUrls() {
         assertEquals("www.youtube.com", YoutubeWebViewCookieExporter.normalizeTargetUrl("https://www.youtube.com/").host)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {

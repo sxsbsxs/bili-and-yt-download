@@ -156,13 +156,8 @@ fun CookiesScreen(
             NewCookieSheetContent(
                 onDismiss = { showNewSheet = false },
                 onSave = { name, url, text ->
-                    try {
-                        onSaveCustom(name, url, text)
-                        showNewSheet = false
-                        true
-                    } catch (e: Exception) {
-                        false
-                    }
+                    onSaveCustom(name, url, text)
+                    showNewSheet = false
                 }
             )
         }
@@ -189,7 +184,7 @@ fun CookiesScreen(
 @Composable
 private fun NewCookieSheetContent(
     onDismiss: () -> Unit,
-    onSave: suspend (String, String, String) -> Boolean
+    onSave: suspend (String, String, String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -235,12 +230,20 @@ private fun NewCookieSheetContent(
                     scope.launch {
                         saving = true
                         error = null
-                        val ok = onSave(
-                            name.ifBlank { runCatching { java.net.URI(sourceUrl).host }.getOrNull() ?: "自定义" }.trim(),
-                            sourceUrl.trim(),
-                            content
-                        )
-                        if (!ok) error = "保存失败：请确认名称合法、来源为 http(s) 地址，内容为有效的 Netscape 格式（每行 7 列、Tab 分隔）。"
+                        if (content.isBlank()) {
+                            error = "请先粘贴 Netscape cookies.txt 内容，或使用右上角菜单通过网页登录获取 Cookie。"
+                            saving = false
+                            return@launch
+                        }
+                        try {
+                            onSave(
+                                name.ifBlank { runCatching { java.net.URI(sourceUrl).host }.getOrNull() ?: "自定义" }.trim(),
+                                sourceUrl.trim(),
+                                content
+                            )
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Cookie 保存失败，请检查名称、来源网址和 Netscape 内容。"
+                        }
                         saving = false
                     }
                 }

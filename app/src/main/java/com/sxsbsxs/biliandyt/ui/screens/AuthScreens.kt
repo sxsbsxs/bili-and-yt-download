@@ -12,6 +12,7 @@ import android.webkit.WebSettings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -73,6 +75,7 @@ fun BiliQrLoginScreen(
     var automaticRefreshCount by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val context = LocalContext.current
 
     LaunchedEffect(reload) {
         challenge = null
@@ -190,6 +193,35 @@ fun BiliQrLoginScreen(
                 }
             }
         }
+        // BVD-style jump: the qrcode/generate `url` is Bilibili's official scan-confirm
+        // deep link. Opening it hands off to the installed Bilibili client's login
+        // confirmation page so a second device is not required.
+        if (challenge != null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    Modifier.clickable {
+                        val opened = openBilibiliQrClient(context, challenge!!.url)
+                        if (!opened) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "未检测到哔哩哔哩客户端，请安装后重试，或使用另一台设备扫码",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }.padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("跳转二维码登录", color = Color(0xFF1E88E5),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Outlined.OpenInNew, contentDescription = null,
+                        modifier = Modifier.size(16.dp), tint = Color(0xFF1E88E5))
+                }
+                Text("本机装有哔哩哔哩客户端时直接拉起登录确认页，无需另一台设备扫码",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Surface(
             Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
@@ -233,6 +265,41 @@ fun BiliQrLoginScreen(
     }
 }
 
+/** Opens an official client's login/scan page without ever falling back to a browser. */
+internal fun openOfficialQrClient(
+    context: android.content.Context,
+    url: String,
+    packages: List<String>
+): Boolean {
+    packages.forEach { packageName ->
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+            setPackage(packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+            return true
+        } catch (_: android.content.ActivityNotFoundException) {
+            // Try the next installed official client variant.
+        } catch (_: SecurityException) {
+            // Package visibility must not turn this into a browser fallback.
+        }
+    }
+    return false
+}
+
+internal fun openBilibiliQrClient(context: android.content.Context, url: String): Boolean =
+    openOfficialQrClient(
+        context = context,
+        url = url,
+        packages = listOf(
+            "tv.danmaku.bili",          // 哔哩哔哩
+            "com.bilibili.app.blue",    // 概念版
+            "com.bilibili.app.in",      // 国际版
+            "tv.danmaku.bilibilihd"     // HD
+        )
+    )
+
 @Composable
 fun YoutubeCookieLoginScreen(
     onBack: () -> Unit,
@@ -250,7 +317,9 @@ fun YoutubeCookieLoginScreen(
     var pendingCookieSave by remember { mutableStateOf(false) }
     var desktopMode by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var loadedUrl by remember { mutableStateOf("https://www.youtube.com/") }
+    var loadedUrl by remember(initialProfile?.id) {
+        mutableStateOf(initialProfile?.sourceUrl ?: "https://www.youtube.com/")
+    }
 
     val incognitoLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -279,6 +348,19 @@ fun YoutubeCookieLoginScreen(
             webView?.stopLoading()
             webView?.destroy()
             webView = null
+        }
+    }
+    LaunchedEffect(sourceUrl, incognitoMode) {
+        if (incognitoMode) return@LaunchedEffect
+        delay(700)
+        val normalized = runCatching {
+            YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl).toString()
+        }.getOrNull() ?: return@LaunchedEffect
+        if (loadedUrl != normalized && webView?.url != normalized) {
+            loadedUrl = normalized
+            webView?.loadUrl(normalized)
+            pageStatus = "正在打开输入的网站…"
+            saveError = null
         }
     }
 
@@ -518,10 +600,6 @@ fun YoutubeCookieLoginScreen(
                         if (incognitoMode) {
                             runCatching {
                                 val normalized = YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
-                                require(normalized.host.endsWith("youtube.com", true) ||
-                                    normalized.host.endsWith("google.com", true)) {
-                                    "无痕 Cookie 登录当前仅支持已配置的登录站点。"
-                                }
                                 val intent = Intent(context, YoutubeIncognitoCookieActivity::class.java)
                                     .putExtra(YoutubeIncognitoCookieActivity.EXTRA_URL, normalized.toString())
                                     .putExtra(YoutubeIncognitoCookieActivity.EXTRA_DESKTOP, desktopMode)
@@ -529,14 +607,7 @@ fun YoutubeCookieLoginScreen(
                             }.onFailure { saveError = it.message ?: "无法启动无痕网页登录。" }
                         } else {
                             runCatching {
-                                val normalized = YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
-                                require(
-                                    normalized.host.endsWith("youtube.com", ignoreCase = true) ||
-                                        normalized.host.endsWith("google.com", ignoreCase = true)
-                                ) {
-                                    "网页登录 Cookie 当前仅支持已配置的登录站点。"
-                                }
-                                normalized
+                                YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
                             }.onSuccess { normalized ->
                                 if (normalized.host.endsWith("youtube.com", ignoreCase = true) &&
                                     !loadedUrl.contains("robots.txt", ignoreCase = true)

@@ -6,6 +6,7 @@ import android.webkit.CookieManager
 import java.io.File
 import java.net.URI
 import java.util.LinkedHashMap
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Exports the logged-in Chromium WebView cookie store in Netscape format.
@@ -48,9 +49,21 @@ object YoutubeWebViewCookieExporter {
     ): String {
         manager.flush()
         val target = normalizeTargetUrl(url)
+        val targetHost = target.host.lowercase()
+        val scopeDomain = cookieScopeDomain(targetHost)
+        val allowedDomains = if (isYoutubeLoginTarget(targetHost)) {
+            setOf("youtube.com", "google.com", "googlevideo.com", scopeDomain)
+        } else {
+            setOf(targetHost, scopeDomain)
+        }
+        val requestHosts = if (isYoutubeLoginTarget(targetHost)) {
+            cookieHosts
+        } else {
+            linkedSetOf(targetHost, scopeDomain).toList()
+        }
         val cookies = LinkedHashMap<Triple<String, String, String>, NetscapeCookie>()
 
-        runCatching { readChromiumCookieDatabase(context, target.host, dataDirectorySuffix) }
+        runCatching { readChromiumCookieDatabase(context, allowedDomains, dataDirectorySuffix) }
             .getOrDefault(emptyList())
             .forEach { cookie ->
                 cookies[cookieIdentity(cookie)] = cookie
@@ -58,8 +71,10 @@ object YoutubeWebViewCookieExporter {
 
         // CookieManager is a fallback when the WebView database is encrypted,
         // unavailable, or contains no readable values. Fill missing pairs too.
-        cookieHosts.forEach { host ->
-            val domain = cookieDomainForHost(host)
+        requestHosts.forEach { host ->
+            val domain = runCatching { cookieDomainForHost(host) }.getOrElse {
+                if (host.equals(scopeDomain, true)) ".$scopeDomain" else host
+            }
             val header = manager.getCookie("https://$host/").orEmpty()
             parseCookieHeader(header, domain).forEach { cookie ->
                 cookies.putIfAbsent(cookieIdentity(cookie), cookie)
@@ -70,7 +85,13 @@ object YoutubeWebViewCookieExporter {
         val active = cookies.values.filter {
             it.expiresEpochSeconds == 0L || it.expiresEpochSeconds > now
         }
-        requireAuthenticated(active)
+        if (isYoutubeLoginTarget(targetHost)) {
+            requireAuthenticated(active)
+        } else {
+            require(active.isNotEmpty()) {
+                "没有读取到 ${target.host} 的 Cookie。请先等待当前网站打开并完成登录，再保存。"
+            }
+        }
         return "# Generated from the logged-in Android WebView\n" +
             NetscapeCookieCodec.serialize(active)
     }
@@ -108,7 +129,7 @@ object YoutubeWebViewCookieExporter {
 
     private fun readChromiumCookieDatabase(
         context: Context,
-        targetHost: String,
+        allowedDomains: Set<String>,
         dataDirectorySuffix: String? = null
     ): List<NetscapeCookie> {
         val root = File(context.applicationInfo.dataDir)
@@ -138,14 +159,8 @@ object YoutubeWebViewCookieExporter {
             }.getOrNull() else null)
             ?: return emptyList()
 
-        val suffixes = linkedSetOf(
-            "youtube.com",
-            "google.com",
-            "googlevideo.com",
-            targetHost.lowercase()
-        )
-        val selection = suffixes.joinToString(" OR ") { "host_key LIKE ?" }
-        val selectionArgs = suffixes.map { "%$it" }.toTypedArray()
+        val selection = allowedDomains.joinToString(" OR ") { "host_key LIKE ?" }
+        val selectionArgs = allowedDomains.map { "%$it" }.toTypedArray()
         val result = mutableListOf<NetscapeCookie>()
 
         val database = SQLiteDatabase.openDatabase(
@@ -175,7 +190,7 @@ object YoutubeWebViewCookieExporter {
                     val name = cursor.getString(nameIndex).orEmpty()
                     val value = cursor.getString(valueIndex).orEmpty()
                     if (host.isBlank() || name.isBlank() || value.isBlank()) continue
-                    if (!isRelevantCookieHost(host)) continue
+                    if (!isRelevantCookieHost(host, allowedDomains)) continue
                     val expiry = chromiumExpiryToUnixSeconds(cursor.getLong(expiryIndex))
                     if (expiry != 0L && expiry <= System.currentTimeMillis() / 1000L) continue
                     result += NetscapeCookie(
@@ -196,11 +211,29 @@ object YoutubeWebViewCookieExporter {
         return result.distinctBy { Triple(it.domain, it.path, it.name) }
     }
 
-    private fun isRelevantCookieHost(host: String): Boolean {
+    private fun isRelevantCookieHost(host: String, allowedDomains: Set<String>): Boolean {
         val normalized = host.removePrefix(".").lowercase()
-        return normalized == "youtube.com" || normalized.endsWith(".youtube.com") ||
-            normalized == "google.com" || normalized.endsWith(".google.com") ||
-            normalized == "googlevideo.com" || normalized.endsWith(".googlevideo.com")
+        return allowedDomains.any { domain ->
+            normalized == domain || normalized.endsWith(".$domain")
+        }
+    }
+
+    internal fun isYoutubeLoginTarget(host: String): Boolean {
+        val normalized = host.removePrefix(".").lowercase()
+        return listOf("youtube.com", "google.com", "googlevideo.com").any { domain ->
+            normalized == domain || normalized.endsWith(".$domain")
+        }
+    }
+
+    /** Uses OkHttp's public-suffix database so cookies never leak to an entire suffix. */
+    internal fun cookieScopeDomain(host: String): String {
+        val normalized = host.removePrefix(".").trim('.').lowercase()
+        runCatching { cookieDomainForHost(normalized) }.getOrNull()?.let {
+            return it.removePrefix(".")
+        }
+        val domain = "https://$normalized/".toHttpUrlOrNull()?.topPrivateDomain()
+        require(!domain.isNullOrBlank()) { "登录地址域名无效或属于公共后缀。" }
+        return domain
     }
 
     private fun parseCookieHeader(header: String, domain: String): List<NetscapeCookie> {

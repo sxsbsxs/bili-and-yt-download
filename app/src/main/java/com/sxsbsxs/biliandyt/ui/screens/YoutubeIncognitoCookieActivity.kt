@@ -145,6 +145,12 @@ class YoutubeIncognitoCookieActivity : ComponentActivity() {
     }
 
     private fun refreshAndExport() {
+        val targetHost = runCatching { java.net.URI(targetUrl).host.orEmpty() }.getOrDefault("")
+        if (!YoutubeWebViewCookieExporter.isYoutubeLoginTarget(targetHost)) {
+            pendingSave = false
+            exportCookies()
+            return
+        }
         pendingSave = true
         saveEnabled = false
         statusText = "正在刷新网页登录会话…"

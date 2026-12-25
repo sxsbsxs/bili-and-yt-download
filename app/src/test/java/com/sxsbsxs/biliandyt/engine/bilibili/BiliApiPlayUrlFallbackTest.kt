@@ -22,6 +22,8 @@ import org.robolectric.annotation.Config
 class BiliApiPlayUrlFallbackTest {
     private val server = MockWebServer()
     private lateinit var api: BiliApi
+    private lateinit var cookieVault: CookieVault
+    private var sessionCookie: String? = null
 
     private val imgKey = "1234567890abcdef1234567890abcdef"
     private val subKey = "fedcba0987654321fedcba0987654321"
@@ -43,7 +45,8 @@ class BiliApiPlayUrlFallbackTest {
                 chain.proceed(request.newBuilder().url(rewrittenUrl).build())
             }
             .build()
-        api = BiliApi(client, CookieVault(context))
+        cookieVault = CookieVault(context)
+        api = BiliApi(client, cookieVault) { sessionCookie }
     }
 
     @After
@@ -132,21 +135,20 @@ class BiliApiPlayUrlFallbackTest {
     }
 
     @Test
-    fun unauthenticated1080pUsesTryLookThenOneQn64Fallback() {
+    fun unauthenticated1080pAcceptsLowerPublicQualityWithoutFallback() {
         server.enqueue(
             MockResponse().setBody(
                 """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
             )
         )
         server.enqueue(MockResponse().setBody(playUrlResponse(64)))
-        server.enqueue(MockResponse().setBody(playUrlResponse(64)))
 
         val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
 
         assertEquals(0, result.optInt("code"))
+        assertEquals(64, result.optJSONObject("data")!!.optInt("quality"))
         val navRequest = server.takeRequest()
         val firstPlayurl = server.takeRequest()
-        val fallbackPlayurl = server.takeRequest()
 
         assertEquals("/x/web-interface/nav", navRequest.requestUrl!!.encodedPath)
         assertEquals("/x/player/wbi/playurl", firstPlayurl.requestUrl!!.encodedPath)
@@ -175,14 +177,7 @@ class BiliApiPlayUrlFallbackTest {
             timestampSeconds = wts
         )
         assertEquals(expected.wRid, firstPlayurl.requestUrl!!.queryParameter("w_rid"))
-
-        assertEquals("/x/player/wbi/playurl", fallbackPlayurl.requestUrl!!.encodedPath)
-        assertEquals("64", fallbackPlayurl.requestUrl!!.queryParameter("qn"))
-        assertEquals("4048", fallbackPlayurl.requestUrl!!.queryParameter("fnval"))
-        assertNull(fallbackPlayurl.requestUrl!!.queryParameter("try_look"))
-        assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("wts"))
-        assertNotNull(fallbackPlayurl.requestUrl!!.queryParameter("w_rid"))
-        assertEquals(3, server.requestCount) // one nav request and exactly two playurl requests
+        assertEquals(2, server.requestCount) // one nav request and one successful playurl request
     }
 
     @Test
@@ -216,7 +211,7 @@ class BiliApiPlayUrlFallbackTest {
         assertEquals("/x/web-interface/nav", refreshedNav.requestUrl!!.encodedPath)
         assertEquals("/x/player/wbi/playurl", fallbackPlayurl.requestUrl!!.encodedPath)
         assertEquals("64", fallbackPlayurl.requestUrl!!.queryParameter("qn"))
-        assertNull(fallbackPlayurl.requestUrl!!.queryParameter("try_look"))
+        assertEquals("1", fallbackPlayurl.requestUrl!!.queryParameter("try_look"))
 
         val fallbackWts = fallbackPlayurl.requestUrl!!.queryParameter("wts")!!.toLong()
         val expected = BiliWbiSigner.sign(
@@ -226,7 +221,8 @@ class BiliApiPlayUrlFallbackTest {
                 "qn" to "64",
                 "fnval" to "4048",
                 "fnver" to "0",
-                "fourk" to "1"
+                "fourk" to "1",
+                "try_look" to "1"
             ),
             mixinKey = refreshedMixinKey,
             timestampSeconds = fallbackWts
@@ -236,7 +232,7 @@ class BiliApiPlayUrlFallbackTest {
     }
 
     @Test
-    fun unauthenticatedPlayurlApiErrorMakesOnlyOneNoTryLookQn64Fallback() {
+    fun unauthenticatedPlayurlApiErrorRetriesQn64WithTryLook() {
         server.enqueue(
             MockResponse().setBody(
                 """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
@@ -255,8 +251,56 @@ class BiliApiPlayUrlFallbackTest {
         assertEquals("80", first.requestUrl!!.queryParameter("qn"))
         assertEquals("1", first.requestUrl!!.queryParameter("try_look"))
         assertEquals("64", fallback.requestUrl!!.queryParameter("qn"))
-        assertNull(fallback.requestUrl!!.queryParameter("try_look"))
+        assertEquals("1", fallback.requestUrl!!.queryParameter("try_look"))
         assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun anonymousFallbackContinuesToQn32WithoutDroppingTryLook() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody("""{"code":-101,"message":"账号未登录"}"""))
+        server.enqueue(MockResponse().setBody("""{"code":-101,"message":"账号未登录"}"""))
+        server.enqueue(MockResponse().setBody(playUrlResponse(32)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        assertEquals(32, result.optJSONObject("data")!!.optInt("quality"))
+        assertEquals("/x/web-interface/nav", server.takeRequest().requestUrl!!.encodedPath)
+        val requests = listOf(server.takeRequest(), server.takeRequest(), server.takeRequest())
+        assertEquals(listOf("80", "64", "32"), requests.map { it.requestUrl!!.queryParameter("qn") })
+        requests.forEach { request ->
+            assertEquals("1", request.requestUrl!!.queryParameter("try_look"))
+        }
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun expiredSessionFallsBackToAnonymousPublicPlayback() {
+        sessionCookie = "SESSDATA=expired"
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody("""{"code":-101,"message":"账号未登录"}"""))
+        server.enqueue(MockResponse().setBody(playUrlResponse(64)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 80)
+
+        assertEquals(64, result.optJSONObject("data")!!.optInt("quality"))
+        val nav = server.takeRequest()
+        val authenticated = server.takeRequest()
+        val anonymous = server.takeRequest()
+        assertNull(nav.getHeader("Cookie"))
+        assertEquals("SESSDATA=expired", authenticated.getHeader("Cookie"))
+        assertNull(authenticated.requestUrl!!.queryParameter("try_look"))
+        assertNull(anonymous.getHeader("Cookie"))
+        assertEquals("64", anonymous.requestUrl!!.queryParameter("qn"))
+        assertEquals("1", anonymous.requestUrl!!.queryParameter("try_look"))
     }
 
     private fun playUrlResponse(quality: Int): String =

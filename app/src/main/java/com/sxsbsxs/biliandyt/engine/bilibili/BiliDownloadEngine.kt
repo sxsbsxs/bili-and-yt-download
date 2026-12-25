@@ -75,7 +75,7 @@ class BiliDownloadEngine(
             "开始 B站原生任务：${video.title}（av${video.aid} / cid=${video.cid}，请求画质 ${task.quality ?: "自动"}）"
         )
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
-        // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
+        // WBI retry and anonymous public-quality fallback; no yt-dlp or Python is started.
         val audioOnly = settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY
         val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, audioOnly)
         DownloadLogStore.append(

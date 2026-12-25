@@ -21,14 +21,15 @@ class BiliApiException(
 /**
  * Single HTTP/API boundary for native Bilibili business logic.
  *
- * Playurl uses WBI signing, a short-lived in-memory mixin-key cache, and at most two playurl
- * attempts. An unauthenticated qn=80 attempt includes try_look=1; its sole fallback removes
- * try_look and requests qn=64. The fallback is deliberately a single request, not an unbounded
- * retry loop.
+ * Playurl uses WBI signing and a short-lived in-memory mixin-key cache. Anonymous requests keep
+ * try_look=1 for every quality attempt: removing it makes public videos fail with "账号未登录".
+ * A successful response with a lower public quality is accepted immediately. API failures use a
+ * bounded quality ladder (80/64/32/16), refreshing the WBI key at most once for signature errors.
  */
 class BiliApi(
     private val client: OkHttpClient,
-    private val cookieVault: CookieVault
+    private val cookieVault: CookieVault,
+    private val cookieProvider: (() -> String?)? = null
 ) {
     fun resolveRedirect(url: String): HttpUrl {
         val request = Request.Builder()
@@ -64,79 +65,78 @@ class BiliApi(
     fun getPlayUrl(aid: Long, cid: Long, quality: Int, allowFallback: Boolean = true): JSONObject {
         require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
         val requestedQn = quality.takeIf { it > 0 } ?: 80
-        val hasSessionCookie = readBilibiliCookie() != null
-
-        var firstFailure: Exception? = null
-        try {
-            val first = requestPlayUrl(
-                aid = aid,
-                cid = cid,
-                quality = requestedQn,
-                hasSessionCookie = hasSessionCookie,
-                forceRefreshWbiKey = false
-            )
-            // qn=127 (BEST) asks for the highest quality available; most videos do
-            // not have an 8K track, so any usable returned video track is a success.
-            val firstAccepted = if (requestedQn >= 127) {
-                hasFallbackMedia(first, requestedQn)
-            } else {
-                hasExactDashVideo(first, requestedQn)
+        val hadSessionCookie = readBilibiliCookie() != null
+        var useSessionCookie = hadSessionCookie
+        val qualities = buildList {
+            add(requestedQn)
+            if (allowFallback) {
+                listOf(80, 64, 32, 16).filter { it < requestedQn }.forEach(::add)
             }
-            if (firstAccepted) return first
-            firstFailure = IllegalStateException(
-                "B站 playurl 成功返回，但 DASH 中没有 qn=$requestedQn 视频轨道"
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            firstFailure = failure
-        }
+        }.distinct()
+        val failures = mutableListOf<Exception>()
+        var refreshWbiKey = false
+        var refreshedWbiKey = false
 
-        if (!allowFallback) {
-            throw IllegalStateException("B站播放地址首次请求失败，已按设置关闭自动刷新/回退。", firstFailure)
-        }
-
-        // Do not exceed two playurl requests. For the ordinary 1080P request the one fallback
-        // simultaneously removes try_look and lowers qn to 64 (720P).
-        val fallbackQn = if (requestedQn > 64) 64 else requestedQn
-        // Refresh the key once only for WBI/signature-related API rejection codes.
-        val firstApiCode = (firstFailure as? BiliApiException)?.apiCode
-        val refreshWbiKey = firstApiCode == -403 || firstApiCode == -352
-
-        try {
-            val fallback = requestPlayUrl(
-                aid = aid,
-                cid = cid,
-                quality = fallbackQn,
-                hasSessionCookie = true,
-                forceRefreshWbiKey = refreshWbiKey
-            )
-            if (hasFallbackMedia(fallback, fallbackQn)) {
-                if (fallbackQn != requestedQn) {
-                    Log.w(
-                        TAG,
-                        "Bilibili qn=$requestedQn unavailable; using qn<=$fallbackQn after one fallback request"
-                    )
-                } else {
-                    Log.w(TAG, "Bilibili playurl fallback succeeded at qn=$fallbackQn")
+        qualities.forEach { attemptQn ->
+            val forceRefresh = refreshWbiKey && !refreshedWbiKey
+            if (forceRefresh) refreshedWbiKey = true
+            try {
+                val response = requestPlayUrl(
+                    aid = aid,
+                    cid = cid,
+                    quality = attemptQn,
+                    hasSessionCookie = useSessionCookie,
+                    forceRefreshWbiKey = forceRefresh
+                )
+                // Bilibili may return a lower public quality even for a successful qn=80
+                // request. That is a playable anonymous response, not an authentication error.
+                if (hasFallbackMedia(response, attemptQn)) {
+                    val actualQn = response.optJSONObject("data")?.optInt("quality") ?: attemptQn
+                    if (actualQn < requestedQn) {
+                        Log.w(TAG, "Bilibili qn=$requestedQn unavailable; using public qn=$actualQn")
+                    }
+                    return response
                 }
-                return fallback
+                failures += IllegalStateException(
+                    "B站 qn=$attemptQn 响应没有可用的 DASH 轨道或 DURL 流"
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                failures += failure
+                val apiFailure = failure as? BiliApiException
+                if (apiFailure?.kind == BiliApiErrorKind.AUTH_REQUIRED && useSessionCookie) {
+                    // Keep the saved credential, but do not let an expired login block public
+                    // playback. The next quality attempt is anonymous and includes try_look=1.
+                    useSessionCookie = false
+                    Log.w(TAG, "Bilibili session was rejected; retrying public playback anonymously")
+                }
+                if (apiFailure?.apiCode == -403 || apiFailure?.apiCode == -352) refreshWbiKey = true
             }
-            throw IllegalStateException(
-                "B站第二次 playurl 响应没有可用的 qn<=$fallbackQn DASH 轨道或 DURL 流"
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (fallbackFailure: Exception) {
-            firstFailure?.let { fallbackFailure.addSuppressed(it) }
-            val message = buildString {
-                append("B站播放地址获取失败：首次 qn=$requestedQn 请求失败；")
-                append("唯一回退请求 qn=$fallbackQn 也未返回可用媒体流。")
-                append(fallbackFailure.message ?: fallbackFailure.javaClass.simpleName)
-            }
-            Log.e(TAG, "Bilibili playurl exhausted two attempts (requested qn=$requestedQn, fallback qn=$fallbackQn)")
-            throw IllegalStateException(message, fallbackFailure)
         }
+
+        val lastFailure = failures.last()
+        failures.dropLast(1).forEach(lastFailure::addSuppressed)
+        if (!allowFallback) {
+            throw IllegalStateException("B站播放地址首次请求失败，已按设置关闭自动刷新/回退。", lastFailure)
+        }
+        val authRequired = failures.filterIsInstance<BiliApiException>()
+            .any { it.kind == BiliApiErrorKind.AUTH_REQUIRED }
+        val message = buildString {
+            append("B站播放地址获取失败：已尝试 ")
+            append(qualities.joinToString(" / ") { "qn=$it" })
+            append("。")
+            if (authRequired) {
+                if (hadSessionCookie) {
+                    append("当前登录态可能已失效，也已尝试匿名公开画质。")
+                } else {
+                    append("该内容可能需要登录或会员权限；普通公开视频无需登录。")
+                }
+            }
+            append(lastFailure.message ?: lastFailure.javaClass.simpleName)
+        }
+        Log.e(TAG, "Bilibili playurl exhausted quality attempts: $qualities")
+        throw IllegalStateException(message, lastFailure)
     }
 
     private fun requestPlayUrl(
@@ -149,7 +149,7 @@ class BiliApi(
         val parameters = buildPlayUrlParameters(aid, cid, quality, hasSessionCookie)
         val mixinKey = getWbiMixinKey(forceRefreshWbiKey)
         val url = buildPlayUrlUrl(parameters, mixinKey, System.currentTimeMillis() / 1000L)
-        val envelope = requestJsonEnvelope(url)
+        val envelope = requestJsonEnvelope(url, includeSessionCookie = hasSessionCookie)
         return decodeApiResponse(envelope.toString())
     }
 
@@ -165,7 +165,11 @@ class BiliApi(
             .host(API_HOST)
             .addPathSegments("x/web-interface/nav")
             .build()
-        val nav = requestJson(navUrl)
+        // WBI image keys are public. Do not let an expired account cookie prevent an
+        // anonymous fallback from even obtaining the signing key.
+        val nav = decodeApiResponse(
+            requestJsonEnvelope(navUrl, includeSessionCookie = false).toString()
+        )
         val data = nav.optJSONObject("data")
             ?: throw IllegalStateException("B站 nav 响应缺少 data")
         val wbi = data.optJSONObject("wbi_img")
@@ -184,18 +188,6 @@ class BiliApi(
         val key = fileName.substringBeforeLast('.', fileName)
         require(key.length >= 32) { "B站 nav 返回的 WBI 图片 key 无效" }
         return key
-    }
-
-    private fun hasExactDashVideo(response: JSONObject, quality: Int): Boolean {
-        val dash = response.optJSONObject("data")?.optJSONObject("dash") ?: return false
-        val videos = dash.optJSONArray("video") ?: return false
-        val audios = dash.optJSONArray("audio") ?: return false
-        val hasVideo = (0 until videos.length()).mapNotNull(videos::optJSONObject).any { track ->
-            track.optInt("id") == quality && hasUsableMediaUrl(track)
-        }
-        val hasAudio = (0 until audios.length()).mapNotNull(audios::optJSONObject)
-            .any(::hasUsableMediaUrl)
-        return hasVideo && hasAudio
     }
 
     private fun hasFallbackMedia(response: JSONObject, quality: Int): Boolean {
@@ -228,7 +220,10 @@ class BiliApi(
     }
 
     private fun readBilibiliCookie(): String? =
-        runCatching { cookieVault.read(CookieAccount.BILIBILI) }
+        runCatching {
+            if (cookieProvider != null) cookieProvider.invoke()
+            else cookieVault.read(CookieAccount.BILIBILI)
+        }
             .onFailure {
                 // A broken/rotated local Keystore entry must not crash public playback.
                 // Never include the cookie value or exception text in logs.
@@ -240,14 +235,14 @@ class BiliApi(
     internal fun requestJson(url: HttpUrl): JSONObject =
         decodeApiResponse(requestJsonEnvelope(url).toString())
 
-    private fun requestJsonEnvelope(url: HttpUrl): JSONObject {
+    private fun requestJsonEnvelope(url: HttpUrl, includeSessionCookie: Boolean = true): JSONObject {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
             .header("Referer", "https://www.bilibili.com/")
             .header("Accept", "application/json")
             .apply {
-                readBilibiliCookie()?.let { header("Cookie", it) }
+                if (includeSessionCookie) readBilibiliCookie()?.let { header("Cookie", it) }
             }
             .get()
             .build()

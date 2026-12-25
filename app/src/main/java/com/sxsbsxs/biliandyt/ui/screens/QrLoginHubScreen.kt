@@ -16,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,7 +36,8 @@ data class QrLoginPlatform(
     val cookieUrl: String,
     val cookieDomain: String,
     val note: String,
-    val nativeBiliApi: Boolean = false
+    val nativeBiliApi: Boolean = false,
+    val clientPackages: List<String> = emptyList()
 )
 
 object QrLoginCatalog {
@@ -48,24 +48,26 @@ object QrLoginCatalog {
             loginUrl = "https://passport.bilibili.com/login",
             cookieUrl = "https://www.bilibili.com/",
             cookieDomain = ".bilibili.com",
-            note = "内置官方 TV/扫码接口直接生成二维码，哔哩哔哩客户端扫码确认后自动加密保存。",
+            note = "原生接口生成二维码，可用另一台设备扫码，也可点“跳转二维码登录”直接拉起本机哔哩哔哩客户端确认。",
             nativeBiliApi = true
         ),
         QrLoginPlatform(
             id = "tencent",
             name = "腾讯视频",
-            loginUrl = "https://v.qq.com/",
+            loginUrl = "https://ui.ptlogin2.qq.com/cgi-bin/login?style=9&appid=716027609&daid=383&s_url=https%3A%2F%2Fv.qq.com%2F",
             cookieUrl = "https://v.qq.com/",
             cookieDomain = ".qq.com",
-            note = "官方登录面板支持 QQ 手机版或微信扫码，扫码确认后点击“保存登录 Cookie”。"
+            note = "官方登录面板支持 QQ 手机版或微信扫码，扫码确认后点击“保存登录 Cookie”。",
+            clientPackages = listOf("com.tencent.qqlive", "com.tencent.mobileqq")
         ),
         QrLoginPlatform(
             id = "douyin",
             name = "抖音",
-            loginUrl = "https://www.douyin.com/",
+            loginUrl = "https://www.douyin.com/passport/general/login_guiding_strategy/",
             cookieUrl = "https://www.douyin.com/",
             cookieDomain = ".douyin.com",
-            note = "官方网页右上角/登录弹窗提供抖音 App 扫码二维码，登录后保存 Cookie 可提升解析成功率。"
+            note = "官方网页右上角/登录弹窗提供抖音 App 扫码二维码，登录后保存 Cookie 可提升解析成功率。",
+            clientPackages = listOf("com.ss.android.ugc.aweme", "com.ss.android.ugc.aweme.lite")
         ),
         QrLoginPlatform(
             id = "kuaishou",
@@ -73,23 +75,26 @@ object QrLoginCatalog {
             loginUrl = "https://www.kuaishou.com/",
             cookieUrl = "https://www.kuaishou.com/",
             cookieDomain = ".kuaishou.com",
-            note = "官方网页提供快手 App 扫码登录入口，确认授权后保存 Cookie。"
+            note = "官方网页提供快手 App 扫码登录入口，确认授权后保存 Cookie。",
+            clientPackages = listOf("com.smile.gifmaker", "com.kuaishou.nebula")
         ),
         QrLoginPlatform(
             id = "iqiyi",
             name = "爱奇艺",
-            loginUrl = "https://passport.iqiyi.com/",
+            loginUrl = "https://www.iqiyi.com/",
             cookieUrl = "https://www.iqiyi.com/",
             cookieDomain = ".iqiyi.com",
-            note = "爱奇艺官方通行证支持手机客户端扫码登录，登录后回到本页保存 Cookie。"
+            note = "爱奇艺官方通行证支持手机客户端扫码登录，登录后回到本页保存 Cookie。",
+            clientPackages = listOf("com.qiyi.video")
         ),
         QrLoginPlatform(
             id = "youku",
             name = "优酷",
-            loginUrl = "https://youku.com/",
+            loginUrl = "https://account.youku.com/login.htm",
             cookieUrl = "https://youku.com/",
             cookieDomain = ".youku.com",
-            note = "优酷官方登录框支持优酷/淘宝 App 扫码，扫码完成后保存 Cookie。"
+            note = "优酷官方登录框支持优酷/淘宝 App 扫码，扫码完成后保存 Cookie。",
+            clientPackages = listOf("com.youku.phone")
         ),
         QrLoginPlatform(
             id = "mgtv",
@@ -97,15 +102,17 @@ object QrLoginCatalog {
             loginUrl = "https://www.mgtv.com/",
             cookieUrl = "https://www.mgtv.com/",
             cookieDomain = ".mgtv.com",
-            note = "芒果TV 官方网页登录弹窗提供手机芒果TV App 扫码入口。"
+            note = "芒果TV 官方网页登录弹窗提供手机芒果TV App 扫码入口。",
+            clientPackages = listOf("com.hunantv.imgo.activity")
         ),
         QrLoginPlatform(
             id = "weibo",
             name = "微博",
-            loginUrl = "https://weibo.com/",
+            loginUrl = "https://passport.weibo.com/sso/signin?entry=weibo&r=https%3A%2F%2Fweibo.com%2F",
             cookieUrl = "https://weibo.com/",
             cookieDomain = ".weibo.com",
-            note = "微博官方登录页支持微博客户端扫码，适用于微博视频解析下载。"
+            note = "微博官方登录页支持微博客户端扫码，适用于微博视频解析下载。",
+            clientPackages = listOf("com.sina.weibo")
         )
     )
 }
@@ -120,7 +127,6 @@ fun QrLoginHubScreen(
     onCookieProfilesChange: (List<YoutubeCookieProfileSummary>) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val profileStore = remember(context) { YoutubeCookieProfileStore(context) }
 
@@ -187,18 +193,33 @@ fun QrLoginHubScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                "跳转二维码登录",
-                modifier = Modifier.clickable { runCatching { uriHandler.openUri(selectedPlatform.loginUrl) } },
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = androidx.compose.ui.graphics.Color(0xFF1E88E5)
-            )
-            Icon(
-                Icons.Outlined.OpenInNew,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = androidx.compose.ui.graphics.Color(0xFF1E88E5)
-            )
+            if (!selectedPlatform.nativeBiliApi) {
+                Text(
+                    "跳转二维码登录",
+                    modifier = Modifier.clickable {
+                        val opened = openOfficialQrClient(
+                            context = context,
+                            url = selectedPlatform.loginUrl,
+                            packages = selectedPlatform.clientPackages
+                        )
+                        if (!opened) {
+                            android.widget.Toast.makeText(
+                                context,
+                                "未检测到${selectedPlatform.name}客户端，或当前版本不支持此登录入口；请安装/升级后重试，也可以直接在下方页面扫码",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = androidx.compose.ui.graphics.Color(0xFF1E88E5)
+                )
+                Icon(
+                    Icons.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = androidx.compose.ui.graphics.Color(0xFF1E88E5)
+                )
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 "网页 Cookie 登录",
