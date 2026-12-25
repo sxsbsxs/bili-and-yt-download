@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 
 enum class AppThemeMode { SYSTEM, LIGHT, DARK, OLED }
@@ -39,7 +41,36 @@ fun BiliAndYtTheme(mode:AppThemeMode=AppThemeMode.SYSTEM,dynamicColor:Boolean=fa
  val dark=when(mode){AppThemeMode.SYSTEM->systemDark;AppThemeMode.LIGHT->false;AppThemeMode.DARK,AppThemeMode.OLED->true}
  val dynamic=dynamicColor && Build.VERSION.SDK_INT>=Build.VERSION_CODES.S && mode!=AppThemeMode.OLED
  val base=when {dynamic && dark->dynamicDarkColorScheme(context);dynamic->dynamicLightColorScheme(context);dark->DarkColors;else->LightColors}
- val primary=accentOverride?:base.primary
- val scheme=base.copy(primary=primary,primaryContainer=if(accentOverride!=null) primary.copy(alpha=.18f) else base.primaryContainer,background=if(mode==AppThemeMode.OLED) OledBackground else base.background,surface=if(mode==AppThemeMode.OLED) OledSurface else base.surface,surfaceVariant=if(mode==AppThemeMode.OLED) OledSurfaceVariant else base.surfaceVariant)
+ val surface=if(mode==AppThemeMode.OLED) OledSurface else base.surface
+ // Wallpaper-based dynamic color owns the palette, so a previously saved accent must not override it.
+ val accent=accentOverride?.takeUnless { dynamic }
+ val primary=accent?.let { readableAccent(it, surface, dark) } ?: base.primary
+ val onPrimary=accent?.let { bestOnColor(primary) } ?: base.onPrimary
+ val primaryContainer=accent?.let { lerp(surface, primary, if(dark) .34f else .16f) } ?: base.primaryContainer
+ val onPrimaryContainer=accent?.let { if(dark) Color(0xFFEAF2FF) else Color(0xFF0B1F33) } ?: base.onPrimaryContainer
+ val baseSurface = if(mode==AppThemeMode.OLED) OledSurface else if(dark) Color(0xFF1B1C1F) else base.surface
+ val baseBg = if(mode==AppThemeMode.OLED) OledBackground else if(dark) Color(0xFF1B1C1F) else base.background
+ val scheme=base.copy(primary=primary,onPrimary=onPrimary,primaryContainer=primaryContainer,onPrimaryContainer=onPrimaryContainer,background=baseBg,surface=if(mode==AppThemeMode.OLED) OledSurface else baseSurface,surfaceVariant=if(mode==AppThemeMode.OLED) OledSurfaceVariant else base.surfaceVariant)
  CompositionLocalProvider(LocalDownloadColors provides if(dark) DarkDownloadColors else LightDownloadColors) { MaterialTheme(colorScheme=scheme,typography=AppTypography,shapes=AppShapes,content=content) }
+}
+
+private fun readableAccent(accent: Color, surface: Color, dark: Boolean): Color {
+ var color=accent
+ repeat(8) {
+  if (contrastRatio(color,surface)>=3f) return color
+  color=if(dark) lerp(color,Color.White,.2f) else lerp(color,Color.Black,.2f)
+ }
+ return color
+}
+
+private fun bestOnColor(background: Color): Color {
+ val light=Color.White
+ val dark=Color(0xFF0B1F33)
+ return if (contrastRatio(light,background)>=contrastRatio(dark,background)) light else dark
+}
+
+private fun contrastRatio(first: Color, second: Color): Float {
+ val a=first.luminance()+.05f
+ val b=second.luminance()+.05f
+ return if (a>b) a/b else b/a
 }

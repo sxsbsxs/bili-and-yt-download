@@ -22,10 +22,12 @@ import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliCollectionEntry
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import com.sxsbsxs.biliandyt.worker.DownloadWorker
+import com.sxsbsxs.biliandyt.diagnostics.DownloadLogStore
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.net.URI
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * Engine-independent task façade. WorkManager owns execution lifetime; Room owns task state.
@@ -330,6 +332,7 @@ class DownloadManager(
 
     suspend fun resume(id: String) {
         repository.transition(id, DownloadStatus.QUEUED)
+        repository.updateScheduledAt(id, null)
         schedule(id)
     }
 
@@ -340,7 +343,35 @@ class DownloadManager(
 
     suspend fun retry(id: String) {
         repository.transition(id, DownloadStatus.QUEUED)
+        repository.updateScheduledAt(id, null)
         schedule(id)
+    }
+
+    /** Schedules a queued or paused task to start at an absolute time in the future. */
+    suspend fun scheduleAt(id: String, atMillis: Long) {
+        val task = repository.getTask(id) ?: throw IllegalArgumentException("找不到要定时的任务")
+        require(atMillis >= System.currentTimeMillis()) { "定时时间必须晚于当前时间。" }
+        if (task.status == DownloadStatus.PAUSED) {
+            repository.transition(id, DownloadStatus.QUEUED)
+        } else {
+            require(task.status == DownloadStatus.QUEUED) { "只有等待中或已暂停的任务可以定时开始。" }
+        }
+        repository.updateScheduledAt(id, atMillis)
+        workManager.cancelUniqueWork(workName(id))
+        schedule(id, ExistingWorkPolicy.REPLACE)
+    }
+
+    /** Clears a pending schedule and starts a queued/paused task immediately. */
+    suspend fun startNow(id: String) {
+        val task = repository.getTask(id) ?: throw IllegalArgumentException("找不到要开始的任务")
+        if (task.status == DownloadStatus.PAUSED) {
+            repository.transition(id, DownloadStatus.QUEUED)
+        } else {
+            require(task.status == DownloadStatus.QUEUED) { "只有等待中或已暂停的任务可以立即开始。" }
+        }
+        repository.updateScheduledAt(id, null)
+        workManager.cancelUniqueWork(workName(id))
+        schedule(id, ExistingWorkPolicy.REPLACE)
     }
 
     suspend fun delete(id: String, deleteOutputFile: Boolean) {
@@ -373,6 +404,7 @@ class DownloadManager(
             }
         }
         repository.delete(id)
+        DownloadLogStore.clear(appContext, id)
         if (task.status !in setOf(
                 DownloadStatus.FETCHING_INFO,
                 DownloadStatus.DOWNLOADING,
@@ -485,7 +517,7 @@ class DownloadManager(
             NetworkType.CONNECTED
         }
 
-        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+        val requestBuilder = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(DownloadWorker.KEY_TASK_ID to taskId))
             .setConstraints(
                 Constraints.Builder()
@@ -494,7 +526,9 @@ class DownloadManager(
             )
             .addTag(TAG_DOWNLOAD)
             .addTag(workName(taskId))
-            .build()
+        val delayMillis = task.scheduledAt?.minus(System.currentTimeMillis())?.coerceAtLeast(0L) ?: 0L
+        if (delayMillis > 0L) requestBuilder.setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+        val request = requestBuilder.build()
 
         workManager.enqueueUniqueWork(
             workName(taskId),

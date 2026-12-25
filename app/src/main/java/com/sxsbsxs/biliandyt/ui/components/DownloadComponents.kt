@@ -6,8 +6,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,6 +50,9 @@ import com.sxsbsxs.biliandyt.ui.theme.Dimens
 import com.sxsbsxs.biliandyt.ui.theme.PillShape
 import com.sxsbsxs.biliandyt.ui.theme.ProgressNumberStyle
 import com.sxsbsxs.biliandyt.ui.theme.LocalDownloadColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class ActionButtonState { DEFAULT, PRESSED, DISABLED, LOADING, FOCUSED }
 
@@ -133,6 +139,7 @@ fun ProgressBarWithMeta(progress: Float, meta: String, modifier: Modifier=Modifi
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DownloadQueueItem(
     task: DownloadTask,
@@ -141,7 +148,13 @@ fun DownloadQueueItem(
     onRetry: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
-    onDetails: (() -> Unit)? = null
+    onDetails: (() -> Unit)? = null,
+    onViewLog: (() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     val semantic = LocalDownloadColors.current
     val statusColor = when (task.status) {
@@ -176,10 +189,21 @@ fun DownloadQueueItem(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(
+            if (onClick != null || onLongClick != null) {
+                Modifier.combinedClickable(
+                    onClick = { onClick?.invoke() },
+                    onLongClick = onLongClick
+                )
+            } else Modifier
+        ),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
         Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -187,12 +211,19 @@ fun DownloadQueueItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onClick?.invoke() },
+                        modifier = Modifier.padding(end = 0.dp)
+                    )
+                }
                 if (!task.coverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = task.coverUrl, contentDescription = task.title,
-                        modifier = Modifier.size(88.dp, 62.dp).background(
-                            MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium
-                        ),
+                        modifier = Modifier.size(88.dp, 62.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 } else {
@@ -215,6 +246,19 @@ fun DownloadQueueItem(
                         Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.13f)) {
                             Text(statusText(task.status), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall, color = statusColor)
+                        }
+                        task.scheduledAt?.takeIf { task.status == DownloadStatus.QUEUED }?.let { scheduled ->
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    "定时 " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(scheduled)),
+                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
                         }
                         task.uploader?.takeIf(String::isNotBlank)?.let {
                             Text(it, style = MaterialTheme.typography.labelSmall,
@@ -240,6 +284,9 @@ fun DownloadQueueItem(
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             if (onDetails != null) DropdownMenuItem(
                                 text = { Text("任务详情") }, onClick = { menuExpanded = false; onDetails() }
+                            )
+                            if (onViewLog != null) DropdownMenuItem(
+                                text = { Text("下载日志") }, onClick = { menuExpanded = false; onViewLog() }
                             )
                             if (onCancel != null) DropdownMenuItem(
                                 text = { Text("取消任务") }, onClick = { menuExpanded = false; onCancel() }
@@ -281,6 +328,7 @@ fun DownloadQueueItem(
             if (details.isNotEmpty()) Text(details.joinToString("  ·  "),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
+            footer?.invoke(this)
         }
     }
 }

@@ -48,7 +48,7 @@ object YtDlpPlaylistParser {
 
                 val rawId = item.optString("id").takeIf { ENTRY_ID.matches(it) }
                     ?: idFromUrl(webpageUrl)
-                    ?: "item-\${webpageUrl.hashCode().toUInt().toString(16)}"
+                    ?: "item-${webpageUrl.hashCode().toUInt().toString(16)}"
                 val thumbnail = item.optString("thumbnail").takeIf(String::isNotBlank)
                     ?: item.optJSONArray("thumbnails")?.let { thumbs ->
                         thumbs.optJSONObject(thumbs.length() - 1)?.optString("url")
@@ -59,7 +59,7 @@ object YtDlpPlaylistParser {
                         id = "$itemExtractor:$rawId",
                         webpageUrl = webpageUrl,
                         title = item.optString("title").takeIf(String::isNotBlank)
-                            ?: "视频 \${index + 1}",
+                            ?: "视频 ${index + 1}",
                         thumbnailUrl = thumbnail,
                         durationSeconds = item.optDouble("duration", Double.NaN)
                             .takeIf { it.isFinite() && it >= 0 }?.toLong(),

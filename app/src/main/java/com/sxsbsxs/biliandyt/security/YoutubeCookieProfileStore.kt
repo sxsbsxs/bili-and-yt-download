@@ -140,6 +140,27 @@ class YoutubeCookieProfileStore(context: Context) {
         return if (merged.isEmpty()) "" else NetscapeCookieCodec.serialize(merged.values.toList())
     }
 
+    /** Enabled profile cookies whose domains match [targetUrl]; null when none match. */
+    @Synchronized
+    fun readEnabledCookieTextForUrl(targetUrl: String): String? {
+        val now = System.currentTimeMillis() / 1000L
+        val merged = LinkedHashMap<Triple<String, String, String>, NetscapeCookie>()
+        readRecords().filter { it.optBoolean(KEY_ENABLED, true) }.forEach { record ->
+            val id = record.getString(KEY_ID)
+            val decrypted = runCatching { decrypt(id, record.getString(KEY_ENCRYPTED)) }.getOrNull()
+                ?: return@forEach
+            CookieDomainMatcher.cookiesForUrl(
+                NetscapeCookieCodec.parse(decrypted),
+                targetUrl,
+                now
+            ).forEach { cookie ->
+                merged[Triple(cookie.domain, cookie.path, cookie.name)] = cookie
+            }
+        }
+        return merged.values.toList().takeIf { it.isNotEmpty() }
+            ?.let { NetscapeCookieCodec.serialize(it) }
+    }
+
     /**
      * Imports the enabled YouTube cookie entries from a YTDLnis JSON backup.
      * Only YouTube/Google domains and authenticated session cookies are kept.

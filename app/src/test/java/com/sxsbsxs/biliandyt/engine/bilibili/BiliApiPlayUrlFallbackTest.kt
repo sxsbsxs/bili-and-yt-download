@@ -82,6 +82,34 @@ class BiliApiPlayUrlFallbackTest {
     }
 
     @Test
+    fun bestQualityAcceptsHighestAvailableTrackWithoutDowngradeFallback() {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"code":0,"data":{"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/$imgKey.png","sub_url":"https://i0.hdslb.com/bfs/wbi/$subKey.png"}}}"""
+            )
+        )
+        server.enqueue(MockResponse().setBody(playUrlResponse(80)))
+
+        val result = api.getPlayUrl(aid = 170001L, cid = 273713L, quality = 127)
+
+        assertEquals(0, result.optInt("code"))
+        val dash = result.optJSONObject("data")!!.optJSONObject("dash")!!
+        val videos = dash.optJSONArray("video")!!
+        val selected = BiliDashTrackSelector.selectVideoTrack(
+            (0 until videos.length()).mapNotNull(videos::optJSONObject),
+            127
+        )
+        assertNotNull(selected)
+        assertEquals(80, selected!!.optInt("id"))
+
+        val navRequest = server.takeRequest()
+        val playurlRequest = server.takeRequest()
+        assertEquals("/x/web-interface/nav", navRequest.requestUrl!!.encodedPath)
+        assertEquals("127", playurlRequest.requestUrl!!.queryParameter("qn"))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun cachesWbiMixinKeyAcrossPlayurlCallsInMemory() {
         server.enqueue(
             MockResponse().setBody(

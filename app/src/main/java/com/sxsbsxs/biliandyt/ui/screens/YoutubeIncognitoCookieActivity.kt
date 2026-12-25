@@ -1,7 +1,6 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
-import android.app.Activity
-import android.graphics.Color
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
@@ -11,77 +10,86 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.sxsbsxs.biliandyt.security.YoutubeWebViewCookieExporter
+import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
+import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
 
 /**
  * YouTube's private login browser. The manifest runs this Activity in
  * :incognito_process; on Android P+ it also receives its own Chromium data dir.
  * Never call removeAllCookies from the main app process.
  */
-class YoutubeIncognitoCookieActivity : Activity() {
-    private lateinit var browser: WebView
-    private lateinit var status: TextView
-    private lateinit var saveButton: Button
+class YoutubeIncognitoCookieActivity : ComponentActivity() {
+    private var browser: WebView? = null
     private var pendingSave = false
     private var targetUrl: String = "https://www.youtube.com/"
+    private var desktop = false
+    private var statusText by mutableStateOf("正在启动独立登录环境…")
+    private var saveEnabled by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WebView.setDataDirectorySuffix(COOKIE_WEBVIEW_SUFFIX)
         }
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         targetUrl = intent.getStringExtra(EXTRA_URL) ?: "https://www.youtube.com/"
-        val desktop = intent.getBooleanExtra(EXTRA_DESKTOP, false)
+        desktop = intent.getBooleanExtra(EXTRA_DESKTOP, false)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+        setContent {
+            BiliAndYtTheme(mode = AppThemeMode.SYSTEM) {
+                IncognitoLoginScreen(
+                    status = statusText,
+                    saveEnabled = saveEnabled,
+                    onClose = { setResult(RESULT_CANCELED); finish() },
+                    onSave = ::refreshAndExport,
+                    onBrowserCreated = { view ->
+                        browser = view
+                        configureBrowser(view)
+                    },
+                    onBrowserReleased = { view ->
+                        if (browser === view) {
+                            browser = null
+                            destroyBrowser(view)
+                        }
+                    }
+                )
+            }
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-        }
-        val title = TextView(this).apply {
-            text = "无痕网页登录"
-            textSize = 19f
-            setTextColor(Color.BLACK)
-        }
-        val close = Button(this).apply {
-            text = "关闭"
-            setOnClickListener { setResult(RESULT_CANCELED); finish() }
-        }
-        header.addView(title, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(close)
-        status = TextView(this).apply {
-            text = "正在启动独立登录环境…"
-            textSize = 13f
-            setTextColor(Color.DKGRAY)
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-        }
-        browser = WebView(this)
-        saveButton = Button(this).apply {
-            text = "完成登录并保存 Cookie"
-            isEnabled = false
-            setOnClickListener { refreshAndExport() }
-        }
-        root.addView(header)
-        root.addView(status)
-        root.addView(browser, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        root.addView(saveButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(56)
-        ).apply { setMargins(dp(16), dp(8), dp(16), dp(12)) })
-        setContentView(root)
+    }
 
+    private fun configureBrowser(view: WebView) {
         val manager = CookieManager.getInstance()
         manager.setAcceptCookie(true)
-        browser.apply {
+        view.apply {
             settings.javaScriptEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.domStorageEnabled = false
@@ -98,21 +106,21 @@ class YoutubeIncognitoCookieActivity : Activity() {
             }
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                    status.text = "正在加载网页登录页面…"
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    statusText = "正在加载网页登录页面…"
                     super.onPageStarted(view, url, favicon)
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     manager.flush()
-                    status.text = if (url?.contains("robots.txt", true) == true) {
+                    statusText = if (url?.contains("robots.txt", true) == true) {
                         "会话刷新完成，正在读取 Cookie…"
                     } else {
                         view?.title?.takeIf(String::isNotBlank)?.let { "已加载：$it。请完成登录。" }
                             ?: "网页已加载。请完成登录后保存。"
                     }
-                    saveButton.isEnabled = true
+                    saveEnabled = true
                     if (pendingSave && url?.contains("youtube.com/robots.txt", true) == true) {
                         pendingSave = false
                         exportCookies()
@@ -124,27 +132,27 @@ class YoutubeIncognitoCookieActivity : Activity() {
                 }
             }
         }
-        manager.setAcceptThirdPartyCookies(browser, true)
+        manager.setAcceptThirdPartyCookies(view, true)
         // This process has a separate WebView data directory. Clear only that
         // directory's session, never the ordinary app's login state.
         manager.removeAllCookies {
             WebStorage.getInstance().deleteAllData()
-            browser.clearHistory()
-            browser.clearCache(true)
-            browser.clearFormData()
-            browser.post { browser.loadUrl(targetUrl) }
+            view.clearHistory()
+            view.clearCache(true)
+            view.clearFormData()
+            view.post { view.loadUrl(targetUrl) }
         }
     }
 
     private fun refreshAndExport() {
         pendingSave = true
-        saveButton.isEnabled = false
-        status.text = "正在刷新 YouTube 会话…"
-        browser.loadUrl("https://www.youtube.com/robots.txt")
+        saveEnabled = false
+        statusText = "正在刷新网页登录会话…"
+        browser?.loadUrl("https://www.youtube.com/robots.txt")
     }
 
     private fun exportCookies() {
-        saveButton.isEnabled = false
+        saveEnabled = false
         runCatching {
             CookieManager.getInstance().flush()
             YoutubeWebViewCookieExporter.export(
@@ -157,19 +165,22 @@ class YoutubeIncognitoCookieActivity : Activity() {
             setResult(RESULT_OK, intent.putExtra(EXTRA_COOKIE_TEXT, cookieText))
             finish()
         }.onFailure { error ->
-            status.text = error.message ?: "没有读取到有效登录 Cookie，请确认已登录后重试。"
-            saveButton.isEnabled = true
+            statusText = error.message ?: "没有读取到有效登录 Cookie，请确认已登录后重试。"
+            saveEnabled = true
         }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun destroyBrowser(view: WebView) {
+        view.stopLoading()
+        view.webChromeClient = null
+        view.webViewClient = WebViewClient()
+        view.destroy()
+    }
 
     override fun onDestroy() {
-        if (::browser.isInitialized) {
-            browser.stopLoading()
-            browser.webChromeClient = null
-            browser.webViewClient = WebViewClient()
-            browser.destroy()
+        browser?.let {
+            browser = null
+            destroyBrowser(it)
         }
         super.onDestroy()
     }
@@ -180,5 +191,63 @@ class YoutubeIncognitoCookieActivity : Activity() {
         const val EXTRA_DESKTOP = "youtube_incognito_desktop"
         const val EXTRA_COOKIE_TEXT = "youtube_incognito_cookie_text"
         const val EXTRA_ERROR = "youtube_incognito_error"
+    }
+}
+
+@Composable
+private fun IncognitoLoginScreen(
+    status: String,
+    saveEnabled: Boolean,
+    onClose: () -> Unit,
+    onSave: () -> Unit,
+    onBrowserCreated: (WebView) -> Unit,
+    onBrowserReleased: (WebView) -> Unit
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 6.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Outlined.Close, contentDescription = "关闭无痕登录")
+                }
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text("无痕网页登录", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "独立进程与 Cookie 存储，不影响主应用登录状态",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                status,
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            AndroidView(
+                factory = { context ->
+                    WebView(context).also(onBrowserCreated)
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                onRelease = onBrowserReleased
+            )
+            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Button(
+                        onClick = onSave,
+                        enabled = saveEnabled,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text(if (saveEnabled) "完成登录并保存 Cookie" else "等待页面加载…")
+                    }
+                }
+            }
+        }
     }
 }

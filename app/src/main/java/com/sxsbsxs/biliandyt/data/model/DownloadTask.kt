@@ -13,5 +13,7 @@ data class DownloadTask(
  val speed:Long=0L, val outputPath:String?=null, val fileName:String?=null,
  val format:String?=null, val quality:String?=null, val codec:String?=null,
  val errorCode:String?=null, val errorMessage:String?=null,
- val createdAt:Long, val updatedAt:Long, val completedAt:Long?=null
+ val createdAt:Long, val updatedAt:Long, val completedAt:Long?=null,
+ /** Optional user-scheduled start time in epoch milliseconds. */
+ val scheduledAt:Long?=null
 )

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 
 internal enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
-    ACCOUNTS("网站授权", "管理需要登录的网站访问权限", Icons.Outlined.AccountCircle),
+    ACCOUNTS("登录与授权", "扫码登录与网页 Cookie 统一管理", Icons.Outlined.AccountCircle),
     DOWNLOAD("下载任务", "最高画质、并发、队列与重复下载", Icons.Outlined.Download),
     NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Wifi),
     PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
@@ -60,22 +60,15 @@ internal fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceVariant
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    page.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-        }
+        Icon(
+            page.icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(page.title, style = MaterialTheme.typography.bodyMedium)
+            Text(page.title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 summary,
                 style = MaterialTheme.typography.labelSmall,
@@ -84,11 +77,7 @@ internal fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> U
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Icon(
-            Icons.Outlined.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+
     }
 }
 
@@ -105,10 +94,10 @@ internal fun SettingsSectionTitle(title: String) {
 @Composable
 internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content
         )
         HorizontalDivider(
@@ -133,7 +122,7 @@ internal fun SettingsSwitchRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 detail,
                 style = MaterialTheme.typography.bodySmall,

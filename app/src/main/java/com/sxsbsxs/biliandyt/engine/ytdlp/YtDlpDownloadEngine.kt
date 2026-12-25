@@ -22,6 +22,7 @@ import com.sxsbsxs.biliandyt.security.CookieVault
 import com.sxsbsxs.biliandyt.security.NetscapeCookieCodec
 import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import com.sxsbsxs.biliandyt.security.SafeLog
+import com.sxsbsxs.biliandyt.diagnostics.DownloadLogStore
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
 import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
@@ -78,6 +79,11 @@ class YtDlpDownloadEngine(
             )
         }
         val settings = settingsStore.youtubeSettings.first()
+        DownloadLogStore.append(
+            appContext,
+            task.id,
+            "开始 yt-dlp 任务：" + (task.title ?: task.sourceUrl)
+        )
         val directory = File(
             appContext.getExternalFilesDir(null) ?: appContext.filesDir,
             "downloads"
@@ -236,11 +242,25 @@ class YtDlpDownloadEngine(
                         request.addOption("--add-header", "Cookie: " + cookieText)
                     }
                 }
+            } else if (settings.useCookies) {
+                val matchedCookies = youtubeCookieProfiles.readEnabledCookieTextForUrl(task.sourceUrl)
+                if (!matchedCookies.isNullOrBlank() && NetscapeCookieCodec.parse(matchedCookies).isNotEmpty()) {
+                    temporaryCookieFile = File(
+                        appContext.cacheDir,
+                        "site-cookies-" + task.id + ".txt"
+                    ).apply {
+                        writeText(matchedCookies.trimEnd() + "\n", Charsets.UTF_8)
+                        setReadable(false, false)
+                        setReadable(true, true)
+                    }
+                    request.addOption("--cookies", temporaryCookieFile!!.absolutePath)
+                }
             }
 
             val recentOutput = ConcurrentLinkedDeque<String>()
             val callback = DownloadProgressCallback { progress, eta, line ->
                 line?.takeIf { it.isNotBlank() }?.let { raw ->
+                    DownloadLogStore.append(appContext, task.id, raw)
                     val safeLine = SafeLog.redact(raw)
                         .replace(Regex("""https?://\S+"""), "[URL]")
                         .take(240)
@@ -285,6 +305,11 @@ class YtDlpDownloadEngine(
             }
             if (!response.isSuccess) {
                 val details = recentOutput.toList().takeLast(6).joinToString(" | ")
+                DownloadLogStore.append(
+                    appContext,
+                    task.id,
+                    "yt-dlp 失败，退出码：${response.exitCode}" + if (details.isNotBlank()) "；$details" else ""
+                )
                 throw IllegalStateException(
                     buildString {
                         append("yt-dlp 下载失败，退出码：${response.exitCode}")
@@ -328,6 +353,11 @@ class YtDlpDownloadEngine(
                 }
                 publishedUri.toString()
             } else output.absolutePath
+            DownloadLogStore.append(
+                appContext,
+                task.id,
+                "yt-dlp 完成：${output.name}（${completedBytes} 字节）"
+            )
             onProgress(EngineProgress(completedBytes, completedBytes, 0L, 100f, com.sxsbsxs.biliandyt.engine.EnginePhase.POST_PROCESSING))
             EngineResult(finalOutputPath)
         } finally {

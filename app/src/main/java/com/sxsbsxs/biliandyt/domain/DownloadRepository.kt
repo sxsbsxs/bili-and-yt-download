@@ -85,6 +85,11 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
         dao.update(current.copy(outputPath = path, updatedAt = System.currentTimeMillis()))
     }
 
+    suspend fun updateScheduledAt(id: String, scheduledAt: Long?) = mutex.withLock {
+        requireNotNull(dao.getById(id)) { "Download task not found: $id" }
+        dao.updateScheduledAt(id, scheduledAt, System.currentTimeMillis())
+    }
+
     suspend fun recoverInterruptedTasks(): Int = mutex.withLock {
         val interrupted = dao.getInterrupted()
         interrupted.forEach { task ->

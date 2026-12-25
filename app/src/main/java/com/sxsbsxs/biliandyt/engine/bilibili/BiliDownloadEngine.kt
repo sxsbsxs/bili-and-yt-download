@@ -14,6 +14,7 @@ import com.sxsbsxs.biliandyt.engine.ResumableFileDownloader
 import com.sxsbsxs.biliandyt.storage.SafDownloadStorage
 import com.sxsbsxs.biliandyt.storage.MediaStoreDownloadStorage
 import com.sxsbsxs.biliandyt.security.CookieVault
+import com.sxsbsxs.biliandyt.diagnostics.DownloadLogStore
 import com.sxsbsxs.biliandyt.engine.bilibili.model.BiliQualityCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,10 +69,25 @@ class BiliDownloadEngine(
         val maxConnections = settings.maxConcurrentConnections
         val sourceUrl = extractVideoUrl(task.sourceUrl)
         val video = resolveVideo(sourceUrl)
+        DownloadLogStore.append(
+            appContext,
+            task.id,
+            "开始 B站原生任务：${video.title}（av${video.aid} / cid=${video.cid}，请求画质 ${task.quality ?: "自动"}）"
+        )
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and qn=64 fallback; this path does not start yt-dlp or Python.
         val audioOnly = settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY
         val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, audioOnly)
+        DownloadLogStore.append(
+            appContext,
+            task.id,
+            "解析成功：容器 ${playUrl.container}，" +
+                (if (playUrl.dashVideo != null || playUrl.dashAudio != null) {
+                    "DASH 视频=${playUrl.dashVideo?.size ?: 0} 字节 / 音频=${playUrl.dashAudio?.size ?: 0} 字节"
+                } else {
+                    "DURL 分段=${playUrl.segments.size}"
+                })
+        )
         if (audioOnly && playUrl.dashAudio == null) {
             throw IllegalStateException("当前B站视频没有可用的 DASH 音轨，无法按仅音频模式下载；请切换为视频模式后重试。")
         }
@@ -88,6 +104,7 @@ class BiliDownloadEngine(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
             val finalPath = saveSidecars(video, result.outputPath, directory, settings, allowBurn = false)
+            DownloadLogStore.append(appContext, task.id, "B站仅音频任务完成：${File(finalPath).name}")
             return@withContext EngineResult(finalPath)
         }
         if (playUrl.dashVideo != null && playUrl.dashAudio != null) {
@@ -95,6 +112,7 @@ class BiliDownloadEngine(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
             val finalPath = saveSidecars(video, result.outputPath, directory, settings)
+            DownloadLogStore.append(appContext, task.id, "B站 DASH 任务完成：${File(finalPath).name}")
             return@withContext EngineResult(finalPath)
         }
         val outputExtension = settings.container
@@ -158,6 +176,7 @@ class BiliDownloadEngine(
             assembled.delete()
         }
         val finalPath = saveSidecars(video, output.absolutePath, directory, settings)
+        DownloadLogStore.append(appContext, task.id, "B站 DURL 任务完成：${File(finalPath).name}")
         EngineResult(finalPath)
     }
 

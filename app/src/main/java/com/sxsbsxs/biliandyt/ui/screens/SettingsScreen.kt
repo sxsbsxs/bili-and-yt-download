@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -45,6 +46,7 @@ import com.sxsbsxs.biliandyt.storage.FileNameContext
 import com.sxsbsxs.biliandyt.storage.FileNameTemplate
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import com.sxsbsxs.biliandyt.data.settings.YoutubeCommandTemplate
@@ -88,9 +90,18 @@ fun SettingsScreen(
     onBiliLogin: () -> Unit,
     onClearBiliCookie: () -> Unit,
     onCleanupTemporaryFiles: () -> Unit,
-    openUpdateOnStart: Boolean = false
+    openUpdateOnStart: Boolean = false,
+    openAccountsOnStart: Boolean = false
 ) {
-    var page by remember(openUpdateOnStart) { mutableStateOf<SettingsPage?>(if (openUpdateOnStart) SettingsPage.UPDATING else null) }
+    var page by remember(openUpdateOnStart, openAccountsOnStart) {
+        mutableStateOf<SettingsPage?>(
+            when {
+                openUpdateOnStart -> SettingsPage.UPDATING
+                openAccountsOnStart -> SettingsPage.ACCOUNTS
+                else -> null
+            }
+        )
+    }
     var searchQuery by remember { mutableStateOf("") }
     var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -211,7 +222,7 @@ fun SettingsScreen(
             IconButton(onClick = { if (page != null) page = null else onBack() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Text(page?.title ?: "设置", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(page?.title ?: "设置", fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
         }
 
         Column(
@@ -264,9 +275,23 @@ fun SettingsScreen(
                             SettingsEntry(
                                 entry,
                                 if (entry == SettingsPage.ACCOUNTS) {
-                                    "网页登录凭证 · " + if (biliCookieSaved || youtubeCookieSaved) "已保存" else "未配置"
+                                    "扫码与网页登录统一管理 · " + if (biliCookieSaved || youtubeCookieSaved) "已保存" else "未配置"
                                 } else entry.subtitle
                             ) { page = entry }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("多平台扫码登录", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "跳转二维码登录",
+                                modifier = Modifier.clickable(onClick = onBiliLogin).padding(vertical = 6.dp),
+                                color = Color(0xFF1E88E5),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                                )
+                            )
                         }
                     }
                 }
@@ -279,50 +304,47 @@ fun SettingsScreen(
             } else {
                 when (page) {
                     SettingsPage.ACCOUNTS -> {
-                        SettingsGroup("网站登录凭证") {
-                            AccountStatusRow("扫码授权", when { !biliCookieSaved -> "未配置"; !biliAccountName.isNullOrBlank() -> "已授权 · $biliAccountName"; else -> "凭证已保存" }, biliCookieSaved)
+                        SettingsGroup("登录与授权") {
+                            Button(onClick = onBiliLogin, modifier = Modifier.fillMaxWidth()) {
+                                Text("打开多平台扫码登录中心")
+                            }
+                            AccountStatusRow("扫码登录状态", when { !biliCookieSaved -> "未配置"; !biliAccountName.isNullOrBlank() -> "已授权 · $biliAccountName"; else -> "凭证已保存" }, biliCookieSaved)
                             if (biliCookieSaved && !biliAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (!biliAccountFace.isNullOrBlank()) {
                                         AsyncImage(
                                             model = biliAccountFace,
-                                            contentDescription = "网站 账号头像",
-                                            modifier = Modifier.size(42.dp),
+                                            contentDescription = "账号头像",
+                                            modifier = Modifier.size(42.dp).clip(CircleShape),
                                             contentScale = ContentScale.Crop
                                         )
                                     }
-                                    Text(biliAccountName, style = MaterialTheme.typography.titleSmall,
+                                    Text(biliAccountName.orEmpty(), style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
-                            Text("通过受支持的移动端扫码完成授权。凭证经过 Android Keystore 加密后保存在本机。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = onBiliLogin, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (biliCookieSaved) "重新授权" else "开始扫码授权")
-                            }
                             if (biliCookieSaved) {
                                 TextButton(onClick = { confirmClearAccount = "bili" }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("退出登录并清除凭证")
+                                    Text("退出扫码登录并清除凭证")
                                 }
                             }
                         }
-                        SettingsGroup("浏览器 Cookie 配置") {
-                            AccountStatusRow("浏览器授权", when { !youtubeCookieSaved -> "未配置"; !youtubeAccountName.isNullOrBlank() -> "已授权 · $youtubeAccountName"; else -> "凭证已保存" }, youtubeCookieSaved)
+                        SettingsGroup("网页 Cookie 登录") {
+                            AccountStatusRow("网页登录状态", when { !youtubeCookieSaved -> "未配置"; !youtubeAccountName.isNullOrBlank() -> "已授权 · $youtubeAccountName"; else -> "凭证已保存" }, youtubeCookieSaved)
                             if (youtubeCookieSaved && !youtubeAccountName.isNullOrBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (!youtubeAccountAvatar.isNullOrBlank()) {
                                         AsyncImage(
                                             model = youtubeAccountAvatar,
-                                            contentDescription = "网站 账号头像",
-                                            modifier = Modifier.size(42.dp),
+                                            contentDescription = "网页登录账号头像",
+                                            modifier = Modifier.size(42.dp).clip(CircleShape),
                                             contentScale = ContentScale.Crop
                                         )
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(youtubeAccountName, style = MaterialTheme.typography.titleSmall)
+                                        Text(youtubeAccountName.orEmpty(), style = MaterialTheme.typography.titleSmall)
                                         youtubeAccountHandle?.let {
                                             Text(it, style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -334,18 +356,18 @@ fun SettingsScreen(
                                 onClick = { youtubeBackupCookieLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("导入网页登录 Cookie 备份") }
-                            Text("使用内置浏览器完成网页登录。支持多个 Cookie 配置、Netscape 文件导入和剪贴板导入；凭证使用 Android Keystore 加密。",
+                            Text("支持内置浏览器登录、多 Cookie 配置与 Netscape 导入；所有凭证均使用 Android Keystore 加密保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = onYoutubeLogin, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (youtubeCookieSaved) "重新授权 / 新建配置" else "开始网页登录")
+                            OutlinedButton(onClick = onYoutubeLogin, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (youtubeCookieSaved) "新建或更新 Cookie 配置" else "开始网页 Cookie 登录")
                             }
                             OutlinedButton(onClick = onManageYoutubeCookies, modifier = Modifier.fillMaxWidth()) {
-                                Text("管理 Cookie 配置")
+                                Text("管理已保存的 Cookie")
                             }
                             if (youtubeCookieSaved) {
                                 TextButton(onClick = { confirmClearAccount = "youtube" }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("退出登录并清除凭证")
+                                    Text("清除网页登录 Cookie")
                                 }
                             }
                         }
@@ -656,6 +678,7 @@ fun SettingsScreen(
                                         .onSuccess { normalized ->
                                             saveSettings(youtubeSettings.copy(proxy = normalized))
                                         }
+                                        .onFailure { proxyError = it.message ?: "代理地址格式无效" }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("代理地址") },
@@ -1643,7 +1666,7 @@ fun SettingsScreen(
                                 scope.launch {
                                     checkingAppUpdate = true
                                     appUpdateMessage = "正在检查 GitHub Releases…"
-                                    runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("sxsbsxs", "bili-and-yt-download") } }
+                                    runCatching { withContext(Dispatchers.IO) { fetchLatestGitHubRelease("sxsbsxs", "video-downloader") } }
                                         .onSuccess { release ->
                                             latestAppRelease = release
                                             appUpdateMessage = if (isVersionNewer(release.tag, com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME)) "发现新版本：" + release.tag else "当前已是最新版本"
@@ -1862,7 +1885,7 @@ fun SettingsScreen(
             )
         }
         if (confirmClearAccount != null) {
-            val accountLabel = "网页登录"
+            val accountLabel = if (confirmClearAccount == "bili") "扫码登录账号" else "网页登录"
             AlertDialog(
                 onDismissRequest = { confirmClearAccount = null },
                 title = { Text("退出 $accountLabel 登录？") },

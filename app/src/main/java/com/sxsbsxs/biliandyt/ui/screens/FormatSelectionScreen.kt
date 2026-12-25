@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,7 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCut
 import com.sxsbsxs.biliandyt.data.settings.YoutubeDownloadSettings
+import com.sxsbsxs.biliandyt.data.settings.YoutubeSettingsValidation
+import com.sxsbsxs.biliandyt.domain.media.MediaKind
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionInfo
@@ -25,7 +34,6 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchProbeResult
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpBatchSelection
-import com.sxsbsxs.biliandyt.ui.components.AppIconButton
 import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 import com.sxsbsxs.biliandyt.ui.theme.BiliAndYtTheme
 import java.net.URI
@@ -166,6 +174,7 @@ fun FormatSelectionScreen(
                         failure is com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpNotPlaylistException
                     ) {
                         genericVideoUrl = playlistUrl
+                        probingPlaylist = false
                         probingVideo = true
                         probeError = null
                         runCatching { onProbeYoutube(playlistUrl) }
@@ -301,8 +310,10 @@ fun FormatSelectionScreen(
                     Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppIconButton("‹", "返回", onBack)
-                    Spacer(Modifier.width(8.dp))
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
+                    }
+                    Spacer(Modifier.width(4.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("下载选项", style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -322,11 +333,12 @@ fun FormatSelectionScreen(
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
+                tonalElevation = 3.dp,
+                shadowElevation = 8.dp,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     when {
@@ -360,7 +372,8 @@ fun FormatSelectionScreen(
                             enabled = !probingBiliCollection && selectedBiliCollectionEntries.isNotEmpty()
                         )
                         biliVideoUrl != null -> PrimaryButton(
-                            "加入 " + selectedBiliPages.size + " 个分P · 自动最高画质",
+                            "加入 " + selectedBiliPages.size + " 个分P" +
+                                (selectedBiliQuality?.let { " · " + it.label } ?: " · 自动画质"),
                             {
                                 val urls = biliMedia?.let { info ->
                                     selectedBiliPages.sorted().map { buildBiliPageUrl(info.webpageUrl, it) }
@@ -392,7 +405,7 @@ fun FormatSelectionScreen(
                             } else if (links.size > 1) {
                                 "加入 " + links.size + " 条任务"
                             } else {
-                                "开始下载 · 自动最高画质"
+                                "请先输入链接或搜索关键词"
                             },
                             { onDownload(defaultQuality, selectedSelector, media) },
                             Modifier.fillMaxWidth(),
@@ -728,46 +741,113 @@ fun FormatSelectionScreen(
             }
             if (media != null) {
                 item {
-                    Surface(
-                        Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("本次下载选项", style = MaterialTheme.typography.titleMedium)
-                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("下载类型", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = downloadSettings.downloadMode == YoutubeDownloadSettings.VIDEO,
-                                        onClick = { onDownloadSettingsChange(downloadSettings.copy(downloadMode = YoutubeDownloadSettings.VIDEO)) },
-                                        label = { Text("视频") }
+                    val isVideo = downloadSettings.downloadMode == YoutubeDownloadSettings.VIDEO
+                    var showCutDialog by remember { mutableStateOf(false) }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("调整下载", style = MaterialTheme.typography.titleMedium)
+                                Text("Download · 调整本次输出选项", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            listOf(
+                                YoutubeDownloadSettings.VIDEO to "视频",
+                                YoutubeDownloadSettings.AUDIO_ONLY to "音频"
+                            ).forEach { (mode, label) ->
+                                val selected = downloadSettings.downloadMode == mode
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.clickable {
+                                        onDownloadSettingsChange(downloadSettings.copy(downloadMode = mode))
+                                    }.padding(vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    FilterChip(
-                                        selected = downloadSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY,
-                                        onClick = { onDownloadSettingsChange(downloadSettings.copy(downloadMode = YoutubeDownloadSettings.AUDIO_ONLY)) },
-                                        label = { Text("仅音频") }
-                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Surface(
+                                        modifier = Modifier.width(24.dp).height(3.dp),
+                                        shape = RoundedCornerShape(3.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary
+                                        else androidx.compose.ui.graphics.Color.Transparent
+                                    ) {}
                                 }
                             }
-                            SettingsOptionRow("保存手动字幕", "保存视频源站提供的字幕。", downloadSettings.writeSubtitles) {
-                                onDownloadSettingsChange(downloadSettings.copy(writeSubtitles = it))
-                            }
-                            SettingsOptionRow("保存自动字幕", "同时请求自动生成字幕。", downloadSettings.writeAutoSubtitles) {
-                                onDownloadSettingsChange(downloadSettings.copy(writeAutoSubtitles = it))
-                            }
-                            if (downloadSettings.downloadMode == YoutubeDownloadSettings.VIDEO) {
-                                Text("合并容器", style = MaterialTheme.typography.labelLarge)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    YoutubeDownloadSettings.containers.forEach { container ->
-                                        FilterChip(selected = downloadSettings.container == container,
-                                            onClick = { onDownloadSettingsChange(downloadSettings.copy(container = container)) },
-                                            label = { Text(container.uppercase()) })
+                        }
+                        Surface(
+                            Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                FlowRowCompat {
+                                    if (isVideo) {
+                                        AdjustToggleChip("内嵌字幕", downloadSettings.embedSubtitles) {
+                                            onDownloadSettingsChange(downloadSettings.copy(embedSubtitles = it))
+                                        }
+                                        AdjustToggleChip("保存字幕", downloadSettings.writeSubtitles) {
+                                            onDownloadSettingsChange(downloadSettings.copy(writeSubtitles = it))
+                                        }
+                                        AdjustToggleChip("自动字幕", downloadSettings.writeAutoSubtitles) {
+                                            onDownloadSettingsChange(downloadSettings.copy(writeAutoSubtitles = it))
+                                        }
+                                        AdjustToggleChip("SponsorBlock", downloadSettings.sponsorBlock) {
+                                            onDownloadSettingsChange(downloadSettings.copy(sponsorBlock = it))
+                                        }
+                                        AdjustToggleChip("按章节拆分", downloadSettings.splitByChapters) {
+                                            onDownloadSettingsChange(downloadSettings.copy(splitByChapters = it))
+                                        }
+                                    }
+                                    AdjustToggleChip("内嵌封面", downloadSettings.embedThumbnail) {
+                                        onDownloadSettingsChange(downloadSettings.copy(embedThumbnail = it))
+                                    }
+                                    AdjustToggleChip("保存封面图", downloadSettings.writeThumbnail) {
+                                        onDownloadSettingsChange(downloadSettings.copy(writeThumbnail = it))
+                                    }
+                                    AdjustToggleChip("元数据", downloadSettings.embedMetadata) {
+                                        onDownloadSettingsChange(downloadSettings.copy(embedMetadata = it))
+                                    }
+                                    if (isVideo) {
+                                        val clipActive = downloadSettings.videoClipStart.isNotBlank() || downloadSettings.videoClipEnd.isNotBlank()
+                                        AdjustActionChip(
+                                            label = if (clipActive) "裁剪 ${downloadSettings.videoClipStart.ifBlank { "0" }}–${downloadSettings.videoClipEnd.ifBlank { "末" }}"
+                                            else "裁剪片段",
+                                            highlighted = clipActive,
+                                            icon = Icons.Outlined.ContentCut,
+                                            onClick = { showCutDialog = true }
+                                        )
                                     }
                                 }
                             }
                         }
+                        if (isVideo) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("合并容器", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                YoutubeDownloadSettings.containers.forEach { container ->
+                                    FilterChip(
+                                        selected = downloadSettings.container == container,
+                                        onClick = { onDownloadSettingsChange(downloadSettings.copy(container = container)) },
+                                        label = { Text(container.uppercase()) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (showCutDialog) {
+                        CutRangeDialog(
+                            initialStart = downloadSettings.videoClipStart,
+                            initialEnd = downloadSettings.videoClipEnd,
+                            onDismiss = { showCutDialog = false },
+                            onConfirm = { start, end ->
+                                onDownloadSettingsChange(downloadSettings.copy(videoClipStart = start, videoClipEnd = end))
+                                showCutDialog = false
+                            }
+                        )
                     }
                 }
             }
@@ -1300,56 +1380,187 @@ private fun MediaMetaTag(label: String) {
 }
 
 @Composable
+private fun AdjustToggleChip(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(13.dp),
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = if (checked) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.padding(end = 7.dp, bottom = 7.dp).clickable { onChange(!checked) }
+    ) {
+        Row(
+            Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (checked) {
+                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(15.dp),
+                    tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium,
+                color = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AdjustActionChip(
+    label: String,
+    highlighted: Boolean,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(13.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = if (highlighted) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.padding(end = 7.dp, bottom = 7.dp).clickable(onClick = onClick)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun CutRangeDialog(
+    initialStart: String,
+    initialEnd: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit
+) {
+    var start by remember { mutableStateOf(initialStart) }
+    var end by remember { mutableStateOf(initialEnd) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("裁剪视频片段") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("使用 yt-dlp 下载指定时间段并在关键帧切割，无需下载完整视频。支持秒数、MM:SS 或 HH:MM:SS。",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = start, onValueChange = { start = it; error = null },
+                    label = { Text("开始时间（留空为 0）") }, placeholder = { Text("00:01:30") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = end, onValueChange = { end = it; error = null },
+                    label = { Text("结束时间（留空到片尾）") }, placeholder = { Text("00:03:00") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                runCatching { YoutubeSettingsValidation.normalizeClipRange(start, end) }
+                    .onSuccess { (s, e) -> onConfirm(s, e) }
+                    .onFailure { error = it.message ?: "时间范围无效" }
+            }) { Text("应用裁剪") }
+        },
+        dismissButton = {
+            Row {
+                if (initialStart.isNotBlank() || initialEnd.isNotBlank()) {
+                    TextButton(onClick = { onConfirm("", "") }) { Text("清除") }
+                }
+                TextButton(onClick = onDismiss) { Text("取消") }
+            }
+        }
+    )
+}
+
+@Composable
 private fun YoutubeFormatRow(
     choice: YtDlpFormatChoice,
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val format = choice.primaryFormat
+    val isAudio = choice.kind == MediaKind.AUDIO_ONLY
+    val container = format.extension.uppercase()
+    val mainLabel = if (isAudio) "音频" else format.height?.let { "${it}P" } ?: format.qualityLabel
+    val codecs = buildList {
+        (format.videoCodec ?: format.audioCodec)?.takeIf(String::isNotBlank)?.let { add(shortCodec(it)) }
+        format.fps?.takeIf { !isAudio && it > 0 }?.let { add("${it.toInt()}FPS") }
+    }
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
+        else MaterialTheme.colorScheme.surface
     ) {
         Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            RadioButton(selected = selected, onClick = onClick)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    choice.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    choice.detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (selected) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.primary
-                ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(58.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     Text(
-                        "已选",
-                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        container,
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1
                     )
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(mainLabel, style = MaterialTheme.typography.headlineSmall, lineHeight = 24.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    codecs.forEach { chip ->
+                        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text(chip, Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                    format.fileSize?.takeIf { it > 0L }?.let { size ->
+                        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(formatFormatSize(size), Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("id: ${format.id}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (selected) {
+                    Icon(Icons.Outlined.Check, contentDescription = "已选", tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp))
+                } else if (format.bitrate != null && format.bitrate > 0) {
+                    Text("${format.bitrate / 1000}k", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
+}
+
+private fun shortCodec(codec: String): String {
+    val lower = codec.lowercase()
+    return when {
+        lower.startsWith("avc1") -> "AVC"
+        lower.startsWith("hev1") || lower.startsWith("hvc1") -> "HEVC"
+        lower.startsWith("vp9") -> "VP9"
+        lower.startsWith("av01") -> "AV1"
+        lower.startsWith("mp4a") -> "AAC"
+        else -> codec.take(10).uppercase()
+    }
+}
+
+private fun formatFormatSize(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1024) "%.1f GB".format(mb / 1024.0) else "%.1f MB".format(mb)
 }
 
 private fun isYoutubeUrl(value: String): Boolean {

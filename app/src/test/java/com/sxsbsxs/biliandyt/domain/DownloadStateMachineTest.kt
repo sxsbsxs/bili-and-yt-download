@@ -12,8 +12,9 @@ class DownloadStateMachineTest {
   assertTrue(DownloadStateMachine.canTransition(DownloadStatus.DOWNLOADING,DownloadStatus.MERGING))
   assertTrue(DownloadStateMachine.canTransition(DownloadStatus.MERGING,DownloadStatus.COMPLETED))
  }
- @Test fun completedAndCancelledAreTerminal() {
+ @Test fun completedIsTerminalAndCancelledCanBeRetried() {
   assertFalse(DownloadStateMachine.canTransition(DownloadStatus.COMPLETED,DownloadStatus.QUEUED))
   assertFalse(DownloadStateMachine.canTransition(DownloadStatus.CANCELLED,DownloadStatus.DOWNLOADING))
+  assertTrue(DownloadStateMachine.canTransition(DownloadStatus.CANCELLED,DownloadStatus.QUEUED))
  }
 }

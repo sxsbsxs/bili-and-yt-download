@@ -76,6 +76,16 @@ class AppDatabaseTest {
     }
 
     @Test
+    fun scheduledStartTimeRoundTripsThroughDatabase() = runBlocking {
+        val item = task("scheduled")
+        dao.insert(item)
+        dao.updateScheduledAt(item.id, 1_700_000_000_000L, 500L)
+        val updated = dao.getById(item.id)!!
+        assertEquals(1_700_000_000_000L, updated.scheduledAt)
+        assertEquals(500L, updated.updatedAt)
+    }
+
+    @Test
     fun updatesAndDeletesAreReflectedInRoomFlow() = runBlocking {
         val item = task("mutable")
         dao.insert(item)

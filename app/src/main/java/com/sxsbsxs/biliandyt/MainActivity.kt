@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.sxsbsxs.biliandyt.data.db.AppDatabase
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
@@ -13,6 +16,8 @@ import com.sxsbsxs.biliandyt.ui.AppRoot
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var sharedUrl by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -25,14 +30,27 @@ class MainActivity : ComponentActivity() {
             manager.recoverAfterProcessStart()
         }
 
-        val sharedUrl = if (intent?.action == Intent.ACTION_SEND) {
-            intent.getStringExtra(Intent.EXTRA_TEXT)
-        } else {
-            null
-        }
+        sharedUrl = extractSharedUrl(intent)
 
         setContent {
-            AppRoot(repository, manager, sharedUrl)
+            AppRoot(
+                repository = repository,
+                manager = manager,
+                sharedUrl = sharedUrl,
+                onSharedUrlConsumed = { sharedUrl = null }
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractSharedUrl(intent)?.let { sharedUrl = it }
+    }
+
+    private fun extractSharedUrl(intent: Intent?): String? = when (intent?.action) {
+        Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+        Intent.ACTION_VIEW -> intent.dataString
+        else -> null
     }
 }

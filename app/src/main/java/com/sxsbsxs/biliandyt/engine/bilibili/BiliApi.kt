@@ -75,7 +75,14 @@ class BiliApi(
                 hasSessionCookie = hasSessionCookie,
                 forceRefreshWbiKey = false
             )
-            if (hasExactDashVideo(first, requestedQn)) return first
+            // qn=127 (BEST) asks for the highest quality available; most videos do
+            // not have an 8K track, so any usable returned video track is a success.
+            val firstAccepted = if (requestedQn >= 127) {
+                hasFallbackMedia(first, requestedQn)
+            } else {
+                hasExactDashVideo(first, requestedQn)
+            }
+            if (firstAccepted) return first
             firstFailure = IllegalStateException(
                 "B站 playurl 成功返回，但 DASH 中没有 qn=$requestedQn 视频轨道"
             )

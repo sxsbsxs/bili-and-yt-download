@@ -45,7 +45,7 @@ object YtDlpFormatParser {
         val width = item.optInt("width", 0).takeIf { it > 0 }
         val height = item.optInt("height", 0).takeIf { it > 0 }
         val resolution = item.optString("resolution").takeIf { it.isNotBlank() && it != "null" }
-            ?: if (width != null && height != null) "\${width}x\${height}" else null
+            ?: if (width != null && height != null) "${width}x${height}" else null
         val qualityLabel = buildList {
             note?.let { add(it.trim()) }
             if (kind == MediaKind.AUDIO_ONLY && none { it.contains("audio only", true) }) add("audio only")

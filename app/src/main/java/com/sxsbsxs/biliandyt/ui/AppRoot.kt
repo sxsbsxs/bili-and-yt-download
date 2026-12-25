@@ -18,8 +18,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Downloading
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -27,12 +31,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.data.settings.ThemePreference
 import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadManager
+import com.sxsbsxs.biliandyt.engine.LinkInputParser
+import com.sxsbsxs.biliandyt.diagnostics.DownloadLogStore
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaProbe
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliCollectionProbe
 import com.sxsbsxs.biliandyt.security.CookieAccount
@@ -56,12 +65,34 @@ import kotlinx.coroutines.withContext
 private enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("首页", Icons.Outlined.Home),
     DOWNLOADS("下载", Icons.Outlined.Download),
+    QUEUE("队列", Icons.Outlined.Downloading),
+    MORE("更多", Icons.Outlined.MoreHoriz),
 }
 
-private enum class SubPage { NONE, SETTINGS, SETTINGS_UPDATE, FORMATS, BILI_LOGIN, YOUTUBE_LOGIN, YOUTUBE_COOKIES, PLAYER }
+private enum class SubPage {
+    NONE, SETTINGS, SETTINGS_UPDATE, SETTINGS_ACCOUNTS, FORMATS,
+    BILI_LOGIN, YOUTUBE_LOGIN, YOUTUBE_COOKIES, PLAYER, LOGS, LOG_DETAIL,
+    COMMAND_TEMPLATES, OBSERVE_SOURCES, ONBOARDING, TERMINAL
+}
+
+private data class DuplicatePrompt(val message: String, val onContinue: () -> Unit)
+
+private fun readRecentQueries(context: android.content.Context): List<String> =
+    context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE)
+        .getString("recent_queries", null)
+        .orEmpty()
+        .split('\n')
+        .map(String::trim)
+        .filter(String::isNotBlank)
+        .take(8)
 
 @Composable
-fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl: String?) {
+fun AppRoot(
+    repository: DownloadRepository,
+    manager: DownloadManager,
+    sharedUrl: String?,
+    onSharedUrlConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val store = remember(context) { AppSettingsStore(context) }
     val cookieVault = remember(context) { CookieVault(context) }
@@ -71,7 +102,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
     }
 
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
-    val dynamicColor by store.dynamicColor.collectAsState(initial = false)
+    val dynamicColor by store.dynamicColor.collectAsState(initial = true)
     val accentPreference by store.accent.collectAsState(initial = null)
     val defaultQuality by store.defaultQuality.collectAsState(initial = "1080P")
     val youtubeSettings by store.youtubeSettings.collectAsState(
@@ -165,6 +196,7 @@ fun AppRoot(repository: DownloadRepository, manager: DownloadManager, sharedUrl:
             repository = repository,
             manager = manager,
             sharedUrl = sharedUrl,
+            onSharedUrlConsumed = onSharedUrlConsumed,
             themeMode = themeMode,
             onThemeChange = { value ->
                 themeMode = value
@@ -320,6 +352,7 @@ private fun AppContent(
     repository: DownloadRepository,
     manager: DownloadManager,
     sharedUrl: String?,
+    onSharedUrlConsumed: () -> Unit,
     themeMode: AppThemeMode,
     onThemeChange: (AppThemeMode) -> Unit,
     dynamicColor: Boolean,
@@ -369,11 +402,28 @@ private fun AppContent(
     val biliCollectionProbe = remember(cookieVault) { BiliCollectionProbe(cookieVault) }
     val biliQrLoginService = remember { BiliQrLoginService() }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
-    var subPage by remember { mutableStateOf(SubPage.NONE) }
-    var url by remember(sharedUrl) { mutableStateOf(sharedUrl.orEmpty()) }
+    var subPage by remember {
+        mutableStateOf(
+            if (!context.getSharedPreferences("app_onboarding", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("completed", false)
+            ) SubPage.ONBOARDING else SubPage.NONE
+        )
+    }
+    var url by remember { mutableStateOf("") }
     var pendingInput by remember { mutableStateOf("") }
     var playbackTask by remember { mutableStateOf<DownloadTask?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var quickShareUrl by remember { mutableStateOf<String?>(null) }
+    var quickShareInitialTab by remember { mutableIntStateOf(1) }
+    var pendingDuplicate by remember { mutableStateOf<DuplicatePrompt?>(null) }
+    var logTaskId by remember { mutableStateOf<String?>(null) }
+    var recentQueries by remember(context) { mutableStateOf(readRecentQueries(context)) }
+    var quickDownload by remember(context) {
+        mutableStateOf(
+            context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE)
+                .getBoolean("quick_download", false)
+        )
+    }
     LaunchedEffect(cookieVault, biliQrLoginService) {
         val savedCookie = withContext(Dispatchers.IO) {
             runCatching { cookieVault.read(CookieAccount.BILIBILI) }.getOrNull()
@@ -423,6 +473,80 @@ private fun AppContent(
             } catch (error: Exception) {
                 message = error.message ?: "操作失败，请稍后重试"
             }
+        }
+    }
+
+    val logCount = remember(tasks) {
+        tasks.count { DownloadLogStore.hasLog(context, it.id) }
+    }
+
+    fun recordQuery(input: String) {
+        val trimmed = input.trim().replace(Regex("\\s+"), " ").take(160)
+        if (trimmed.isBlank()) return
+        val updated = (listOf(trimmed) + recentQueries.filterNot { it == trimmed }).take(8)
+        recentQueries = updated
+        context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE)
+            .edit().putString("recent_queries", updated.joinToString("\n")).apply()
+    }
+
+    fun duplicateTasksFor(input: String): List<DownloadTask> {
+        val links = runCatching { LinkInputParser.extractUrls(input) }.getOrDefault(emptyList())
+        if (links.isEmpty()) return emptyList()
+        return tasks.filter { task ->
+            task.status != DownloadStatus.CANCELLED &&
+                (task.normalizedUrl in links || task.sourceUrl in links)
+        }
+    }
+
+    fun proceedWithDuplicateCheck(input: String, onProceed: () -> Unit) {
+        val duplicates = duplicateTasksFor(input)
+        if (duplicates.isEmpty()) {
+            onProceed()
+        } else {
+            pendingDuplicate = DuplicatePrompt(
+                message = "已存在 ${duplicates.size} 个相同链接的任务：\n" +
+                    duplicates.take(3).joinToString("\n") { task ->
+                        "· " + (task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl).take(48)
+                    } + if (duplicates.size > 3) "\n…" else "",
+                onContinue = onProceed
+            )
+        }
+    }
+
+    fun quickEnqueue(input: String, formatSelector: String? = null) {
+        runAction {
+            val added = manager.enqueueAll(
+                input,
+                if (formatSelector == null) defaultQuality else null,
+                formatSelector,
+                null
+            )
+            url = ""
+            pendingInput = ""
+            selectedTab = MainTab.DOWNLOADS
+            message = if (formatSelector == null) {
+                "已将 ${added.size} 条任务加入下载队列。"
+            } else {
+                "已将 ${added.size} 条音频任务加入下载队列。"
+            }
+        }
+    }
+
+    fun cleanupTemporaryFiles() {
+        runAction {
+            val removed = withContext(Dispatchers.IO) { manager.cleanupTemporaryFiles() }
+            message = if (removed > 0) {
+                "已清理 $removed 个临时文件；活动任务和暂停断点均已保留。"
+            } else {
+                "没有需要清理的临时文件。"
+            }
+        }
+    }
+
+    LaunchedEffect(sharedUrl) {
+        if (!sharedUrl.isNullOrBlank()) {
+            quickShareUrl = sharedUrl
+            onSharedUrlConsumed()
         }
     }
 
@@ -481,8 +605,25 @@ private fun AppContent(
     }
 
     BackHandler(enabled = subPage != SubPage.NONE) {
-        if (subPage == SubPage.PLAYER) playbackTask = null
-        subPage = SubPage.NONE
+        when (subPage) {
+            SubPage.PLAYER -> {
+                playbackTask = null
+                subPage = SubPage.NONE
+            }
+            SubPage.YOUTUBE_LOGIN -> {
+                editingYoutubeCookieProfile = null
+                subPage = SubPage.YOUTUBE_COOKIES
+            }
+            SubPage.YOUTUBE_COOKIES, SubPage.BILI_LOGIN -> subPage = SubPage.SETTINGS
+            SubPage.SETTINGS_UPDATE, SubPage.SETTINGS_ACCOUNTS -> subPage = SubPage.NONE
+            SubPage.LOG_DETAIL -> subPage = SubPage.LOGS
+            SubPage.ONBOARDING -> {
+                context.getSharedPreferences("app_onboarding", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("completed", true).apply()
+                subPage = SubPage.NONE
+            }
+            else -> subPage = SubPage.NONE
+        }
     }
 
     Scaffold(
@@ -491,12 +632,27 @@ private fun AppContent(
         topBar = {
             if (subPage == SubPage.NONE) {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                    ),
                     title = {
-                        Text(if (selectedTab == MainTab.HOME) "首页" else "下载", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            when (selectedTab) {
+                                MainTab.HOME -> stringResource(com.sxsbsxs.biliandyt.R.string.app_name)
+                                MainTab.DOWNLOADS -> "下载"
+                                MainTab.QUEUE -> "下载队列"
+                                MainTab.MORE -> "更多"
+                            },
+                            fontSize = 24.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
+                        )
                     },
-                    navigationIcon = {
-                        IconButton(onClick = { subPage = SubPage.SETTINGS }) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "设置")
+                    actions = {
+                        if (selectedTab == MainTab.DOWNLOADS) {
+                            IconButton(onClick = { selectedTab = MainTab.QUEUE }) {
+                                Icon(Icons.Outlined.Downloading, contentDescription = "下载队列")
+                            }
                         }
                     }
                 )
@@ -509,9 +665,9 @@ private fun AppContent(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 2.dp
                 ) {
-                    MainTab.entries.forEach { tab ->
+                    listOf(MainTab.HOME, MainTab.DOWNLOADS, MainTab.MORE).forEach { tab ->
                         NavigationBarItem(
-                            selected = selectedTab == tab,
+                            selected = selectedTab == tab || (tab == MainTab.DOWNLOADS && selectedTab == MainTab.QUEUE),
                             onClick = { selectedTab = tab },
                             icon = {
                                 if (tab == MainTab.DOWNLOADS && pending > 0) {
@@ -543,8 +699,51 @@ private fun AppContent(
         }
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
+            fun finishOnboarding() {
+                context.getSharedPreferences("app_onboarding", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("completed", true).apply()
+                subPage = SubPage.NONE
+            }
             when (subPage) {
-                SubPage.SETTINGS, SubPage.SETTINGS_UPDATE -> SettingsScreen(
+                SubPage.COMMAND_TEMPLATES -> CommandTemplatesScreen(
+                    settings = youtubeSettings,
+                    onSettingsChange = onYoutubeSettingsChange,
+                    onBack = { subPage = SubPage.NONE }
+                )
+                SubPage.TERMINAL -> TerminalScreen(onBack = { subPage = SubPage.NONE })
+                SubPage.OBSERVE_SOURCES -> ObserveSourcesScreen(
+                    onBack = { subPage = SubPage.NONE },
+                    onEnqueueUrls = { urls, audioOnly ->
+                        runAction {
+                            var addedCount = 0
+                            urls.distinct().take(20).forEach { link ->
+                                runCatching {
+                                    val selector = if (audioOnly && !BiliLinkParser.isBilibiliUrl(link)) "audio:bestaudio" else null
+                                    addedCount += manager.enqueueAll(link, defaultQuality, selector, null).size
+                                }
+                            }
+                            message = if (addedCount > 0) "已将 $addedCount 条新内容加入下载队列。"
+                                else "没有新内容成功加入队列（链接可能需要先解析）。"
+                        }
+                    }
+                )
+                SubPage.ONBOARDING -> OnboardingScreen(
+                    defaultQuality = defaultQuality,
+                    onDefaultQualityChange = onDefaultQualityChange,
+                    wifiOnly = youtubeSettings.wifiOnly,
+                    onWifiOnlyChange = { value ->
+                        onYoutubeSettingsChange(youtubeSettings.copy(wifiOnly = value))
+                        scope.launch { runCatching { manager.refreshQueuedNetworkConstraints() } }
+                    },
+                    themeMode = themeMode,
+                    onThemeChange = onThemeChange,
+                    onBiliLogin = {
+                        finishOnboarding()
+                        subPage = SubPage.BILI_LOGIN
+                    },
+                    onFinish = { finishOnboarding() }
+                )
+                SubPage.SETTINGS, SubPage.SETTINGS_UPDATE, SubPage.SETTINGS_ACCOUNTS -> SettingsScreen(
                         onBack = { subPage = SubPage.NONE },
                         taskCount = tasks.size,
                         themeMode = themeMode,
@@ -580,7 +779,7 @@ private fun AppContent(
                                 onBiliCookieSavedChange(false)
                                 biliAccountName = null
                                 biliAccountFace = null
-                                message = "网页登录凭证已清除。"
+                                message = "扫码登录凭证已清除。"
                             }
                         },
                         onClearYoutubeCookie = {
@@ -597,19 +796,9 @@ private fun AppContent(
                                 message = "网页登录 Cookie 配置和本机浏览器登录状态已清除。"
                             }
                         },
-                        onCleanupTemporaryFiles = {
-                            runAction {
-                                val removed = withContext(Dispatchers.IO) {
-                                    manager.cleanupTemporaryFiles()
-                                }
-                                message = if (removed > 0) {
-                                    "已清理 " + removed + " 个临时文件；活动任务和暂停断点均已保留。"
-                                } else {
-                                    "没有需要清理的临时文件。"
-                                }
-                            }
-                        },
-                        openUpdateOnStart = subPage == SubPage.SETTINGS_UPDATE
+                        onCleanupTemporaryFiles = { cleanupTemporaryFiles() },
+                        openUpdateOnStart = subPage == SubPage.SETTINGS_UPDATE,
+                        openAccountsOnStart = subPage == SubPage.SETTINGS_ACCOUNTS
                     )
                 SubPage.FORMATS -> FormatSelectionScreen(
                     sourceText = pendingInput,
@@ -681,9 +870,11 @@ private fun AppContent(
                     }
                 )
 
-                SubPage.BILI_LOGIN -> BiliQrLoginScreen(
-                    onBack = { subPage = SubPage.NONE },
+                SubPage.BILI_LOGIN -> QrLoginHubScreen(
+                    onBack = { subPage = SubPage.SETTINGS },
                     service = biliQrLoginService,
+                    onOpenWebLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                    onCookieProfilesChange = onYoutubeCookieProfilesChange,
                     onLogin = { cookie ->
                         runAction {
                             withContext(Dispatchers.IO) {
@@ -696,7 +887,7 @@ private fun AppContent(
                             biliAccountName = profile?.name
                             biliAccountFace = profile?.faceUrl
                             subPage = SubPage.NONE
-                            message = "网页登录成功，凭证已加密保存在本机。"
+                            message = "扫码登录成功，凭证已加密保存在本机。"
                         }
                     }
                 )
@@ -827,6 +1018,7 @@ private fun AppContent(
                                 val merged = youtubeCookieProfiles.filter { it.enabled }.flatMap { profile ->
                                     NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
                                 }.distinctBy { Triple(it.domain, it.path, it.name) }
+                                require(merged.isNotEmpty()) { "没有已启用的 Cookie 配置可导出。" }
                                 NetscapeCookieCodec.serialize(merged)
                             }
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
@@ -841,6 +1033,7 @@ private fun AppContent(
                                 val merged = youtubeCookieProfiles.filter { it.enabled }.flatMap { profile ->
                                     NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
                                 }.distinctBy { Triple(it.domain, it.path, it.name) }
+                                require(merged.isNotEmpty()) { "没有已启用的 Cookie 配置可导出。" }
                                 File(context.cacheDir, "shared").apply { mkdirs() }
                                 File(context.cacheDir, "shared/all-cookies.txt").apply {
                                     writeText(NetscapeCookieCodec.serialize(merged))
@@ -876,16 +1069,68 @@ private fun AppContent(
                     }
                 )
 
+                SubPage.LOGS -> LogsScreen(
+                    tasks = tasks,
+                    onBack = { subPage = SubPage.NONE },
+                    onOpenLog = { task ->
+                        logTaskId = task.id
+                        subPage = SubPage.LOG_DETAIL
+                    }
+                )
+
+                SubPage.LOG_DETAIL -> {
+                    val task = tasks.firstOrNull { it.id == logTaskId }
+                    if (task != null) {
+                        LogDetailScreen(task = task, onBack = { subPage = SubPage.LOGS })
+                    } else {
+                        LogsScreen(
+                            tasks = tasks,
+                            onBack = { subPage = SubPage.NONE },
+                            onOpenLog = { selected ->
+                                logTaskId = selected.id
+                                subPage = SubPage.LOG_DETAIL
+                            }
+                        )
+                    }
+                }
+
                 SubPage.NONE -> when (selectedTab) {
                     MainTab.HOME -> HomeScreen(
                         url = url,
                         onUrlChange = { url = it },
                         onAdd = {
-                            pendingInput = url
-                            subPage = SubPage.FORMATS
+                            val input = url
+                            recordQuery(input)
+                            val links = runCatching { LinkInputParser.extractUrls(input) }
+                                .getOrDefault(emptyList())
+                            proceedWithDuplicateCheck(input) {
+                                if (quickDownload && links.isNotEmpty()) {
+                                    quickEnqueue(input)
+                                } else {
+                                    pendingInput = input
+                                    subPage = SubPage.FORMATS
+                                }
+                            }
                         },
                         recentTasks = tasks,
-                        onShowDownloads = { selectedTab = MainTab.DOWNLOADS }
+                        onShowDownloads = { selectedTab = MainTab.DOWNLOADS },
+                        quickDownload = quickDownload,
+                        onQuickDownloadChange = { enabled ->
+                            quickDownload = enabled
+                            context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE)
+                                .edit().putBoolean("quick_download", enabled).apply()
+                        },
+                        recentQueries = recentQueries,
+                        onQuickVideo = { link ->
+                            url = ""
+                            quickShareInitialTab = 1
+                            quickShareUrl = link
+                        },
+                        onQuickAudio = { link ->
+                            url = ""
+                            quickShareInitialTab = 0
+                            quickShareUrl = link
+                        }
                     )
 
                     MainTab.DOWNLOADS -> DownloadsScreen(
@@ -908,13 +1153,178 @@ private fun AppContent(
                         onDeleteFile = { id -> runAction { manager.delete(id, true) } },
                         onRemoveRecord = { id -> runAction { manager.delete(id, false) } },
                         onGoHome = { selectedTab = MainTab.HOME },
-                        onOpenUpdateSettings = { subPage = SubPage.SETTINGS_UPDATE }
+                        onOpenUpdateSettings = { subPage = SubPage.SETTINGS_UPDATE },
+                        onSchedule = { id, atMillis ->
+                            runAction {
+                                manager.scheduleAt(id, atMillis)
+                                message = "已设置为定时开始。"
+                            }
+                        },
+                        onStartNow = { id ->
+                            runAction {
+                                manager.startNow(id)
+                                message = "任务将立即开始。"
+                            }
+                        },
+                        onOpenLog = { task ->
+                            logTaskId = task.id
+                            subPage = SubPage.LOG_DETAIL
+                        },
+                        onOpenExternal = { task ->
+                            runAction { openDownloadedFile(context, task.outputPath) }
+                        }
                     )
 
-
+                    MainTab.QUEUE -> QueueScreen(
+                        tasks = tasks.filter { it.status != DownloadStatus.COMPLETED && it.status != DownloadStatus.CANCELLED },
+                        message = null,
+                        onPause = { id -> runAction { manager.pause(id) } },
+                        onResume = { id -> runAction { manager.resume(id) } },
+                        onRetry = { id -> runAction { manager.retry(id) } },
+                        onCancel = { id -> runAction { manager.cancel(id) } },
+                        onDelete = { id -> runAction { manager.delete(id, false) } },
+                        onPauseAll = {
+                            tasks.filter { it.status in setOf(DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING) }
+                                .forEach { task -> runAction { manager.pause(task.id) } }
+                        },
+                        onResumeAll = {
+                            tasks.filter { it.status == DownloadStatus.PAUSED }
+                                .forEach { task -> runAction { manager.resume(task.id) } }
+                        }
+                    )
+                    MainTab.MORE -> MoreScreen(
+                        versionName = com.sxsbsxs.biliandyt.BuildConfig.VERSION_NAME,
+                        activeCount = pending,
+                        completedCount = tasks.count { it.status == DownloadStatus.COMPLETED },
+                        logCount = logCount,
+                        onOpenDownloads = { selectedTab = MainTab.DOWNLOADS },
+                        onOpenLogs = { subPage = SubPage.LOGS },
+                        onOpenAccounts = { subPage = SubPage.SETTINGS_ACCOUNTS },
+                        onOpenSettings = { subPage = SubPage.SETTINGS },
+                        onOpenUpdates = { subPage = SubPage.SETTINGS_UPDATE },
+                        onCleanup = { cleanupTemporaryFiles() },
+                        onOpenCommandTemplates = { subPage = SubPage.COMMAND_TEMPLATES },
+                        onOpenTerminal = { subPage = SubPage.TERMINAL },
+                        onOpenObserveSources = { subPage = SubPage.OBSERVE_SOURCES },
+                        onOpenOnboarding = { subPage = SubPage.ONBOARDING }
+                    )
                 }
             }
         }
+    }
+
+    quickShareUrl?.let { shared ->
+        com.sxsbsxs.biliandyt.ui.screens.DownloadQuickSheet(
+            input = shared,
+            defaultQuality = defaultQuality,
+            initialTab = quickShareInitialTab,
+            onDismiss = { quickShareUrl = null },
+            onProbeVideo = { link -> youtubeProbe.probe(link) },
+            onProbeBilibili = { link -> biliMediaProbe.probe(link) },
+            onConfirmGeneric = { input, quality, selector, metadata, delayMillis ->
+                proceedWithDuplicateCheck(input) {
+                    runAction {
+                        val added = manager.enqueueAll(input, quality, selector, metadata)
+                        val appliedSchedule = if (delayMillis != null) {
+                            val at = System.currentTimeMillis() + delayMillis
+                            var count = 0
+                            added.forEach { task ->
+                                if (runCatching { manager.scheduleAt(task.id, at) }.isSuccess) count++
+                            }
+                            count
+                        } else 0
+                        quickShareUrl = null
+                        recordQuery(input)
+                        url = ""
+                        pendingInput = ""
+                        selectedTab = MainTab.DOWNLOADS
+                        message = if (appliedSchedule > 0) {
+                            "已加入 $appliedSchedule 条定时下载任务。"
+                        } else {
+                            "已将 ${added.size} 条任务加入下载队列。"
+                        }
+                    }
+                }
+            },
+            onConfirmBilibili = { link, quality, info, delayMillis ->
+                proceedWithDuplicateCheck(link) {
+                    runAction {
+                        val added = manager.enqueueBilibiliPages(listOf(link), quality, info)
+                        val appliedSchedule = if (delayMillis != null) {
+                            val at = System.currentTimeMillis() + delayMillis
+                            var count = 0
+                            added.forEach { task ->
+                                if (runCatching { manager.scheduleAt(task.id, at) }.isSuccess) count++
+                            }
+                            count
+                        } else 0
+                        quickShareUrl = null
+                        recordQuery(link)
+                        url = ""
+                        pendingInput = ""
+                        selectedTab = MainTab.DOWNLOADS
+                        message = if (appliedSchedule > 0) "已设置 $appliedSchedule 个定时下载任务。" else "已将 ${added.size} 个视频任务加入下载队列。"
+                    }
+                }
+            },
+            onRunCustomCommand = { targetUrl, extraArgs ->
+                quickShareUrl = null
+                recordQuery(targetUrl)
+                message = "自定义命令已开始在内置引擎执行…"
+                runAction {
+                    val response = withContext(Dispatchers.IO) {
+                        val tokens = com.sxsbsxs.biliandyt.engine.ytdlp.TerminalCommandParser.tokenize(extraArgs)
+                        val safeArgs = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpArgumentPolicy.validate(tokens)
+                        val directory = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads")
+                            .apply { if (!isDirectory) mkdirs() }
+                        val req = dev.ffmpegkit_maintained.ytdlp.YtDlpRequest(targetUrl)
+                            .addOption("--newline")
+                            .setOutputTemplate(java.io.File(directory, "custom-%(title).180B.%(ext)s").absolutePath)
+                        com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPluginInstaller.install(context)
+                            .forEach { req.addOption("--plugin-dirs", it.absolutePath) }
+                        safeArgs.forEach { req.addOption(it) }
+                        dev.ffmpegkit_maintained.ytdlp.YtDlp.execute(
+                            req,
+                            dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback { _, _, _ -> }
+                        )
+                    }
+                    message = if (response.isSuccess) "自定义命令执行完成。"
+                    else "自定义命令失败（退出码 ${response.exitCode}）。"
+                }
+            },
+            onOpenAdvanced = { input ->
+                quickShareUrl = null
+                recordQuery(input)
+                pendingInput = input
+                url = input
+                selectedTab = MainTab.HOME
+                subPage = SubPage.FORMATS
+            }
+        )
+    }
+
+    pendingDuplicate?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = { pendingDuplicate = null },
+            title = { Text("发现重复任务") },
+            text = { Text(prompt.message) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDuplicate = null
+                    prompt.onContinue()
+                }) { Text("仍然继续") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        pendingDuplicate = null
+                        selectedTab = MainTab.DOWNLOADS
+                        subPage = SubPage.NONE
+                    }) { Text("查看已有") }
+                    TextButton(onClick = { pendingDuplicate = null }) { Text("取消") }
+                }
+            }
+        )
     }
 }
 

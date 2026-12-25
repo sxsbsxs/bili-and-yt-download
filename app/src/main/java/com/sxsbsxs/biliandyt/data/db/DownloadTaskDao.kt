@@ -45,6 +45,9 @@ interface DownloadTaskDao {
     @Update
     suspend fun update(task: DownloadTask)
 
+    @Query("UPDATE download_tasks SET scheduledAt = :scheduledAt, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateScheduledAt(id: String, scheduledAt: Long?, updatedAt: Long)
+
     @Query("DELETE FROM download_tasks WHERE id = :id")
     suspend fun deleteById(id: String)
 

@@ -136,6 +136,19 @@ class DownloadRepositoryTest {
     }
 
     @Test
+    fun scheduledStartTimeCanBeSetAndCleared() = runBlocking {
+        val dao = InMemoryDownloadTaskDao()
+        val repository = DownloadRepository(dao)
+        repository.create(task())
+
+        repository.updateScheduledAt("task-1", 9_999L)
+        assertEquals(9_999L, repository.getTask("task-1")!!.scheduledAt)
+
+        repository.updateScheduledAt("task-1", null)
+        assertNull(repository.getTask("task-1")!!.scheduledAt)
+    }
+
+    @Test
     fun progressCannotBeWrittenWhenTaskIsPaused() = runBlocking {
         val dao = InMemoryDownloadTaskDao()
         val repository = DownloadRepository(dao)
@@ -180,6 +193,11 @@ class DownloadRepositoryTest {
 
         override suspend fun update(task: DownloadTask) {
             tasks.value = tasks.value.map { if (it.id == task.id) task else it }
+        }
+
+        override suspend fun updateScheduledAt(id: String, scheduledAt: Long?, updatedAt: Long) {
+            val current = getById(id) ?: return
+            update(current.copy(scheduledAt = scheduledAt, updatedAt = updatedAt))
         }
 
         override suspend fun claimQueued(id: String, updatedAt: Long): Int {

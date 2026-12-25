@@ -1,33 +1,45 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.sxsbsxs.biliandyt.data.model.DownloadStatus
 import com.sxsbsxs.biliandyt.data.model.DownloadTask
 import com.sxsbsxs.biliandyt.engine.LinkInputParser
+import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun HomeScreen(
@@ -35,243 +47,240 @@ fun HomeScreen(
     onUrlChange: (String) -> Unit,
     onAdd: () -> Unit,
     recentTasks: List<DownloadTask>,
-    onShowDownloads: () -> Unit
+    onShowDownloads: () -> Unit,
+    quickDownload: Boolean = false,
+    onQuickDownloadChange: (Boolean) -> Unit = {},
+    recentQueries: List<String> = emptyList(),
+    onQuickVideo: (String) -> Unit = {},
+    onQuickAudio: (String) -> Unit = {}
 ) {
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var menuExpanded by remember { mutableStateOf(false) }
+
     val pasteFromClipboard = {
-        val latest = clipboard.getText()?.text.orEmpty()
-        if (latest.isBlank()) {
-            android.widget.Toast.makeText(context, "剪贴板没有可粘贴的文本", android.widget.Toast.LENGTH_SHORT).show()
-        } else onUrlChange(latest)
+        val latest = runCatching { clipboard.getText()?.text }.getOrNull().orEmpty()
+        if (latest.isBlank()) Toast.makeText(context, "剪贴板没有可粘贴的文本", Toast.LENGTH_SHORT).show()
+        else onUrlChange(latest)
     }
-    val links = remember(url) {
-        runCatching { LinkInputParser.extractUrls(url) }.getOrDefault(emptyList())
-    }
-    val recent = remember(recentTasks) { recentTasks.sortedByDescending { it.updatedAt }.take(6) }
-    val activeCount = remember(recentTasks) {
-        recentTasks.count {
-            it.status in setOf(
-                DownloadStatus.PENDING, DownloadStatus.FETCHING_INFO, DownloadStatus.READY,
-                DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED,
-                DownloadStatus.MERGING
-            )
+    val clipboardText = remember { runCatching { clipboard.getText()?.text }.getOrNull().orEmpty() }
+    val clipboardUrl = remember(clipboardText, url) {
+        clipboardText.takeIf { it.isNotBlank() && it.trim() != url.trim() }?.let { text ->
+            runCatching { LinkInputParser.extractUrls(text).firstOrNull() }.getOrNull()
         }
     }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("新建下载", style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            "粘贴媒体链接，解析后再决定下载内容。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.size(42.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Link, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    val importTextLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { r ->
+                            r.readText().take(200_000)
                         }
-                    }
+                    }.getOrNull()
                 }
+                if (!text.isNullOrBlank()) onUrlChange(text)
+            }
+        }
+    }
+    val links = remember(url) { runCatching { LinkInputParser.extractUrls(url) }.getOrDefault(emptyList()) }
+    val singleLink = links.singleOrNull()
+    val recent = remember(recentTasks) { recentTasks.sortedByDescending { it.updatedAt }.take(6) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                // YTDLnis SearchBar: leading magnifier, URL text, trailing vertical ⋮ menu.
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("媒体来源", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            if (url.isNotBlank()) {
-                                IconButton(onClick = { onUrlChange("") }, modifier = Modifier.size(40.dp)) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "清空输入")
-                                }
-                            }
+                    Row(Modifier.padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onAdd, enabled = url.isNotBlank()) {
+                            Icon(Icons.Outlined.Search, contentDescription = "搜索/解析", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         OutlinedTextField(
                             value = url,
                             onValueChange = onUrlChange,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp, max = 140.dp),
-                            placeholder = { Text("粘贴一个或多个链接，也可以粘贴分享文本或输入搜索词。") },
-                            minLines = 2,
-                            maxLines = 4,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp
-                            ),
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("搜索或输入链接…", fontSize = 15.sp) },
+                            singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            shape = MaterialTheme.shapes.large,
                             colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedBorderColor = Color.Transparent
                             )
                         )
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = pasteFromClipboard,
-                                modifier = Modifier.weight(0.9f).height(50.dp),
-                                shape = MaterialTheme.shapes.large,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                            ) {
-                                Icon(Icons.Outlined.ContentPaste, contentDescription = null)
-                                Spacer(Modifier.width(7.dp))
-                                Text("粘贴")
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "更多输入选项", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Button(
-                                onClick = onAdd,
-                                enabled = url.isNotBlank(),
-                                modifier = Modifier.weight(1.5f).height(50.dp),
-                                shape = MaterialTheme.shapes.large
-                            ) {
-                                Icon(if (links.isEmpty()) Icons.Outlined.Search else Icons.Outlined.Download, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (links.isEmpty()) "搜索媒体" else "解析链接")
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("粘贴剪贴板") }, onClick = { menuExpanded = false; pasteFromClipboard() })
+                                DropdownMenuItem(text = { Text("从 .txt 导入链接") }, onClick = {
+                                    menuExpanded = false; importTextLauncher.launch(arrayOf("text/plain", "*/*"))
+                                })
+                                DropdownMenuItem(
+                                    text = { Text(if (quickDownload) "关闭快速下载" else "开启快速下载（跳过确认）") },
+                                    onClick = { menuExpanded = false; onQuickDownloadChange(!quickDownload) }
+                                )
+                                if (url.isNotBlank()) DropdownMenuItem(text = { Text("清空输入") }, onClick = { menuExpanded = false; onUrlChange("") })
                             }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                when {
-                                    url.isBlank() -> "等待输入"
-                                    links.size > 1 -> "已识别 ${links.size} 条链接"
-                                    links.size == 1 -> "已识别 1 条链接"
-                                    else -> "将按关键词搜索"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (url.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text("多链接 · 分享文本 · 搜索", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("最近活动", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        if (recentTasks.isEmpty()) "完成解析并加入队列后，任务会显示在这里。"
-                        else "${activeCount} 个未完成任务 · 最近更新",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+
+            if (recentQueries.isNotEmpty()) {
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(recentQueries.take(8)) { query ->
+                            SuggestionChip(
+                                onClick = { onUrlChange(query) },
+                                label = { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp) },
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (singleLink != null) {
+                val matched = recentTasks.firstOrNull { it.sourceUrl == singleLink || it.normalizedUrl == singleLink }
+                val bili = runCatching { BiliLinkParser.isBilibiliUrl(singleLink) }.getOrDefault(false)
+                item {
+                    YtdlnisHomeCard(
+                        url = singleLink,
+                        title = matched?.title?.takeIf(String::isNotBlank) ?: singleLink,
+                        uploader = matched?.uploader,
+                        coverUrl = matched?.coverUrl,
+                        isBili = bili,
+                        onClick = onAdd,
+                        onAudio = { onQuickAudio(singleLink) },
+                        onVideo = { onQuickVideo(singleLink) }
                     )
                 }
-                if (recentTasks.isNotEmpty()) TextButton(onClick = onShowDownloads) { Text("查看全部") }
+            } else if (links.size > 1) {
+                item {
+                    Text("已识别 ${links.size} 条链接，点左侧搜索图标批量解析", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                }
+            }
+
+            if (recent.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("最近下载", fontSize = 20.sp, fontWeight = FontWeight.Normal, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onShowDownloads) { Text("全部", fontSize = 13.sp) }
+                    }
+                }
+                items(recent.take(4), key = { it.id }) { task ->
+                    val bili = runCatching { BiliLinkParser.isBilibiliUrl(task.sourceUrl) }.getOrDefault(false)
+                    YtdlnisHomeCard(
+                        url = task.sourceUrl,
+                        title = task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
+                        uploader = task.uploader,
+                        coverUrl = task.coverUrl,
+                        isBili = bili,
+                        onClick = onShowDownloads,
+                        onAudio = { onQuickAudio(task.sourceUrl) },
+                        onVideo = { onQuickVideo(task.sourceUrl) }
+                    )
+                }
             }
         }
-        if (recent.isEmpty()) {
-            item {
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(Modifier.size(64.dp), shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Download, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(29.dp))
-                        }
-                    }
-                    Text("还没有下载记录", style = MaterialTheme.typography.titleMedium)
-                    Text("先添加媒体链接，解析结果确认后才会创建下载任务。",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = pasteFromClipboard, shape = MaterialTheme.shapes.large) {
-                        Icon(Icons.Outlined.ContentPaste, contentDescription = null)
-                        Spacer(Modifier.width(7.dp))
-                        Text("粘贴剪贴板内容")
-                    }
-                }
-            }
-        } else {
-            items(recent, key = { it.id }) { task ->
-                val statusColor = when (task.status) {
-                    DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
-                    DownloadStatus.COMPLETED -> MaterialTheme.colorScheme.primary
-                    DownloadStatus.PAUSED -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Column {
-                    Surface(
-                        onClick = onShowDownloads,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Row(
-                            Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (!task.coverUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = task.coverUrl, contentDescription = task.title,
-                                    modifier = Modifier.size(92.dp, 62.dp), contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Surface(Modifier.size(92.dp, 62.dp), shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceVariant) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Outlined.Download, contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
-                                    style = MaterialTheme.typography.titleSmall, maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(homeStatusText(task.status), style = MaterialTheme.typography.labelSmall,
-                                    color = statusColor)
-                                if (task.status in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)) {
-                                    LinearProgressIndicator(
-                                        progress = { (task.progress / 100f).coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxWidth().height(4.dp)
-                                    )
-                                }
-                            }
-                            if (task.status in setOf(DownloadStatus.DOWNLOADING, DownloadStatus.MERGING)) {
-                                Text("${task.progress.toInt()}%", style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                }
-            }
+
+        // YTDLnis copied_url_fab: ExtendedFAB bottom-right when clipboard holds a link.
+        if (clipboardUrl != null) {
+            ExtendedFloatingActionButton(
+                onClick = { onQuickVideo(clipboardUrl) },
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+                icon = { Icon(Icons.Outlined.ContentPaste, contentDescription = null) },
+                text = { Text("复制的链接", maxLines = 1) }
+            )
         }
     }
 }
 
-private fun homeStatusText(status: DownloadStatus): String = when (status) {
-    DownloadStatus.PENDING -> "等待处理"
-    DownloadStatus.FETCHING_INFO -> "正在解析"
-    DownloadStatus.READY, DownloadStatus.QUEUED -> "等待下载"
-    DownloadStatus.DOWNLOADING -> "下载中"
-    DownloadStatus.PAUSED -> "已暂停"
-    DownloadStatus.MERGING -> "正在封装"
-    DownloadStatus.COMPLETED -> "已完成"
-    DownloadStatus.FAILED -> "下载失败"
-    DownloadStatus.CANCELLED -> "已取消"
+/** 16:9 result_card.xml look: cover image, top-left title/author, bottom-right music & video square buttons. */
+@Composable
+private fun YtdlnisHomeCard(
+    url: String,
+    title: String,
+    uploader: String?,
+    coverUrl: String?,
+    isBili: Boolean,
+    onClick: () -> Unit,
+    onAudio: () -> Unit,
+    onVideo: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF141518)
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (!coverUrl.isNullOrBlank()) {
+                AsyncImage(model = coverUrl, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Download, contentDescription = null, tint = Color.White.copy(alpha = 0.25f), modifier = Modifier.size(48.dp))
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.62f), Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.72f))
+                    )
+                )
+            )
+            Column(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
+                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!uploader.isNullOrBlank()) {
+                    Text(uploader, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            Text(
+                runCatching { java.net.URI(url).host ?: url }.getOrDefault(url),
+                color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp)
+            )
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!isBili) {
+                    Surface(
+                        onClick = onAudio,
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        color = Color(0xFF55575F)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.MusicNote, contentDescription = "音频下载", tint = Color.White, modifier = Modifier.size(25.dp))
+                        }
+                    }
+                }
+                Surface(
+                    onClick = onVideo,
+                    modifier = Modifier.size(52.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color(0xFF55575F)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Videocam, contentDescription = "视频下载", tint = Color.White, modifier = Modifier.size(25.dp))
+                    }
+                }
+            }
+        }
+    }
 }

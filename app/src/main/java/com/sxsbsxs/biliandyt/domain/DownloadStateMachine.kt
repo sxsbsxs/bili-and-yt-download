@@ -11,7 +11,7 @@ object DownloadStateMachine {
   DownloadStatus.PAUSED to setOf(DownloadStatus.QUEUED,DownloadStatus.CANCELLED,DownloadStatus.FAILED),
   DownloadStatus.MERGING to setOf(DownloadStatus.COMPLETED,DownloadStatus.FAILED,DownloadStatus.CANCELLED,DownloadStatus.QUEUED),
   DownloadStatus.FAILED to setOf(DownloadStatus.QUEUED,DownloadStatus.CANCELLED),
-  DownloadStatus.COMPLETED to emptySet(),DownloadStatus.CANCELLED to emptySet()
+  DownloadStatus.COMPLETED to emptySet(),DownloadStatus.CANCELLED to setOf(DownloadStatus.QUEUED)
  )
  fun canTransition(from:DownloadStatus,to:DownloadStatus)=to in allowed[from].orEmpty()
  fun transition(from:DownloadStatus,to:DownloadStatus) { if(!canTransition(from,to)) throw InvalidDownloadTransition(from,to) }

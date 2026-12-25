@@ -31,6 +31,7 @@ import com.sxsbsxs.biliandyt.storage.MediaStoreDownloadStorage
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpConcurrencyGate
 import java.io.File
 import com.sxsbsxs.biliandyt.security.SafeLog
+import com.sxsbsxs.biliandyt.diagnostics.DownloadLogStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
@@ -66,6 +67,11 @@ class DownloadWorker(
             return Result.failure(workDataOf(KEY_ERROR_CODE to ENGINE_UNAVAILABLE))
         }
 
+        DownloadLogStore.append(
+            applicationContext,
+            task.id,
+            "任务开始执行：${task.engineType} / ${task.sourceType}"
+        )
         return try {
             val downloadBlock: suspend () -> EngineResult = {
                 engine.download(task) { progress ->
@@ -123,6 +129,7 @@ class DownloadWorker(
                 // the race while the output was being published.
                 val completed = repository.completeIfActive(task.id, finalOutputPath)
                 if (completed) {
+                    DownloadLogStore.append(applicationContext, task.id, "任务已完成，文件已发布。")
                     if (finalOutputPath != result.outputPath) stagedFile.delete()
                     if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
                         notifyDownloadCompleted(task.id, task.title ?: "视频")
@@ -188,6 +195,11 @@ class DownloadWorker(
                     "DownloadWorker",
                     "Task execution failed: " + task.id + " [" + mappedError.code.name + "]",
                     failure
+                )
+                DownloadLogStore.append(
+                    applicationContext,
+                    task.id,
+                    "任务失败 [${mappedError.code.name}]：${mappedError.userMessage} ${mappedError.diagnosticMessage}"
                 )
                 repository.transition(
                     task.id,

@@ -156,7 +156,7 @@ class YtDlpMetadataProbe(
                     if (!start.isFinite() || !end.isFinite() || start < 0 || end < start) continue
                     add(
                         MediaChapter(
-                            title = item.optString("title").ifBlank { "章节 \${index + 1}" },
+                            title = item.optString("title").ifBlank { "章节 ${index + 1}" },
                             startSeconds = start,
                             endSeconds = end
                         )

@@ -62,7 +62,8 @@ import kotlinx.coroutines.withContext
 fun BiliQrLoginScreen(
     onBack: () -> Unit,
     onLogin: (String) -> Unit,
-    service: BiliQrLoginService
+    service: BiliQrLoginService,
+    embedded: Boolean = false
 ) {
     var reload by remember { mutableIntStateOf(0) }
     var challenge by remember { mutableStateOf<BiliQrChallenge?>(null) }
@@ -83,7 +84,7 @@ fun BiliQrLoginScreen(
         try {
             val next = withContext(Dispatchers.IO) { service.generate() }
             challenge = next
-            status = "请使用哔哩哔哩手机客户端扫描二维码。"
+            status = "请使用对应平台的官方手机客户端扫描二维码。"
             repeat(90) { attempt ->
                 delay(2_000)
                 remainingSeconds = (180 - (attempt + 1) * 2).coerceAtLeast(0)
@@ -160,12 +161,14 @@ fun BiliQrLoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("扫码登录", style = MaterialTheme.typography.titleLarge)
-                Text("使用官方手机客户端确认授权", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!embedded) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("扫码登录", style = MaterialTheme.typography.titleLarge)
+                    Text("使用官方手机客户端确认授权", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Surface(
@@ -311,7 +314,7 @@ fun YoutubeCookieLoginScreen(
             Text(if (initialProfile == null) "网页登录" else "更新 Cookie 配置", style = MaterialTheme.typography.titleLarge)
         }
         Text(
-            "输入网站地址并完成登录。保存时会读取该网站及 Google / YouTube 相关域名的 Cookie。",
+            "在下方浏览器中完成网页账号登录，保存时会读取该网站的登录 Cookie。",
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -429,6 +432,11 @@ fun YoutubeCookieLoginScreen(
                             allowFileAccess = false
                             allowContentAccess = false
                             if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
+                            if (desktopMode) {
+                                userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                                useWideViewPort = true
+                                loadWithOverviewMode = true
+                            }
                         }
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -491,7 +499,7 @@ fun YoutubeCookieLoginScreen(
             tonalElevation = 3.dp
         ) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -512,7 +520,7 @@ fun YoutubeCookieLoginScreen(
                                 val normalized = YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
                                 require(normalized.host.endsWith("youtube.com", true) ||
                                     normalized.host.endsWith("google.com", true)) {
-                                    "无痕 Cookie 登录仅支持 Google / YouTube 网站。"
+                                    "无痕 Cookie 登录当前仅支持已配置的登录站点。"
                                 }
                                 val intent = Intent(context, YoutubeIncognitoCookieActivity::class.java)
                                     .putExtra(YoutubeIncognitoCookieActivity.EXTRA_URL, normalized.toString())
@@ -520,17 +528,26 @@ fun YoutubeCookieLoginScreen(
                                 incognitoLauncher.launch(intent)
                             }.onFailure { saveError = it.message ?: "无法启动无痕网页登录。" }
                         } else {
-                            val isYoutube = runCatching {
-                                YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
-                                    .host.endsWith("youtube.com", ignoreCase = true)
-                            }.getOrDefault(false)
-                            if (isYoutube && !loadedUrl.contains("robots.txt", ignoreCase = true)) {
-                                pendingCookieSave = true
-                                pageStatus = "正在刷新 YouTube 登录会话…"
-                                webView?.loadUrl("https://www.youtube.com/robots.txt")
-                            } else {
-                                saveCurrentCookies()
-                            }
+                            runCatching {
+                                val normalized = YoutubeWebViewCookieExporter.normalizeTargetUrl(sourceUrl)
+                                require(
+                                    normalized.host.endsWith("youtube.com", ignoreCase = true) ||
+                                        normalized.host.endsWith("google.com", ignoreCase = true)
+                                ) {
+                                    "网页登录 Cookie 当前仅支持已配置的登录站点。"
+                                }
+                                normalized
+                            }.onSuccess { normalized ->
+                                if (normalized.host.endsWith("youtube.com", ignoreCase = true) &&
+                                    !loadedUrl.contains("robots.txt", ignoreCase = true)
+                                ) {
+                                    pendingCookieSave = true
+                                    pageStatus = "正在刷新网页登录会话…"
+                                    webView?.loadUrl("https://www.youtube.com/robots.txt")
+                                } else {
+                                    saveCurrentCookies()
+                                }
+                            }.onFailure { saveError = it.message ?: "网址无效。" }
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -632,7 +649,6 @@ fun YoutubeCookieProfilesScreen(
         ) {
             Button(
                 onClick = onAdd,
-                enabled = cookiesEnabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
             ) { Text("网页登录") }
             OutlinedButton(

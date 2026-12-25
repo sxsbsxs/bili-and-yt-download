@@ -59,7 +59,7 @@ fun LocalPlayerScreen(title: String, outputPath: String?, onBack: () -> Unit) {
     }
     DisposableEffect(player) { onDispose { player?.release() } }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF0B0F14)).statusBarsPadding()
+        Row(Modifier.fillMaxWidth().background(Color(0xFF0B0F14))
             .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color.White)
@@ -90,7 +90,7 @@ fun LocalPlayerScreen(title: String, outputPath: String?, onBack: () -> Unit) {
                 }
             }
         }
-        Surface(Modifier.fillMaxWidth().navigationBarsPadding(), color = Color(0xFF0B0F14)) {
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF0B0F14)) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("正在播放", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8FCBFF))
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Color.White,
