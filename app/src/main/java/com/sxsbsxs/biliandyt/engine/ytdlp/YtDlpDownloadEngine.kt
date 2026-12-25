@@ -175,6 +175,21 @@ class YtDlpDownloadEngine(
         if (settings.sponsorBlock) {
             request.addOption("--sponsorblock-mark", settings.sponsorBlockCategories)
         }
+        if (settings.thumbnailFormat.isNotBlank() && (settings.embedThumbnail || settings.writeThumbnail)) {
+            request.addOption("--convert-thumbnails", settings.thumbnailFormat)
+        }
+        if (settings.recodeVideoFormat.isNotBlank() && !audioOnlyOutput) {
+            request.addOption("--recode-video", settings.recodeVideoFormat)
+        } else if (settings.remuxVideoFormat.isNotBlank() && !audioOnlyOutput) {
+            request.addOption("--remux-video", settings.remuxVideoFormat)
+        }
+        if (settings.extraDownloadArgs.isNotBlank()) {
+            val customTokens = TerminalCommandParser.tokenize(settings.extraDownloadArgs)
+            require(customTokens.none {
+                it.substringBefore('=') in setOf("--cookies", "--cookies-from-browser", "--no-cookies")
+            }) { "附加参数中不允许覆盖 Cookie 选项，请使用登录与 Cookie 设置。" }
+            YtDlpArgumentPolicy.validate(customTokens).forEach { request.addOption(it) }
+        }
         val selectedFormatSort = settings.formatSort.ifBlank {
             if (settings.formatSortingEnabled) {
                 if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY) {

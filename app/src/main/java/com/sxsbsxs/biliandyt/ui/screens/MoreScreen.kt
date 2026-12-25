@@ -34,8 +34,11 @@ fun MoreScreen(
     completedCount: Int,
     logCount: Int,
     onOpenDownloads: () -> Unit,
+    onOpenQueue: () -> Unit = {},
     onOpenLogs: () -> Unit,
     onOpenAccounts: () -> Unit,
+    onOpenCookies: () -> Unit = onOpenAccounts,
+    onOpenQrLogin: () -> Unit = onOpenAccounts,
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
     onCleanup: () -> Unit,
@@ -65,9 +68,10 @@ fun MoreScreen(
         FlatMoreRow(Icons.Outlined.Notes, "日志") { onOpenLogs() }
         FlatMoreRow(Icons.Outlined.Code, "命令模板") { onOpenCommandTemplates() }
         FlatMoreRow(Icons.Outlined.Download, "下载记录") { onOpenDownloads() }
-        FlatMoreRow(Icons.Outlined.AccountCircle, "Cookie 与账号登录") { onOpenAccounts() }
+        FlatMoreRow(Icons.Outlined.Download, "下载队列") { onOpenQueue() }
+        FlatMoreRow(Icons.Outlined.AccountCircle, "Cookies") { onOpenCookies() }
+        FlatMoreRow(Icons.Outlined.AccountCircle, "扫码登录") { onOpenQrLogin() }
         FlatMoreRow(Icons.Outlined.RssFeed, "订阅源监控") { onOpenObserveSources() }
-        FlatMoreRow(Icons.Outlined.AutoDelete, "清理临时文件") { onCleanup() }
 
         Spacer(Modifier.height(14.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

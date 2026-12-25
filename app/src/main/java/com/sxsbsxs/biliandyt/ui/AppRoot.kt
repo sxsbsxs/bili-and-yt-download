@@ -402,6 +402,7 @@ private fun AppContent(
     val biliCollectionProbe = remember(cookieVault) { BiliCollectionProbe(cookieVault) }
     val biliQrLoginService = remember { BiliQrLoginService() }
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
+    var authOrigin by remember { mutableStateOf(SubPage.SETTINGS_ACCOUNTS) }
     var subPage by remember {
         mutableStateOf(
             if (!context.getSharedPreferences("app_onboarding", android.content.Context.MODE_PRIVATE)
@@ -614,7 +615,7 @@ private fun AppContent(
                 editingYoutubeCookieProfile = null
                 subPage = SubPage.YOUTUBE_COOKIES
             }
-            SubPage.YOUTUBE_COOKIES, SubPage.BILI_LOGIN -> subPage = SubPage.SETTINGS
+            SubPage.YOUTUBE_COOKIES, SubPage.BILI_LOGIN -> subPage = authOrigin
             SubPage.SETTINGS_UPDATE, SubPage.SETTINGS_ACCOUNTS -> subPage = SubPage.NONE
             SubPage.LOG_DETAIL -> subPage = SubPage.LOGS
             SubPage.ONBOARDING -> {
@@ -739,6 +740,7 @@ private fun AppContent(
                     onThemeChange = onThemeChange,
                     onBiliLogin = {
                         finishOnboarding()
+                        authOrigin = SubPage.NONE
                         subPage = SubPage.BILI_LOGIN
                     },
                     onFinish = { finishOnboarding() }
@@ -761,7 +763,7 @@ private fun AppContent(
                         youtubeAccountHandle = youtubeAccountHandle,
                         youtubeAccountAvatar = youtubeAccountAvatar,
                         onYoutubeLogin = { subPage = SubPage.YOUTUBE_LOGIN },
-                        onManageYoutubeCookies = { subPage = SubPage.YOUTUBE_COOKIES },
+                        onManageYoutubeCookies = { authOrigin = subPage; subPage = SubPage.YOUTUBE_COOKIES },
                         onYoutubeCookieImported = {
                             val refreshedProfiles = youtubeCookieProfileStore.listProfiles()
                             onYoutubeCookieProfilesChange(refreshedProfiles)
@@ -770,7 +772,7 @@ private fun AppContent(
                         biliCookieSaved = biliCookieSaved,
                         biliAccountName = biliAccountName,
                         biliAccountFace = biliAccountFace,
-                        onBiliLogin = { subPage = SubPage.BILI_LOGIN },
+                        onBiliLogin = { authOrigin = subPage; subPage = SubPage.BILI_LOGIN },
                         onClearBiliCookie = {
                             runAction {
                                 withContext(Dispatchers.IO) {
@@ -871,7 +873,7 @@ private fun AppContent(
                 )
 
                 SubPage.BILI_LOGIN -> QrLoginHubScreen(
-                    onBack = { subPage = SubPage.SETTINGS },
+                    onBack = { subPage = authOrigin },
                     service = biliQrLoginService,
                     onOpenWebLogin = { subPage = SubPage.YOUTUBE_LOGIN },
                     onCookieProfilesChange = onYoutubeCookieProfilesChange,
@@ -916,13 +918,36 @@ private fun AppContent(
                     }
                 )
 
-                SubPage.YOUTUBE_COOKIES -> YoutubeCookieProfilesScreen(
-                    profiles = youtubeCookieProfiles,
-                    onBack = { subPage = SubPage.SETTINGS },
-                    onAdd = { editingYoutubeCookieProfile = null; subPage = SubPage.YOUTUBE_LOGIN },
-                    onImport = {
-                        cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream"))
+                SubPage.YOUTUBE_COOKIES -> com.sxsbsxs.biliandyt.ui.screens.CookiesScreen(
+                    useCookies = youtubeSettings.useCookies,
+                    onUseCookiesChange = { enabled ->
+                        onYoutubeSettingsChange(youtubeSettings.copy(useCookies = enabled))
                     },
+                    profiles = youtubeCookieProfiles,
+                    onBack = { subPage = authOrigin },
+                    onToggle = { id, enabled ->
+                        runAction {
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.setEnabled(id, enabled)
+                                youtubeCookieProfileStore.listProfiles()
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = if (enabled) "Cookie 配置已启用。" else "Cookie 配置已停用。"
+                        }
+                    },
+                    onDelete = { id ->
+                        runAction {
+                            val profiles = withContext(Dispatchers.IO) {
+                                youtubeCookieProfileStore.deleteProfile(id)
+                                val updated = youtubeCookieProfileStore.listProfiles()
+                                if (updated.isEmpty()) cookieVault.clear(CookieAccount.YOUTUBE)
+                                updated
+                            }
+                            onYoutubeCookieProfilesChange(profiles)
+                            message = "Cookie 配置已删除。"
+                        }
+                    },
+                    onImportFile = { cookieImportLauncher.launch(arrayOf("text/plain", "application/octet-stream")) },
                     onImportClipboard = {
                         runAction {
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
@@ -946,120 +971,25 @@ private fun AppContent(
                             message = "剪贴板 Cookie 已加密导入。"
                         }
                     },
-                    onToggle = { id, enabled ->
-                        runAction {
-                            val profiles = withContext(Dispatchers.IO) {
-                                youtubeCookieProfileStore.setEnabled(id, enabled)
-                                youtubeCookieProfileStore.listProfiles()
-                            }
-                            onYoutubeCookieProfilesChange(profiles)
-                            message = if (enabled) "Cookie 配置已启用。" else "Cookie 配置已停用。"
-                        }
-                    },
-                    onDelete = { id ->
-                        runAction {
-                            val profiles = withContext(Dispatchers.IO) {
-                                youtubeCookieProfileStore.deleteProfile(id)
-                                val updated = youtubeCookieProfileStore.listProfiles()
-                                if (updated.isEmpty()) cookieVault.clear(CookieAccount.YOUTUBE)
-                                updated
-                            }
-                            onYoutubeCookieProfilesChange(profiles)
-                            message = "Cookie 配置已删除。"
-                        }
-                    },
-                    onCopy = { id ->
-                        runAction {
-                            val cookieText = withContext(Dispatchers.IO) {
-                                youtubeCookieProfileStore.exportProfile(id)
-                            }
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(
-                                android.content.ClipData.newPlainText("网页登录 cookies.txt", cookieText)
+                    onWebLogin = { subPage = SubPage.YOUTUBE_LOGIN },
+                    onQrLogin = { authOrigin = SubPage.YOUTUBE_COOKIES; subPage = SubPage.BILI_LOGIN },
+                    onOpenAccounts = { subPage = SubPage.SETTINGS_ACCOUNTS },
+                    onSaveCustom = { name, sourceUrl, cookieText ->
+                        val updated = withContext(Dispatchers.IO) {
+                            youtubeCookieProfileStore.saveProfile(
+                                name = name,
+                                sourceUrl = sourceUrl,
+                                cookieText = cookieText,
+                                enabled = true
                             )
-                            message = "Cookie 已复制到剪贴板。复制后请注意剪贴板隐私。"
+                            youtubeCookieProfileStore.listProfiles()
                         }
+                        onYoutubeCookieProfilesChange(updated)
                     },
-                    onExport = { id ->
-                        runAction {
-                            val file = withContext(Dispatchers.IO) {
-                                val cookieText = youtubeCookieProfileStore.exportProfile(id)
-                                val directory = File(context.cacheDir, "shared").apply { mkdirs() }
-                                val profile = youtubeCookieProfiles.firstOrNull { it.id == id }
-                                val safeName = profile?.name.orEmpty()
-                                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
-                                    .take(40)
-                                    .ifBlank { "youtube-cookies" }
-                                File(directory, "$safeName-cookies.txt").apply { writeText(cookieText) }
-                            }
-                            val uri = FileProvider.getUriForFile(
-                                context,
-                                context.packageName + ".fileprovider",
-                                file
-                            )
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "导出网页登录 Cookie"))
-                            message = "已准备 Cookie 文件分享。请只分享给可信任的应用或设备。"
-                        }
-                    },
-                    onEdit = { profile ->
-                        editingYoutubeCookieProfile = profile
-                        subPage = SubPage.YOUTUBE_LOGIN
-                    },
-                    onExportAllClipboard = {
-                        runAction {
-                            val cookieText = withContext(Dispatchers.IO) {
-                                val merged = youtubeCookieProfiles.filter { it.enabled }.flatMap { profile ->
-                                    NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
-                                }.distinctBy { Triple(it.domain, it.path, it.name) }
-                                require(merged.isNotEmpty()) { "没有已启用的 Cookie 配置可导出。" }
-                                NetscapeCookieCodec.serialize(merged)
-                            }
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("cookies.txt", cookieText))
-                            message = "全部 Cookie 已导出到剪贴板。请注意剪贴板隐私。"
-                        }
-                    },
-                    onExportAllFile = {
-                        runAction {
-                            val file = withContext(Dispatchers.IO) {
-                                val merged = youtubeCookieProfiles.filter { it.enabled }.flatMap { profile ->
-                                    NetscapeCookieCodec.parse(youtubeCookieProfileStore.exportProfile(profile.id))
-                                }.distinctBy { Triple(it.domain, it.path, it.name) }
-                                require(merged.isNotEmpty()) { "没有已启用的 Cookie 配置可导出。" }
-                                File(context.cacheDir, "shared").apply { mkdirs() }
-                                File(context.cacheDir, "shared/all-cookies.txt").apply {
-                                    writeText(NetscapeCookieCodec.serialize(merged))
-                                }
-                            }
-                            val uri = FileProvider.getUriForFile(
-                                context, context.packageName + ".fileprovider", file
-                            )
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "导出全部 Cookie"))
-                            message = "已准备全部 Cookie 文件。请只分享给可信任的应用或设备。"
-                        }
-                    },
-                    cookiesEnabled = youtubeSettings.useCookies,
-                    onCookiesEnabledChange = { enabled ->
-                        onYoutubeSettingsChange(youtubeSettings.copy(useCookies = enabled))
-                        message = if (enabled) "已启用 Cookie 注入。" else "已停用 Cookie 注入。"
-                    },
-                    onDeleteAll = { confirmDeleteAllYoutubeCookies = true }
+                    onLoadCookieText = { id ->
+                        withContext(Dispatchers.IO) { youtubeCookieProfileStore.exportProfile(id) }
+                    }
                 )
-
                 SubPage.PLAYER -> LocalPlayerScreen(
                     title = playbackTask?.title ?: "本地媒体",
                     outputPath = playbackTask?.outputPath,
@@ -1198,8 +1128,11 @@ private fun AppContent(
                         completedCount = tasks.count { it.status == DownloadStatus.COMPLETED },
                         logCount = logCount,
                         onOpenDownloads = { selectedTab = MainTab.DOWNLOADS },
+                        onOpenQueue = { selectedTab = MainTab.QUEUE },
                         onOpenLogs = { subPage = SubPage.LOGS },
                         onOpenAccounts = { subPage = SubPage.SETTINGS_ACCOUNTS },
+                        onOpenCookies = { authOrigin = SubPage.NONE; subPage = SubPage.YOUTUBE_COOKIES },
+                        onOpenQrLogin = { authOrigin = SubPage.NONE; subPage = SubPage.BILI_LOGIN },
                         onOpenSettings = { subPage = SubPage.SETTINGS },
                         onOpenUpdates = { subPage = SubPage.SETTINGS_UPDATE },
                         onCleanup = { cleanupTemporaryFiles() },

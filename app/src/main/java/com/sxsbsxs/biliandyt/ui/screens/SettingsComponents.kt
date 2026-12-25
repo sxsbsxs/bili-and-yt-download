@@ -27,15 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 
 internal enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
-    ACCOUNTS("登录与授权", "扫码登录与网页 Cookie 统一管理", Icons.Outlined.AccountCircle),
-    DOWNLOAD("下载任务", "最高画质、并发、队列与重复下载", Icons.Outlined.Download),
-    NETWORK("网络与连接", "代理、IPv4、超时、重试和流量限制", Icons.Outlined.Wifi),
-    PROCESSING("媒体处理", "视频、音频、字幕、封面和元数据", Icons.Outlined.VideoFile),
-    FOLDERS("保存位置与文件名", "输出目录和文件名模板", Icons.Outlined.Folder),
-    ADVANCED("高级解析", "播放器兼容、登录验证与开发者选项", Icons.Outlined.Tune),
-    APPEARANCE("外观", "主题模式、动态颜色和强调色", Icons.Outlined.Palette),
-    UPDATING("更新与组件", "应用版本与 yt-dlp 组件说明", Icons.Outlined.Update),
-    ABOUT("关于", "项目、引擎和许可信息", Icons.Outlined.Info)
+    APPEARANCE("外观与常规", "主题模式、动态取色与强调色", Icons.Outlined.Palette),
+    FOLDERS("目录", "音乐/视频保存位置、子目录与文件名模板", Icons.Outlined.Folder),
+    DOWNLOAD("下载", "画质、并发数、重复任务与下载行为", Icons.Outlined.Download),
+    NETWORK("网络", "代理、IPv4、请求头、超时与限速", Icons.Outlined.Wifi),
+    PROCESSING("媒体处理", "音频、视频、字幕、封面与元数据", Icons.Outlined.VideoFile),
+    UPDATING("更新", "应用版本、yt-dlp 运行时与组件", Icons.Outlined.Update),
+    ADVANCED("高级", "解析参数、PO Token、备份与开发者选项", Icons.Outlined.Tune),
+    ABOUT("关于", "版本、许可与开源项目信息", Icons.Outlined.Info),
+    ACCOUNTS("登录与授权", "扫码登录与网页 Cookie 管理", Icons.Outlined.AccountCircle)
 }
 
 internal fun SettingsPage.searchTerms(): String = when (this) {
@@ -54,9 +54,9 @@ internal fun SettingsPage.searchTerms(): String = when (this) {
 internal fun SettingsEntry(page: SettingsPage, summary: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .heightIn(min = 58.dp)
+            .heightIn(min = 60.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 7.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
@@ -93,11 +93,11 @@ internal fun SettingsSectionTitle(title: String) {
 
 @Composable
 internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
         Column(
             Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content
         )
         HorizontalDivider(
@@ -116,8 +116,9 @@ internal fun SettingsSwitchRow(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable { onCheckedChange(!checked) },
+            .heightIn(min = 58.dp)
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 6.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

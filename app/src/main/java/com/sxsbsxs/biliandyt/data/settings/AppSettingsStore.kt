@@ -137,7 +137,11 @@ data class YoutubeDownloadSettings(
     val biliFlvExtension: String = "flv",
     val meteredNetworks: Boolean = true,
     val cleanupPartialFiles: Boolean = false,
-    val notifyOnCompletion: Boolean = true
+    val notifyOnCompletion: Boolean = true,
+    val extraDownloadArgs: String = "",
+    val recodeVideoFormat: String = "",
+    val remuxVideoFormat: String = "",
+    val thumbnailFormat: String = ""
 ) {
     companion object {
         const val VIDEO = "VIDEO"
@@ -662,7 +666,11 @@ class AppSettingsStore(private val context: Context) {
             biliFlvExtension = p[Keys.BILI_FLV_EXT]?.takeIf { it in setOf("flv", "mp4") } ?: "flv",
             meteredNetworks = p[Keys.METERED_NETWORKS] ?: true,
             cleanupPartialFiles = p[Keys.CLEANUP_PARTIAL] ?: false,
-            notifyOnCompletion = p[Keys.NOTIFY_COMPLETION] ?: true
+            notifyOnCompletion = p[Keys.NOTIFY_COMPLETION] ?: true,
+            extraDownloadArgs = p[Keys.EXTRA_DOWNLOAD_ARGS].orEmpty(),
+            recodeVideoFormat = p[Keys.RECODE_VIDEO_FORMAT].orEmpty(),
+            remuxVideoFormat = p[Keys.REMUX_VIDEO_FORMAT].orEmpty(),
+            thumbnailFormat = p[Keys.THUMBNAIL_FORMAT].orEmpty()
         )
     }
 
@@ -834,6 +842,10 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.BILI_MP4_EXT] = n.biliMp4Extension; p[Keys.BILI_FLV_EXT] = n.biliFlvExtension
             p[Keys.METERED_NETWORKS] = n.meteredNetworks; p[Keys.CLEANUP_PARTIAL] = n.cleanupPartialFiles
             p[Keys.NOTIFY_COMPLETION] = n.notifyOnCompletion
+            p[Keys.EXTRA_DOWNLOAD_ARGS] = n.extraDownloadArgs.trim().take(512)
+            p[Keys.RECODE_VIDEO_FORMAT] = n.recodeVideoFormat.trim()
+            p[Keys.REMUX_VIDEO_FORMAT] = n.remuxVideoFormat.trim()
+            p[Keys.THUMBNAIL_FORMAT] = n.thumbnailFormat.trim()
         }
     }
 
@@ -1183,5 +1195,9 @@ class AppSettingsStore(private val context: Context) {
         val BILI_MP4_EXT = stringPreferencesKey("bili_mp4_extension"); val BILI_FLV_EXT = stringPreferencesKey("bili_flv_extension")
         val METERED_NETWORKS = booleanPreferencesKey("download_metered_networks"); val CLEANUP_PARTIAL = booleanPreferencesKey("cleanup_partial_files")
         val NOTIFY_COMPLETION = booleanPreferencesKey("download_notify_completion")
+        val EXTRA_DOWNLOAD_ARGS = stringPreferencesKey("extra_download_args")
+        val RECODE_VIDEO_FORMAT = stringPreferencesKey("recode_video_format")
+        val REMUX_VIDEO_FORMAT = stringPreferencesKey("remux_video_format")
+        val THUMBNAIL_FORMAT = stringPreferencesKey("thumbnail_format")
     }
 }

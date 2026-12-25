@@ -164,6 +164,10 @@ fun DownloadQuickSheet(
         }
     }
 
+    val effectiveItem: SheetFormatItem? = formatItems.firstOrNull { it.key == selectedFormatKey }
+        ?: formatItems.firstOrNull { it.note.contains(container, ignoreCase = true) }
+        ?: formatItems.firstOrNull()
+
     val saveDir = remember(context) {
         FilePathLabel(context.getExternalFilesDir(null)?.absolutePath ?: context.filesDir.absolutePath)
     }
@@ -191,8 +195,7 @@ fun DownloadQuickSheet(
             }
             selectedTab == (if (isBili) 1 else 2) -> onRunCustomCommand(singleUrl, commandInput)
             selectedTab == 0 -> {
-                val chosen = formatItems.firstOrNull { it.key == selectedFormatKey }
-                    ?: formatItems.firstOrNull { it.selector?.contains(container, ignoreCase = true) == true || container == "m4a" }
+                val chosen = effectiveItem
                 val fallbackSel = chosen?.selector ?: "audio:bestaudio"
                 val finalMedia = media?.copy(
                     title = titleInput.ifBlank { media!!.title },
@@ -201,7 +204,7 @@ fun DownloadQuickSheet(
                 onConfirmGeneric(input, defaultQuality, fallbackSel, finalMedia, delay)
             }
             else -> {
-                val chosen = formatItems.firstOrNull { it.key == selectedFormatKey }
+                val chosen = effectiveItem
                 val finalMedia = media?.copy(
                     title = titleInput.ifBlank { media!!.title },
                     uploader = authorInput.ifBlank { media!!.uploader }
@@ -391,8 +394,7 @@ fun DownloadQuickSheet(
                         } else if (formatItems.isNotEmpty()) {
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(formatItems, key = { it.key }) { item ->
-                                    val isSelected = selectedFormatKey == item.key ||
-                                        (selectedFormatKey == null && item == formatItems.firstOrNull { f -> f.key.contains(container) } ?: formatItems.first())
+                                    val isSelected = item.key == effectiveItem?.key
                                     YtdlnisCard(
                                         item = item,
                                         selected = isSelected,

@@ -14,6 +14,7 @@ import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -103,6 +104,8 @@ fun SettingsScreen(
         )
     }
     var searchQuery by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
+    var confirmResetSettings by remember { mutableStateOf(false) }
     var confirmClearAccount by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -211,7 +214,14 @@ fun SettingsScreen(
             }
         }
     }
-    BackHandler { if (page != null) page = null else onBack() }
+    fun leaveOrUp() {
+        when {
+            page == null -> onBack()
+            (openAccountsOnStart && page == SettingsPage.ACCOUNTS) || (openUpdateOnStart && page == SettingsPage.UPDATING) -> onBack()
+            else -> { page = null; searchQuery = ""; searchExpanded = false }
+        }
+    }
+    BackHandler { leaveOrUp() }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -219,10 +229,18 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            IconButton(onClick = { if (page != null) page = null else onBack() }) {
+            IconButton(onClick = { leaveOrUp() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
             Text(page?.title ?: "设置", fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+            if (page == null) {
+                IconButton(onClick = {
+                    searchExpanded = !searchExpanded
+                    if (!searchExpanded) searchQuery = ""
+                }) {
+                    Icon(Icons.Outlined.Search, contentDescription = if (searchExpanded) "关闭搜索" else "搜索设置")
+                }
+            }
         }
 
         Column(
@@ -231,72 +249,88 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (page == null) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                    singleLine = true,
-                    placeholder = { Text("搜索设置") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f)
+                if (searchExpanded || searchQuery.isNotBlank()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        singleLine = true,
+                        placeholder = { Text("搜索设置项") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
+                        },
+                        shape = RoundedCornerShape(26.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f),
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)
+                        )
                     )
-                )
+                }
                 val matches: (SettingsPage) -> Boolean = {
                     searchQuery.isBlank() ||
                         (it.title + " " + it.subtitle + " " + it.searchTerms())
                             .contains(searchQuery.trim(), ignoreCase = true)
                 }
-                val downloadPages = listOf(
-                    SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING,
-                    SettingsPage.FOLDERS, SettingsPage.ADVANCED
-                ).filter(matches)
-                if (downloadPages.isNotEmpty()) {
-                    SettingsGroup("下载与媒体") {
-                        downloadPages.forEach { entry ->
-                            SettingsEntry(entry, entry.subtitle) { page = entry }
-                        }
+                // Order and grouping follow YTDLnis root_preferences.xml:
+                // general/appearance -> directories -> downloading -> processing -> updating -> advanced -> about.
+                val generalPages = listOf(SettingsPage.APPEARANCE).filter(matches)
+                if (generalPages.isNotEmpty()) {
+                    SettingsGroup("常规") {
+                        generalPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
                     }
                 }
-                val accountPages = listOf(
-                    SettingsPage.ACCOUNTS, SettingsPage.APPEARANCE,
-                    SettingsPage.UPDATING, SettingsPage.ABOUT
-                ).filter(matches)
-                if (accountPages.isNotEmpty()) {
-                    SettingsGroup("账号与应用") {
-                        accountPages.forEach { entry ->
-                            SettingsEntry(
-                                entry,
-                                if (entry == SettingsPage.ACCOUNTS) {
-                                    "扫码与网页登录统一管理 · " + if (biliCookieSaved || youtubeCookieSaved) "已保存" else "未配置"
-                                } else entry.subtitle
-                            ) { page = entry }
-                        }
+                val dirDownloadPages = listOf(SettingsPage.FOLDERS, SettingsPage.DOWNLOAD, SettingsPage.NETWORK).filter(matches)
+                if (dirDownloadPages.isNotEmpty()) {
+                    SettingsGroup("目录与下载") {
+                        dirDownloadPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
+                    }
+                }
+                val processPages = listOf(SettingsPage.PROCESSING, SettingsPage.UPDATING, SettingsPage.ADVANCED).filter(matches)
+                if (processPages.isNotEmpty()) {
+                    SettingsGroup("处理与维护") {
+                        processPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
+                    }
+                }
+                val aboutPages = listOf(SettingsPage.ABOUT).filter(matches)
+                if (aboutPages.isNotEmpty()) {
+                    SettingsGroup("关于") {
+                        aboutPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
+                    }
+                }
+                if (searchQuery.isBlank()) {
+                    SettingsGroup("快捷入口") {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("多平台扫码登录", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text("多平台扫码登录", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 "跳转二维码登录",
-                                modifier = Modifier.clickable(onClick = onBiliLogin).padding(vertical = 6.dp),
+                                modifier = Modifier.clickable(onClick = onBiliLogin).padding(horizontal = 8.dp, vertical = 6.dp),
                                 color = Color(0xFF1E88E5),
-                                style = MaterialTheme.typography.bodyMedium.copy(
+                                style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                                 )
                             )
                         }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Cookie 与账号授权", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (biliCookieSaved || youtubeCookieSaved) "已配置" else "未配置",
+                                modifier = Modifier.clickable { page = SettingsPage.ACCOUNTS }.padding(horizontal = 8.dp, vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
                     }
                 }
-                val allPages = downloadPages + accountPages
-                if (allPages.none(matches)) {
+                if (listOf(SettingsPage.APPEARANCE, SettingsPage.FOLDERS, SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING, SettingsPage.UPDATING, SettingsPage.ADVANCED, SettingsPage.ABOUT).none(matches)) {
                     Text("没有找到匹配的设置项", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -373,6 +407,21 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.DOWNLOAD -> {
+                        SettingsGroup("下载类型") {
+                            Text("下载类型", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                FilterChip(
+                                    selected = youtubeSettings.downloadMode == YoutubeDownloadSettings.VIDEO,
+                                    onClick = { saveSettings(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.VIDEO)) },
+                                    label = { Text("视频 + 音频") }
+                                )
+                                FilterChip(
+                                    selected = youtubeSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY,
+                                    onClick = { saveSettings(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.AUDIO_ONLY)) },
+                                    label = { Text("仅音频") }
+                                )
+                            }
+                        }
                         var concurrentDraft by remember(youtubeSettings.maxConcurrentDownloads) {
                             mutableFloatStateOf(youtubeSettings.maxConcurrentDownloads.toFloat())
                         }
@@ -411,6 +460,15 @@ fun SettingsScreen(
                             )
                         }
                         SettingsGroup("通用下载行为") {
+                            Text("B站原生下载重试次数", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(0, 1, 3, 5).forEach { times ->
+                                    FilterChip(selected = youtubeSettings.biliRetryCount == times,
+                                        onClick = { saveSettings(youtubeSettings.copy(biliRetryCount = times)) },
+                                        label = { Text("${times}次", fontSize = 12.sp) })
+                                }
+                            }
+
                             SettingsSwitchRow("仅在 Wi-Fi 下载", "新任务默认仅在 Wi-Fi 下启动。", youtubeSettings.wifiOnly) {
                                 saveSettings(youtubeSettings.copy(wifiOnly = it))
                             }
@@ -631,6 +689,17 @@ fun SettingsScreen(
                             youtubeSettings.splitOutputByPlaylist
                         ) { saveSettings(youtubeSettings.copy(splitOutputByPlaylist = it)) }
                     }
+                        SettingsGroup("临时文件管理") {
+                            Text(
+                                "只清理失败或取消任务残留的分片，以及七天以上且不属于活动或暂停任务的无主残留文件。不会删除已完成媒体或可恢复的断点。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = onCleanupTemporaryFiles,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("清理临时文件") }
+                        }
                     }
                     SettingsPage.NETWORK -> {
                         SettingsGroup("网络类型") {
@@ -643,13 +712,6 @@ fun SettingsScreen(
                         var proxyDraft by remember(youtubeSettings.proxy) { mutableStateOf(youtubeSettings.proxy) }
                         var proxyError by remember { mutableStateOf<String?>(null) }
                         SettingsGroup("请求身份与请求头") {
-                            SettingsSwitchRow(
-                                "解析与下载时使用已保存 Cookie",
-                                "关闭后仍保留已保存登录信息，但 yt-dlp 不会在请求中携带它。",
-                                youtubeSettings.useCookies
-                            ) {
-                                saveSettings(youtubeSettings.copy(useCookies = it))
-                            }
                             var customUserAgent by remember(youtubeSettings.customUserAgent) {
                                 mutableStateOf(youtubeSettings.customUserAgent)
                             }
@@ -815,20 +877,33 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                                                SettingsGroup("媒体格式") {
-                            Text("下载类型", style = MaterialTheme.typography.titleSmall)
+                                                SettingsGroup("容器与重编码") {
+                            Text("无损重封装容器（--remux-video，不转码）", style = MaterialTheme.typography.titleSmall)
                             FlowRowCompat {
-                                FilterChip(
-                                    selected = youtubeSettings.downloadMode == YoutubeDownloadSettings.VIDEO,
-                                    onClick = { saveSettings(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.VIDEO)) },
-                                    label = { Text("视频 + 音频") }
-                                )
-                                FilterChip(
-                                    selected = youtubeSettings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY,
-                                    onClick = { saveSettings(youtubeSettings.copy(downloadMode = YoutubeDownloadSettings.AUDIO_ONLY)) },
-                                    label = { Text("仅音频") }
-                                )
+                                listOf("" to "默认", "mp4" to "MP4", "mkv" to "MKV", "mov" to "MOV").forEach { (v, label) ->
+                                    FilterChip(selected = youtubeSettings.remuxVideoFormat == v,
+                                        onClick = { saveSettings(youtubeSettings.copy(remuxVideoFormat = v, recodeVideoFormat = if (v.isNotBlank()) "" else youtubeSettings.recodeVideoFormat)) },
+                                        label = { Text(label) })
+                                }
                             }
+                            Text("转码重编码容器（--recode-video）", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("" to "不转码", "mp4" to "MP4", "mkv" to "MKV", "webm" to "WebM").forEach { (v, label) ->
+                                    FilterChip(selected = youtubeSettings.recodeVideoFormat == v,
+                                        onClick = { saveSettings(youtubeSettings.copy(recodeVideoFormat = v, remuxVideoFormat = "")) },
+                                        label = { Text(label) })
+                                }
+                            }
+                            Text("封面格式转换（--convert-thumbnails）", style = MaterialTheme.typography.titleSmall)
+                            FlowRowCompat {
+                                listOf("" to "原格式", "jpg" to "JPG", "png" to "PNG", "webp" to "WebP").forEach { (v, label) ->
+                                    FilterChip(selected = youtubeSettings.thumbnailFormat == v,
+                                        onClick = { saveSettings(youtubeSettings.copy(thumbnailFormat = v)) },
+                                        label = { Text(label) })
+                                }
+                            }
+                        }
+                        SettingsGroup("媒体格式") {
                             Text("合并容器", style = MaterialTheme.typography.titleSmall)
                             Text("不同来源的视频统一使用此容器；不确定时建议选择 MP4。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1195,6 +1270,15 @@ fun SettingsScreen(
                         SettingsGroup("动态取色") {
                             SettingsSwitchRow("跟随系统壁纸颜色", "Android 12 及以上设备可用。", dynamicColor, onDynamicColorChange)
                         }
+                        var checkClipboard by remember {
+                            mutableStateOf(context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE).getBoolean("check_clipboard", true))
+                        }
+                        SettingsGroup("首页行为") {
+                            SettingsSwitchRow("首页检测剪贴板链接", "开启后剪贴板含链接时首页右下角显示「复制的链接」悬浮按钮。", checkClipboard) { enabled ->
+                                checkClipboard = enabled
+                                context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("check_clipboard", enabled).apply()
+                            }
+                        }
                         SettingsGroup("强调色") {
                             Text(
                                 if (dynamicColor) "跟随壁纸配色中，关闭动态取色后可手动选择。"
@@ -1234,6 +1318,37 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.ADVANCED -> {
+                        SettingsGroup("附加 yt-dlp 参数与重置") {
+                            var extraDraft by remember(youtubeSettings.extraDownloadArgs) { mutableStateOf(youtubeSettings.extraDownloadArgs) }
+                            OutlinedTextField(
+                                value = extraDraft,
+                                onValueChange = { extraDraft = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("下载附加自定义参数（Extra commands）") },
+                                supportingText = { Text("每次下载自动追加，如 --prefer-free-formats；禁止 -o/--exec 等危险参数") },
+                                minLines = 2
+                            )
+                            Button(onClick = { saveSettings(youtubeSettings.copy(extraDownloadArgs = extraDraft.trim())) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("保存附加参数")
+                            }
+                            OutlinedButton(onClick = { confirmResetSettings = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("恢复全部设置为默认值")
+                            }
+                            if (confirmResetSettings) {
+                                AlertDialog(
+                                    onDismissRequest = { confirmResetSettings = false },
+                                    title = { Text("恢复默认设置？") },
+                                    text = { Text("所有下载、网络与媒体处理偏好将恢复为初始默认值；已保存的 Cookie 与账号不会被删除。") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            confirmResetSettings = false
+                                            saveSettings(YoutubeDownloadSettings())
+                                        }) { Text("确认恢复") }
+                                    },
+                                    dismissButton = { TextButton(onClick = { confirmResetSettings = false }) { Text("取消") } }
+                                )
+                            }
+                        }
                         SettingsGroup("配置迁移与备份") {
                             Text(
                                 "支持导出和导入兼容的 JSON 设置备份。只迁移可识别的下载偏好；不会读取其他应用私有目录，设置文件也不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证。系统授权的保存目录需在新设备重新选择。",
@@ -1644,17 +1759,6 @@ fun SettingsScreen(
                             InfoRow("下载记录", "${taskCount} 条")
                             InfoRow("账号凭证", "使用 Android Keystore 加密")
                             InfoRow("日志", "不会主动记录 Cookie 或密码")
-                        }
-                        SettingsGroup("临时文件管理") {
-                            Text(
-                                "只清理失败或取消任务残留的分片，以及七天以上且不属于活动或暂停任务的无主残留文件。不会删除已完成媒体或可恢复的断点。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedButton(
-                                onClick = onCleanupTemporaryFiles,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("清理临时文件") }
                         }
                     }
                     SettingsPage.UPDATING -> {

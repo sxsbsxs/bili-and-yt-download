@@ -65,8 +65,9 @@ fun HomeScreen(
         else onUrlChange(latest)
     }
     val clipboardText = remember { runCatching { clipboard.getText()?.text }.getOrNull().orEmpty() }
-    val clipboardUrl = remember(clipboardText, url) {
-        clipboardText.takeIf { it.isNotBlank() && it.trim() != url.trim() }?.let { text ->
+    val checkClipboardPref = remember { context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE).getBoolean("check_clipboard", true) }
+    val clipboardUrl = remember(clipboardText, url, checkClipboardPref) {
+        if (!checkClipboardPref) null else clipboardText.takeIf { it.isNotBlank() && it.trim() != url.trim() }?.let { text ->
             runCatching { LinkInputParser.extractUrls(text).firstOrNull() }.getOrNull()
         }
     }
