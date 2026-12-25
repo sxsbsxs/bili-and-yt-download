@@ -129,9 +129,18 @@ class DownloadWorker(
                 // the race while the output was being published.
                 val completed = repository.completeIfActive(task.id, finalOutputPath)
                 if (completed) {
-                    DownloadLogStore.append(applicationContext, task.id, "任务已完成，文件已发布。")
+                    val completionSettings = AppSettingsStore(applicationContext).youtubeSettings.first()
+                    if (!completionSettings.incognito) {
+                        DownloadLogStore.append(applicationContext, task.id, "任务已完成，文件已发布。")
+                    }
                     if (finalOutputPath != result.outputPath) stagedFile.delete()
-                    if (AppSettingsStore(applicationContext).youtubeSettings.first().notifyOnCompletion) {
+                    if (completionSettings.incognito) {
+                        // YTDLnis-style incognito: keep the downloaded file but leave
+                        // no task history entry or diagnostics log behind.
+                        repository.delete(task.id)
+                        DownloadLogStore.clear(applicationContext, task.id)
+                    }
+                    if (completionSettings.notifyOnCompletion) {
                         notifyDownloadCompleted(task.id, task.title ?: "视频")
                     }
                 } else {
@@ -170,6 +179,12 @@ class DownloadWorker(
                     "downloads"
                 )
                 ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
+                if (current?.status == DownloadStatus.CANCELLED &&
+                    AppSettingsStore(applicationContext).youtubeSettings.first().incognito
+                ) {
+                    repository.delete(task.id)
+                    DownloadLogStore.clear(applicationContext, task.id)
+                }
             }
             throw cancelled
         } catch (failure: Exception) {
@@ -207,6 +222,11 @@ class DownloadWorker(
                     mappedError.code.name,
                     SafeLog.redact(mappedError.userMessage + " " + mappedError.diagnosticMessage)
                 )
+                val failureSettings = AppSettingsStore(applicationContext).youtubeSettings.first()
+                if (failureSettings.incognito) {
+                    repository.delete(task.id)
+                    DownloadLogStore.clear(applicationContext, task.id)
+                }
             }
             Result.failure(
                 workDataOf(KEY_ERROR_CODE to failure.javaClass.simpleName.take(80))

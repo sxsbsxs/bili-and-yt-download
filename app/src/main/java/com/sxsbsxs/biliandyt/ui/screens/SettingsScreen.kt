@@ -478,6 +478,12 @@ fun SettingsScreen(
                             SettingsSwitchRow("失败时清理临时文件", "任务失败后删除该任务未完成的 .part / 分片临时文件；暂停时保留断点。", youtubeSettings.cleanupPartialFiles) {
                                 saveSettings(youtubeSettings.copy(cleanupPartialFiles = it))
                             }
+                            SettingsSwitchRow("无痕模式", "下载完成后不保留任务记录与日志，已下载的文件仍会保存。", youtubeSettings.incognito) {
+                                saveSettings(youtubeSettings.copy(incognito = it))
+                            }
+                            SettingsSwitchRow("打开下载弹窗时不自动抓取数据", "跳过标题与格式列表的预解析，直接按默认画质下载。", youtubeSettings.dontFetchData) {
+                                saveSettings(youtubeSettings.copy(dontFetchData = it))
+                            }
                         }
                         SettingsGroup("下载归档与重复任务") {
                             SettingsSwitchRow("下载归档", "记录已成功下载的媒体，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
@@ -1436,6 +1442,28 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            var sponsorApiDraft by remember(youtubeSettings.sponsorBlockApiUrl) {
+                                mutableStateOf(youtubeSettings.sponsorBlockApiUrl)
+                            }
+                            OutlinedTextField(
+                                value = sponsorApiDraft,
+                                onValueChange = { sponsorApiDraft = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("SponsorBlock API 地址（可选）") },
+                                supportingText = { Text("留空使用官方 sponsor.ajay.app；仅支持 http/https 地址。") },
+                                singleLine = true
+                            )
+                            Button(
+                                onClick = { saveSettings(youtubeSettings.copy(sponsorBlockApiUrl = sponsorApiDraft.trim())) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("保存 API 地址") }
+                            SettingsSwitchRow(
+                                "禁用扁平播放列表解析",
+                                "播放列表解析时逐个抓取完整视频信息；速度更慢但条目数据更完整。",
+                                youtubeSettings.disableFlatPlaylist
+                            ) {
+                                saveSettings(youtubeSettings.copy(disableFlatPlaylist = it))
+                            }
                             TextButton(onClick = { developerOptionsExpanded = !developerOptionsExpanded },
                                 modifier = Modifier.fillMaxWidth()) {
                                 Text(if (developerOptionsExpanded) "收起开发者选项" else "开发者选项")

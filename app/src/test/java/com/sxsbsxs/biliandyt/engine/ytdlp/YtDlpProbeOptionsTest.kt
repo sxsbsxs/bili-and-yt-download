@@ -31,6 +31,20 @@ class YtDlpProbeOptionsTest {
     }
 
     @Test
+    fun disableFlatPlaylistResolvesEntriesWithoutLazyExtraction() {
+        val options = YtDlpProbeOptions.build(
+            settings = YoutubeDownloadSettings(disableFlatPlaylist = true),
+            pluginDirectories = emptyList(),
+            url = "https://soundcloud.com/artist/sets/test",
+            playlist = true
+        )
+        assertEquals(false, options["noplaylist"])
+        assertEquals(false, options["extract_flat"])
+        assertEquals(false, options["lazy_playlist"])
+        assertEquals("1:500", options["playlist_items"])
+    }
+
+    @Test
     fun defaultYoutubePlayerClientIncludesWebSafariFallback() {
         val options = YtDlpProbeOptions.build(
             settings = YoutubeDownloadSettings(),

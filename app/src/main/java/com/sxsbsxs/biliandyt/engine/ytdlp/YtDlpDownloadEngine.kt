@@ -174,6 +174,9 @@ class YtDlpDownloadEngine(
         }
         if (settings.sponsorBlock) {
             request.addOption("--sponsorblock-mark", settings.sponsorBlockCategories)
+            if (settings.sponsorBlockApiUrl.isNotBlank()) {
+                request.addOption("--sponsorblock-api", settings.sponsorBlockApiUrl)
+            }
         }
         if (settings.thumbnailFormat.isNotBlank() && (settings.embedThumbnail || settings.writeThumbnail)) {
             request.addOption("--convert-thumbnails", settings.thumbnailFormat)

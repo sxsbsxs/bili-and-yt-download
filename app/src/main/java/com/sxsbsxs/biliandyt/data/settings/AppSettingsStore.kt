@@ -141,7 +141,11 @@ data class YoutubeDownloadSettings(
     val extraDownloadArgs: String = "",
     val recodeVideoFormat: String = "",
     val remuxVideoFormat: String = "",
-    val thumbnailFormat: String = ""
+    val thumbnailFormat: String = "",
+    val incognito: Boolean = false,
+    val dontFetchData: Boolean = false,
+    val disableFlatPlaylist: Boolean = false,
+    val sponsorBlockApiUrl: String = ""
 ) {
     companion object {
         const val VIDEO = "VIDEO"
@@ -670,7 +674,11 @@ class AppSettingsStore(private val context: Context) {
             extraDownloadArgs = p[Keys.EXTRA_DOWNLOAD_ARGS].orEmpty(),
             recodeVideoFormat = p[Keys.RECODE_VIDEO_FORMAT].orEmpty(),
             remuxVideoFormat = p[Keys.REMUX_VIDEO_FORMAT].orEmpty(),
-            thumbnailFormat = p[Keys.THUMBNAIL_FORMAT].orEmpty()
+            thumbnailFormat = p[Keys.THUMBNAIL_FORMAT].orEmpty(),
+            incognito = p[Keys.INCOGNITO] ?: false,
+            dontFetchData = p[Keys.DONT_FETCH_DATA] ?: false,
+            disableFlatPlaylist = p[Keys.DISABLE_FLAT_PLAYLIST] ?: false,
+            sponsorBlockApiUrl = p[Keys.SPONSOR_BLOCK_API_URL].orEmpty()
         )
     }
 
@@ -762,6 +770,9 @@ class AppSettingsStore(private val context: Context) {
             biliSubtitleFormat = value.biliSubtitleFormat.takeIf { it in YoutubeDownloadSettings.biliSubtitleFormats } ?: "json",
             biliMp4Extension = value.biliMp4Extension.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
             biliFlvExtension = value.biliFlvExtension.takeIf { it in setOf("flv", "mp4") } ?: "flv",
+            sponsorBlockApiUrl = value.sponsorBlockApiUrl.trim().takeIf {
+                it.isBlank() || it.startsWith("https://") || it.startsWith("http://")
+            } ?: "",
             sponsorBlockCategories = value.sponsorBlockCategories.split(',').map { it.trim() }
                 .filter { it in setOf("sponsor", "selfpromo", "interaction", "intro", "outro", "music_offtopic", "preview", "filler") }
                 .distinct().joinToString(",").ifBlank { "sponsor" }
@@ -846,6 +857,10 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.RECODE_VIDEO_FORMAT] = n.recodeVideoFormat.trim()
             p[Keys.REMUX_VIDEO_FORMAT] = n.remuxVideoFormat.trim()
             p[Keys.THUMBNAIL_FORMAT] = n.thumbnailFormat.trim()
+            p[Keys.INCOGNITO] = n.incognito
+            p[Keys.DONT_FETCH_DATA] = n.dontFetchData
+            p[Keys.DISABLE_FLAT_PLAYLIST] = n.disableFlatPlaylist
+            p[Keys.SPONSOR_BLOCK_API_URL] = n.sponsorBlockApiUrl
         }
     }
 
@@ -1060,6 +1075,10 @@ class AppSettingsStore(private val context: Context) {
             subtitleAutoLanguages = string(current.subtitleAutoLanguages, "subtitleAutoLanguages", "autoSubtitleLanguages"),
             sponsorBlock = bool(current.sponsorBlock, "sponsorBlock", "sponsorBlockEnabled", "use_sponsorblock", "sponsorblock"),
             sponsorBlockCategories = string(current.sponsorBlockCategories, "sponsorBlockCategories", "sponsorBlockSegments", "sponsorblock_filters", "sponsorblock_categories"),
+            incognito = bool(current.incognito, "incognito", "incognitoMode"),
+            dontFetchData = bool(current.dontFetchData, "dontFetchData", "dont_fetch_data", "noFetchData"),
+            disableFlatPlaylist = bool(current.disableFlatPlaylist, "disableFlatPlaylist", "disable_flat_playlist"),
+            sponsorBlockApiUrl = string(current.sponsorBlockApiUrl, "sponsorBlockApiUrl", "sponsorblock_api_url"),
             playerClient = string(current.playerClient, "playerClient", "youtubePlayerClient", "yt_player_client").lowercase(),
             autoPoTokenProvider = bool(current.autoPoTokenProvider, "autoPoTokenProvider", "poTokenProviderEnabled"),
             extractorArgs = string(current.extractorArgs, "extractorArgs", "extractorArguments"),
@@ -1199,5 +1218,9 @@ class AppSettingsStore(private val context: Context) {
         val RECODE_VIDEO_FORMAT = stringPreferencesKey("recode_video_format")
         val REMUX_VIDEO_FORMAT = stringPreferencesKey("remux_video_format")
         val THUMBNAIL_FORMAT = stringPreferencesKey("thumbnail_format")
+        val INCOGNITO = booleanPreferencesKey("download_incognito")
+        val DONT_FETCH_DATA = booleanPreferencesKey("download_dont_fetch_data")
+        val DISABLE_FLAT_PLAYLIST = booleanPreferencesKey("disable_flat_playlist")
+        val SPONSOR_BLOCK_API_URL = stringPreferencesKey("sponsorblock_api_url")
     }
 }

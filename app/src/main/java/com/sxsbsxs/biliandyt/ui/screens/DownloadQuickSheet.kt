@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaKind
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
 import com.sxsbsxs.biliandyt.engine.LinkInputParser
@@ -73,6 +74,8 @@ fun DownloadQuickSheet(
     onOpenAdvanced: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val settingsStore = remember(context) { AppSettingsStore(context) }
+    val sheetSettings by settingsStore.youtubeSettings.collectAsState(initial = null)
     val uriHandler = LocalUriHandler.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
@@ -88,7 +91,7 @@ fun DownloadQuickSheet(
 
     var media by remember(input) { mutableStateOf<MediaMetadata?>(null) }
     var biliInfo by remember(input) { mutableStateOf<BiliMediaInfo?>(null) }
-    var probing by remember(input) { mutableStateOf(singleUrl != null) }
+    var probing by remember(input) { mutableStateOf(false) }
     var probeError by remember(input) { mutableStateOf<String?>(null) }
 
     var titleInput by remember(input) { mutableStateOf("") }
@@ -102,8 +105,9 @@ fun DownloadQuickSheet(
     var scheduleLabel by remember { mutableStateOf<String?>(null) }
     var scheduleMenuExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(singleUrl) {
-        if (singleUrl != null) {
+    LaunchedEffect(singleUrl, sheetSettings) {
+        val settings = sheetSettings ?: return@LaunchedEffect
+        if (singleUrl != null && !settings.dontFetchData) {
             probing = true
             if (isBili) {
                 runCatching { onProbeBilibili(singleUrl) }
