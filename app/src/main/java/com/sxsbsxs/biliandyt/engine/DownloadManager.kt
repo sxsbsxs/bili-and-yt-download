@@ -58,7 +58,13 @@ class DownloadManager(
     }
 
     /** Every extracted link is persisted and scheduled as an independent task. */
-    suspend fun enqueueAll(input: String, quality: String? = null, formatSelector: String? = null, mediaMetadata: MediaMetadata? = null): List<DownloadTask> {
+    suspend fun enqueueAll(
+        input: String,
+        quality: String? = null,
+        formatSelector: String? = null,
+        mediaMetadata: MediaMetadata? = null,
+        audioOnly: Boolean = false
+    ): List<DownloadTask> {
         val links = LinkInputParser.extractUrls(input)
         require(links.isNotEmpty()) {
             "没有识别到有效链接。请粘贴视频网址、B站分享文字、BV号或av号。"
@@ -93,7 +99,14 @@ class DownloadManager(
                 }
             }
         }
-        val tasks = links.map { newTask(it, quality, formatSelector, mediaMetadata) }
+        if (audioOnly) {
+            require(links.size == 1) { "仅音频选择不能用于批量链接。" }
+            require(mediaMetadata == null) { "仅音频任务不能应用视频格式解析结果。" }
+            if (formatSelector != null) {
+                require(formatSelector.startsWith("audio:")) { "仅音频任务只能使用音频格式选择器。" }
+            }
+        }
+        val tasks = links.map { newTask(it, quality, formatSelector, mediaMetadata, audioOnly) }
         repository.createAll(tasks)
         for (task in tasks) schedule(task.id)
         return tasks
@@ -290,7 +303,13 @@ class DownloadManager(
     private fun identityForBatch(url: String): String =
         LinkInputParser.extractUrls(url).firstOrNull() ?: url
 
-    private fun newTask(normalized: String, quality: String?, formatSelector: String?, mediaMetadata: MediaMetadata?): DownloadTask {
+    private fun newTask(
+        normalized: String,
+        quality: String?,
+        formatSelector: String?,
+        mediaMetadata: MediaMetadata?,
+        audioOnly: Boolean = false
+    ): DownloadTask {
         val host = runCatching { URI(normalized).host.orEmpty().lowercase() }.getOrDefault("")
         val source = when {
             BiliLinkParser.isBilibiliUrl(normalized) -> SourceType.BILIBILI
@@ -318,7 +337,7 @@ class DownloadManager(
             status = DownloadStatus.QUEUED,
             quality = selectedFormat?.primaryFormat?.height?.let { "${it}P" }
                 ?: if (source == SourceType.BILIBILI) normalizeBilibiliQuality(quality) else quality,
-            format = formatSelector,
+            format = formatSelector ?: if (audioOnly) "audio:bestaudio" else null,
             codec = selectedCodec,
             createdAt = now,
             updatedAt = now
@@ -405,15 +424,10 @@ class DownloadManager(
         }
         repository.delete(id)
         DownloadLogStore.clear(appContext, id)
-        if (task.status !in setOf(
-                DownloadStatus.FETCHING_INFO,
-                DownloadStatus.DOWNLOADING,
-                DownloadStatus.MERGING
-            )
-        ) {
-            val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
-            ResumableFileDownloader.cleanupTaskFiles(directory, id)
-        }
+        // The task row is deleted unconditionally, so stale partial files can never be
+        // resumed. Clean them even if the worker had not yet acknowledged cancellation.
+        val directory = File(appContext.getExternalFilesDir(null) ?: appContext.filesDir, "downloads")
+        ResumableFileDownloader.cleanupTaskFiles(directory, id)
     }
 
     /**

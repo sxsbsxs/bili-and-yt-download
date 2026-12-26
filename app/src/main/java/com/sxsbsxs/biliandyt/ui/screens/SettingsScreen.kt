@@ -910,14 +910,26 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("媒体格式") {
-                            Text("合并容器", style = MaterialTheme.typography.titleSmall)
-                            Text("不同来源的视频统一使用此容器；不确定时建议选择 MP4。", style = MaterialTheme.typography.bodySmall,
+                            Text("YouTube / 通用合并容器", style = MaterialTheme.typography.titleSmall)
+                            Text("yt-dlp 下载与封装使用的容器；不确定时建议选择 MP4。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 YoutubeDownloadSettings.containers.forEach { value ->
                                     FilterChip(
                                         selected = youtubeSettings.container == value,
-                                        onClick = { saveSettings(youtubeSettings.copy(container = value, biliOutputContainer = value)) },
+                                        onClick = { saveSettings(youtubeSettings.copy(container = value)) },
+                                        label = { Text(value.uppercase()) }
+                                    )
+                                }
+                            }
+                            Text("哔哩哔哩输出容器", style = MaterialTheme.typography.titleSmall)
+                            Text("原生引擎封装 DASH / DURL 时使用的容器，与上面的通用容器独立保存。", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRowCompat {
+                                listOf("mp4", "mkv", "flv", "ts", "mov", "avi", "m4v", "webm", "wmv", "mpg").forEach { value ->
+                                    FilterChip(
+                                        selected = youtubeSettings.biliOutputContainer == value,
+                                        onClick = { saveSettings(youtubeSettings.copy(biliOutputContainer = value)) },
                                         label = { Text(value.uppercase()) }
                                     )
                                 }

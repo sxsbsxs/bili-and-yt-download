@@ -21,16 +21,20 @@ class CookieVault(context:Context) {
  }
  @Synchronized fun read(account:CookieAccount):String? {
   val value=prefs.getString(account.name,null)?:return null
-  val payload=Base64.decode(value,Base64.NO_WRAP)
-  require(payload.size>IV_SIZE) { "Encrypted session is malformed" }
-  val cipher=Cipher.getInstance(TRANSFORMATION)
-  cipher.init(Cipher.DECRYPT_MODE,key(account),GCMParameterSpec(128,payload.copyOfRange(0,IV_SIZE)))
-  return cipher.doFinal(payload.copyOfRange(IV_SIZE,payload.size)).toString(Charsets.UTF_8)
+  return runCatching {
+   val payload=Base64.decode(value,Base64.NO_WRAP)
+   require(payload.size>IV_SIZE) { "Encrypted session is malformed" }
+   val cipher=Cipher.getInstance(TRANSFORMATION)
+   cipher.init(Cipher.DECRYPT_MODE,key(account),GCMParameterSpec(128,payload.copyOfRange(0,IV_SIZE)))
+   cipher.doFinal(payload.copyOfRange(IV_SIZE,payload.size)).toString(Charsets.UTF_8)
+  }.getOrNull()
  }
  @Synchronized fun clear(account:CookieAccount) {
   check(prefs.edit().remove(account.name).commit()) { "Unable to clear stored session" }
-  val store=KeyStore.getInstance(KEYSTORE).apply { load(null) }
-  if(store.containsAlias(account.alias)) store.deleteEntry(account.alias)
+  runCatching {
+   val store=KeyStore.getInstance(KEYSTORE).apply { load(null) }
+   if(store.containsAlias(account.alias)) store.deleteEntry(account.alias)
+  }
  }
  @Synchronized fun clearAll() {
   CookieAccount.values().forEach(::clear)

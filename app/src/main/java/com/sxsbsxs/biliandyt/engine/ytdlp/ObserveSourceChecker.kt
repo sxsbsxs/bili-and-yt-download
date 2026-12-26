@@ -62,13 +62,25 @@ class ObserveSourceChecker(private val context: Context) {
                 ?: throw IllegalStateException("没有获取到该来源的内容，请确认链接是公开频道或播放列表。")
             val safeInfo = ydl.callAttr("sanitize_info", raw)
             val json = python.getModule("json").callAttr("dumps", safeInfo).toString()
-            val parsed = YtDlpPlaylistParser.parse(JSONObject(json), url)
-            if (parsed.entries.isNotEmpty()) return@withContext parsed
-            // A single video URL instead of a playlist/channel.
             val root = JSONObject(json)
+            val parsed = try {
+                YtDlpPlaylistParser.parse(root, url)
+            } catch (_: YtDlpNotPlaylistException) {
+                null
+            }
+            if (parsed != null && parsed.entries.isNotEmpty()) return@withContext parsed
+            if (parsed != null && root.optJSONArray("entries") != null) return@withContext parsed
+            // A single video URL instead of a playlist/channel.
             val singleUrl = root.optString("webpage_url").ifBlank { url }
             val singleId = root.optString("id").ifBlank { singleUrl }
-            return@withContext parsed.copy(
+            return@withContext (parsed ?: com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistInfo(
+                id = root.optString("id").takeIf(String::isNotBlank),
+                title = root.optString("title").ifBlank { url },
+                uploader = root.optString("uploader").takeIf(String::isNotBlank),
+                totalEntries = 1,
+                entries = emptyList(),
+                sourceUrl = url
+            )).copy(
                 entries = listOf(
                     com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry(
                         id = singleId,

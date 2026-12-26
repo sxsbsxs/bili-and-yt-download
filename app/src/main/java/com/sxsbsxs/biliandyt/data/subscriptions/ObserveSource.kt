@@ -36,7 +36,6 @@ object ObserveSourceLogic {
 class ObserveSourceStore(context: Context) {
     private val appContext = context.applicationContext
     private val file: File get() = File(appContext.filesDir, FILE_NAME)
-    private val lock = Any()
 
     fun load(): List<ObserveSource> = synchronized(lock) {
         if (!file.exists()) return@synchronized emptyList()
@@ -105,6 +104,7 @@ class ObserveSourceStore(context: Context) {
         }
 
     private companion object {
+        val lock = Any()
         const val FILE_NAME = "observe_sources.json"
     }
 }

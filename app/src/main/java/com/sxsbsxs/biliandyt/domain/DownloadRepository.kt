@@ -7,7 +7,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class DownloadRepository(private val dao: DownloadTaskDao) {
-    private val mutex = Mutex()
+    // Workers, the UI and DownloadManager each create their own repository instance.
+    // A per-instance mutex lets read-modify-write updates race and resurrect stale rows.
+    private val mutex: Mutex get() = sharedMutex
 
     fun observeTasks(): Flow<List<DownloadTask>> = dao.observeAll()
     suspend fun getTask(id: String) = dao.getById(id)
@@ -100,4 +102,8 @@ class DownloadRepository(private val dao: DownloadTaskDao) {
     }
 
     suspend fun delete(id: String) = mutex.withLock { dao.deleteById(id) }
+
+    private companion object {
+        val sharedMutex = Mutex()
+    }
 }

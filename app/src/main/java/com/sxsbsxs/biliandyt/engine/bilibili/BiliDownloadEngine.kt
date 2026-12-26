@@ -20,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import okhttp3.Dispatcher
@@ -27,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
@@ -76,7 +79,8 @@ class BiliDownloadEngine(
         )
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and anonymous public-quality fallback; no yt-dlp or Python is started.
-        val audioOnly = settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY
+        val audioOnly = settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY ||
+            task.format?.startsWith("audio:") == true
         val playUrl = resolvePlayUrl(video.aid, video.bvid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, audioOnly)
         DownloadLogStore.append(
             appContext,
@@ -99,7 +103,7 @@ class BiliDownloadEngine(
             val original = File(backup.parentFile, backup.name.removeSuffix(".before-danmaku"))
             if (!original.exists()) backup.renameTo(original) else backup.delete()
         }
-        if (settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY && playUrl.dashAudio != null) {
+        if (audioOnly && playUrl.dashAudio != null) {
             val result = downloadDashAudioOnly(
                 task, video, playUrl, directory, maxConnections, settings.biliRetryCount, settings, onProgress
             )
@@ -115,8 +119,8 @@ class BiliDownloadEngine(
             DownloadLogStore.append(appContext, task.id, "B站 DASH 任务完成：${File(finalPath).name}")
             return@withContext EngineResult(finalPath)
         }
-        val outputExtension = settings.container
-            .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
+        val outputExtension = settings.biliOutputContainer
+            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
@@ -392,8 +396,8 @@ class BiliDownloadEngine(
     ): EngineResult {
         val videoTrack = requireNotNull(playUrl.dashVideo)
         val audioTrack = requireNotNull(playUrl.dashAudio)
-        val outputExtension = settings.container
-            .takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
+        val outputExtension = settings.biliOutputContainer
+            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
         val output = uniqueOutputFile(
             directory,
             buildFileName(video.title, video.aid, outputExtension, settings, partTitle = video.partTitle, uploader = video.uploader, date = video.uploadDate, quality = task.quality.orEmpty()),
@@ -529,22 +533,41 @@ class BiliDownloadEngine(
             }
         }
 
-        fun fetchBytes(url: String, maxBytes: Long): ByteArray? = runCatching {
-            val request = Request.Builder().url(url)
-                .header("User-Agent", USER_AGENT)
-                .header("Referer", video.referer)
-                .get().build()
-            client.newCall(request).execute().use { response ->
-                check(response.isSuccessful) { "HTTP ${response.code}" }
-                val body = requireNotNull(response.body)
-                check(body.contentLength() <= maxBytes || body.contentLength() == -1L) { "附件过大" }
-                val bytes = body.bytes()
-                check(bytes.isNotEmpty() && bytes.size.toLong() <= maxBytes) { "附件为空或超过大小限制" }
-                bytes
+        suspend fun fetchBytes(url: String, maxBytes: Long): ByteArray? {
+            try {
+                val request = Request.Builder().url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Referer", video.referer)
+                    .get().build()
+                client.newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "HTTP ${response.code}" }
+                    val body = requireNotNull(response.body)
+                    val declaredLength = body.contentLength()
+                    check(declaredLength <= maxBytes) { "附件过大" }
+                    body.byteStream().use { input ->
+                        val output = ByteArrayOutputStream()
+                        val buffer = ByteArray(16 * 1024)
+                        var total = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            check(total <= maxBytes) { "附件超过大小限制" }
+                            output.write(buffer, 0, read)
+                        }
+                        val bytes = output.toByteArray()
+                        check(bytes.isNotEmpty()) { "附件为空或超过大小限制" }
+                        return bytes
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w(TAG, "Unable to fetch optional Bilibili sidecar", failure)
+                return null
             }
-        }.onFailure {
-            Log.w(TAG, "Unable to fetch optional Bilibili sidecar", it)
-        }.getOrNull()
+        }
 
         var finalOutputPath = outputPath
 
@@ -720,7 +743,7 @@ class BiliDownloadEngine(
                 legacy.isNotBlank() && legacy != "{视频标题}-{分P标题}"
             ) legacy else configured
         }
-        val selectedTemplate = videoTemplate
+        val selectedTemplate = if (audioOnly) settings.biliAudioNameTemplate.ifBlank { videoTemplate } else videoTemplate
         val rendered = com.sxsbsxs.biliandyt.storage.FileNameTemplate.render(
             template = selectedTemplate.ifBlank {
                 settings.biliMixedNameTemplate.ifBlank { "{视频标题}-{分P标题}" }

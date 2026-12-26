@@ -76,7 +76,7 @@ object YoutubeWebViewCookieExporter {
                 if (host.equals(scopeDomain, true)) ".$scopeDomain" else host
             }
             val header = manager.getCookie("https://$host/").orEmpty()
-            parseCookieHeader(header, domain).forEach { cookie ->
+            parseCookieHeader(header, domain, secure = target.scheme.equals("https", true)).forEach { cookie ->
                 cookies.putIfAbsent(cookieIdentity(cookie), cookie)
             }
         }
@@ -236,7 +236,7 @@ object YoutubeWebViewCookieExporter {
         return domain
     }
 
-    private fun parseCookieHeader(header: String, domain: String): List<NetscapeCookie> {
+    private fun parseCookieHeader(header: String, domain: String, secure: Boolean = true): List<NetscapeCookie> {
         // CookieManager exposes name/value only, not Max-Age/Expires. Do not
         // invent a one-year lifetime for session cookies; encode them as session
         // cookies and let the server decide whether the credential is still valid.
@@ -251,7 +251,7 @@ object YoutubeWebViewCookieExporter {
                 domain = domain,
                 includeSubdomains = domain.startsWith("."),
                 path = "/",
-                secure = true,
+                secure = secure,
                 expiresEpochSeconds = expiry,
                 name = name,
                 value = value

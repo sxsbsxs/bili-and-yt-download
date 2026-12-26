@@ -25,12 +25,20 @@ import com.sxsbsxs.biliandyt.engine.ytdlp.ObserveSourceChecker
 import com.sxsbsxs.biliandyt.engine.ytdlp.model.YtDlpPlaylistEntry
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpProbeOptions
 import com.sxsbsxs.biliandyt.worker.ObserveSourceScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class PendingNewSource(
+    val source: ObserveSource,
+    val displayTitle: String,
+    val entries: List<YtDlpPlaylistEntry>,
+    val currentIds: List<String>
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +56,7 @@ fun ObserveSourcesScreen(
     var editing by remember { mutableStateOf<ObserveSource?>(null) }
     var checkingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var banner by remember { mutableStateOf<String?>(null) }
-    var pendingNew by remember { mutableStateOf<Pair<ObserveSource, List<YtDlpPlaylistEntry>>?>(null) }
+    var pendingNew by remember { mutableStateOf<List<PendingNewSource>>(emptyList()) }
     var bgEnabled by remember { mutableStateOf(ObserveSourceScheduler.isEnabled(context)) }
     var bgHours by remember { mutableStateOf(ObserveSourceScheduler.intervalHours(context)) }
 
@@ -63,7 +71,7 @@ fun ObserveSourcesScreen(
         try {
             val info = withContext(Dispatchers.IO) { checker.fetchLatest(source.url) }
             val entries = info.entries
-            val currentIds = entries.map { it.id }.filter(String::isNotBlank)
+            val currentIds = entries.map { it.id }.filter(String::isNotBlank).distinct()
             val title = source.title.ifBlank { info.title.take(60) }
             val now = System.currentTimeMillis()
             if (source.knownIds.isEmpty()) {
@@ -74,26 +82,51 @@ fun ObserveSourcesScreen(
                     ) else it
                 })
                 banner = "「$title」已记录当前 ${currentIds.size} 条内容作为基线，之后只处理新增内容。"
-            } else {
-                val newIds = ObserveSourceLogic.findNewIds(source.knownIds, currentIds)
-                val newSet = newIds.toSet()
-                val newEntries = entries.filter { it.id in newSet }
-                val updatedSource = source.copy(
-                    title = title,
-                    knownIds = ObserveSourceLogic.mergeKnownIds(source.knownIds, currentIds),
-                    lastCheckedAt = now,
-                    lastNewCount = newIds.size
-                )
-                persist(sources.map { if (it.id == source.id) updatedSource else it })
-                when {
-                    newEntries.isEmpty() -> banner = "「$title」暂无新增内容（共比对 ${currentIds.size} 条）。"
-                    source.autoDownload -> {
-                        onEnqueueUrls(newEntries.map { it.webpageUrl }.take(20), source.audioOnly)
-                        banner = "「$title」发现 ${newEntries.size} 条新内容，已加入下载队列。"
-                    }
-                    else -> pendingNew = updatedSource to newEntries.take(20)
-                }
+                return
             }
+            val newIds = ObserveSourceLogic.findNewIds(source.knownIds, currentIds).toSet()
+            val newEntries = entries.filter { it.id in newIds }.distinctBy { it.id }
+            if (newEntries.isEmpty()) {
+                persist(sources.map {
+                    if (it.id == source.id) it.copy(
+                        title = title,
+                        knownIds = ObserveSourceLogic.mergeKnownIds(source.knownIds, currentIds),
+                        lastCheckedAt = now,
+                        lastNewCount = 0
+                    ) else it
+                })
+                banner = "「$title」暂无新增内容（共比对 ${currentIds.size} 条）。"
+                return
+            }
+            if (source.autoDownload) {
+                val queued = newEntries.take(20)
+                val queuedIds = queued.map { it.id }.toSet()
+                onEnqueueUrls(queued.map { it.webpageUrl }.distinct(), source.audioOnly)
+                val mergedKnown = if (newEntries.size <= 20) {
+                    ObserveSourceLogic.mergeKnownIds(source.knownIds, currentIds)
+                } else {
+                    (queued.map { it.id } + source.knownIds).distinct().take(500)
+                }
+                persist(sources.map {
+                    if (it.id == source.id) it.copy(
+                        title = title,
+                        knownIds = mergedKnown,
+                        lastCheckedAt = now,
+                        lastNewCount = if (newEntries.size <= 20) newEntries.size else queued.filter { it.id in queuedIds }.size
+                    ) else it
+                })
+                banner = if (newEntries.size <= 20) {
+                    "「$title」发现 ${newEntries.size} 条新内容，已加入下载队列。"
+                } else {
+                    "「$title」发现 ${newEntries.size} 条新内容，已加入 ${queued.size} 条；其余会在下次检查时继续入队。"
+                }
+            } else {
+                val pending = PendingNewSource(source, title, newEntries, currentIds)
+                pendingNew = pendingNew.filterNot { it.source.id == source.id } + pending
+                banner = "「$title」发现 ${newEntries.size} 条新内容，请确认是否加入队列。"
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             banner = "检查失败：${e.message ?: "网络或解析错误"}"
         } finally {
@@ -327,26 +360,60 @@ fun ObserveSourcesScreen(
         )
     }
 
-    pendingNew?.let { (_, entries) ->
+    pendingNew.firstOrNull()?.let { pending ->
+        val entries = pending.entries
         AlertDialog(
-            onDismissRequest = { pendingNew = null },
+            onDismissRequest = { pendingNew = pendingNew.drop(1) },
             title = { Text("发现 ${entries.size} 条新内容") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 360.dp)) {
                     entries.take(12).forEach { entry ->
                         Text("· " + entry.title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    Text("（关闭窗口后这些条目会标记为已知，稍后仍可从源页手动下载）",
+                    if (entries.size > 12) {
+                        Text("…以及其余 ${entries.size - 12} 条", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("关闭窗口不会丢失这批内容；选择“暂不下载”会将其标记为已知，仍可从源页手动下载。",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onEnqueueUrls(entries.map { it.webpageUrl }, false)
-                    pendingNew = null
+                    val queue = entries.take(20)
+                    onEnqueueUrls(queue.map { it.webpageUrl }.distinct(), pending.source.audioOnly)
+                    val mergedKnown = if (entries.size <= 20) {
+                        ObserveSourceLogic.mergeKnownIds(pending.source.knownIds, pending.currentIds)
+                    } else {
+                        (queue.map { it.id } + pending.source.knownIds).distinct().take(500)
+                    }
+                    persist(sources.map {
+                        if (it.id == pending.source.id) it.copy(
+                            title = pending.displayTitle,
+                            knownIds = mergedKnown,
+                            lastCheckedAt = System.currentTimeMillis(),
+                            lastNewCount = entries.size
+                        ) else it
+                    })
+                    pendingNew = pendingNew.drop(1)
+                    banner = if (entries.size <= 20) "已选择 ${queue.size} 条新内容加入下载队列。"
+                    else "已选择 ${queue.size} 条新内容加入下载队列；其余会在下次检查时继续提示。"
                 }) { Text("加入下载队列") }
             },
-            dismissButton = { TextButton(onClick = { pendingNew = null }) { Text("暂不下载") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    val mergedKnown = ObserveSourceLogic.mergeKnownIds(pending.source.knownIds, pending.currentIds)
+                    persist(sources.map {
+                        if (it.id == pending.source.id) it.copy(
+                            title = pending.displayTitle,
+                            knownIds = mergedKnown,
+                            lastCheckedAt = System.currentTimeMillis(),
+                            lastNewCount = entries.size
+                        ) else it
+                    })
+                    pendingNew = pendingNew.drop(1)
+                }) { Text("暂不下载") }
+            }
         )
     }
 }

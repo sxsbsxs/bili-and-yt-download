@@ -130,7 +130,8 @@ class YoutubeCookieProfileStore(context: Context) {
         records.filter { it.optBoolean(KEY_ENABLED, true) }.forEach { record ->
             val id = record.getString(KEY_ID)
             val encrypted = record.getString(KEY_ENCRYPTED)
-            NetscapeCookieCodec.parse(decrypt(id, encrypted)).forEach { cookie ->
+            val decrypted = runCatching { decrypt(id, encrypted) }.getOrNull() ?: return@forEach
+            NetscapeCookieCodec.parse(decrypted).forEach { cookie ->
                 if (cookie.expiresEpochSeconds == 0L || cookie.expiresEpochSeconds > now) {
                     val key = Triple(cookie.domain, cookie.path, cookie.name)
                     merged[key] = cookie
@@ -223,7 +224,8 @@ class YoutubeCookieProfileStore(context: Context) {
         return buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
-                if (item.optString(KEY_ID).isNotBlank() &&
+                val id = item.optString(KEY_ID)
+                if (id.matches(Regex("[0-9a-fA-F-]{36}")) &&
                     item.optString(KEY_ENCRYPTED).isNotBlank()
                 ) add(item)
             }

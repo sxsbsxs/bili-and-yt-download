@@ -708,6 +708,11 @@ class AppSettingsStore(private val context: Context) {
     }
 
     suspend fun setYoutubeSettings(value: YoutubeDownloadSettings) {
+        val normalizedExtraArgs = value.extraDownloadArgs.trim().take(512)
+        if (normalizedExtraArgs.isNotEmpty()) {
+            val tokens = com.sxsbsxs.biliandyt.engine.ytdlp.TerminalCommandParser.tokenize(normalizedExtraArgs)
+            com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpArgumentPolicy.validate(tokens)
+        }
         val clipRange = YoutubeSettingsValidation.normalizeClipRange(value.videoClipStart, value.videoClipEnd)
         val sharedFilenameTemplate = YoutubeSettingsValidation.normalizeTemplate(
             com.sxsbsxs.biliandyt.storage.FileNameTemplate.unifiedUserTemplate(
@@ -721,6 +726,9 @@ class AppSettingsStore(private val context: Context) {
             com.sxsbsxs.biliandyt.storage.FileNameTemplate.toYtDlpTemplate(sharedFilenameTemplate)
         )
         val normalizedContainer = value.container.takeIf { it in YoutubeDownloadSettings.containers } ?: "mp4"
+        val normalizedBiliContainer = value.biliOutputContainer
+            .lowercase()
+            .takeIf { it in YoutubeDownloadSettings.biliOutputContainers } ?: "mp4"
         val n = value.copy(
             maxConcurrentDownloads = value.maxConcurrentDownloads.coerceIn(1, 10),
             maxConcurrentConnections = value.maxConcurrentConnections.coerceIn(1, 256),
@@ -728,6 +736,7 @@ class AppSettingsStore(private val context: Context) {
             videoClipStart = clipRange.first,
             videoClipEnd = clipRange.second,
             container = normalizedContainer,
+            extraDownloadArgs = normalizedExtraArgs,
             audioFormat = value.audioFormat.takeIf { it in YoutubeDownloadSettings.audioFormats } ?: "mp3",
             audioQuality = value.audioQuality.takeIf { it in YoutubeDownloadSettings.audioQualities } ?: "192",
             preferredVideoFormatId = YoutubeSettingsValidation.normalizeFormatId(value.preferredVideoFormatId),
@@ -768,7 +777,7 @@ class AppSettingsStore(private val context: Context) {
             biliVideoNameTemplate = sharedFilenameTemplate,
             biliAudioNameTemplate = sharedFilenameTemplate,
             biliMixedNameTemplate = sharedFilenameTemplate,
-            biliOutputContainer = normalizedContainer,
+            biliOutputContainer = normalizedBiliContainer,
             biliDanmakuFormat = value.biliDanmakuFormat.takeIf { it in YoutubeDownloadSettings.biliDanmakuFormats } ?: "xml",
             biliSubtitleFormat = value.biliSubtitleFormat.takeIf { it in YoutubeDownloadSettings.biliSubtitleFormats } ?: "json",
             biliMp4Extension = value.biliMp4Extension.takeIf { it in setOf("mp4", "mkv") } ?: "mp4",
@@ -869,6 +878,20 @@ class AppSettingsStore(private val context: Context) {
     }
 
 
+    private fun redactExtraDownloadArgs(value: String): String {
+        if (value.isBlank()) return value
+        var redacted = value.replace(
+            Regex("""(?i)\b((?:https?|socks5h?|socks4a?)://)[^/\s@]+@""")
+        ) { match -> match.groupValues[1] + "[REDACTED]@" }
+        redacted = redacted.replace(
+            Regex("""(?i)(--(?:add-header|add-headers|user-agent|referer|proxy|username|password|video-password|ap-username|ap-password|cookies|cookies-from-browser|netrc|netrc-location|netrc-cmd|client-certificate|client-certificate-key|client-certificate-password|download-archive)\b(?:\s*=\s*|\s+))(?:\"[^\"]*\"|'[^']*'|\S+)""")
+        ) { match -> match.groupValues[1] + "[REDACTED]" }
+        redacted = redacted.replace(
+            Regex("""(?i)(po_token\s*=\s*)[^,\s;&]+""")
+        ) { match -> match.groupValues[1] + "[REDACTED]" }
+        return com.sxsbsxs.biliandyt.security.SafeLog.redact(redacted)
+    }
+
     /**
      * Portable settings backup. Authentication cookies, tokens, SAF grants and
      * other credentials are deliberately excluded from this file.
@@ -877,6 +900,12 @@ class AppSettingsStore(private val context: Context) {
         val original = youtubeSettings.first()
         val settings = original.copy(
             proxy = runCatching { URI(original.proxy).userInfo }.getOrNull()?.let { "" } ?: original.proxy,
+            extraDownloadArgs = redactExtraDownloadArgs(original.extraDownloadArgs),
+            sponsorBlockApiUrl = runCatching {
+                val uri = URI(original.sponsorBlockApiUrl)
+                if (uri.userInfo != null) URI(uri.scheme, null, uri.host, uri.port, uri.path, uri.query, uri.fragment).toString()
+                else original.sponsorBlockApiUrl
+            }.getOrDefault(original.sponsorBlockApiUrl),
             playerClientProfiles = original.playerClientProfiles.map { it.copy(poTokens = emptyList()) },
             extractorArgs = original.extractorArgs.replace(
                 Regex("""(?i)(po_token\s*=\s*)[^,;]+""")

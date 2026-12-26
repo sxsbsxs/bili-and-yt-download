@@ -96,6 +96,7 @@ class YtDlpMetadataProbe(
             val json = python.getModule("json").callAttr("dumps", safeInfo).toString()
             parseInfo(JSONObject(json), url)
         } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             throw IllegalStateException(
                 error.message?.takeIf(String::isNotBlank) ?: "YouTube 媒体解析失败",
                 error

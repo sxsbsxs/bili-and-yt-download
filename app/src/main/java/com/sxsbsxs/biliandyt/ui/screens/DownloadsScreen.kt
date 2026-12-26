@@ -68,7 +68,8 @@ fun DownloadsScreen(
     onSchedule: (String, Long) -> Unit = { _, _ -> },
     onStartNow: (String) -> Unit = {},
     onOpenLog: (DownloadTask) -> Unit = {},
-    onOpenExternal: (DownloadTask) -> Unit = {}
+    onOpenExternal: (DownloadTask) -> Unit = {},
+    onOpenQueue: (() -> Unit)? = null
 ) {
     var section by remember { mutableStateOf(DownloadSection.ACTIVE) }
     var query by remember { mutableStateOf("") }
@@ -178,6 +179,7 @@ fun DownloadsScreen(
                         TextButton(onClick = { selectedIds = visible.map { it.id }.toSet() }) { Text("全选") }
                         TextButton(onClick = { exitSelection() }) { Text("取消") }
                     } else {
+                        if (onOpenQueue != null) TextButton(onClick = onOpenQueue, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("队列") }
                         if (visible.isNotEmpty()) TextButton(onClick = { selectionMode = true }) { Text("选择") }
                         if (section == DownloadSection.ACTIVE || section == DownloadSection.QUEUED) {
                             if (canPause) TextButton(onClick = onPauseAll, contentPadding = PaddingValues(horizontal = 8.dp)) {

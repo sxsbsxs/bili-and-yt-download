@@ -111,19 +111,26 @@ class DownloadWorker(
                 if (result.requiresMerge && current.status == DownloadStatus.DOWNLOADING) {
                     repository.transition(task.id, DownloadStatus.MERGING)
                 }
-                val selectedTree = AppSettingsStore(applicationContext).downloadTreeUri.first()
-                val stagedFile = File(result.outputPath)
-                val finalOutputPath = when {
-                    !selectedTree.isNullOrBlank() -> SafDownloadStorage.copyIntoTree(
-                        applicationContext,
-                        Uri.parse(selectedTree),
-                        stagedFile
-                    ).toString()
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> MediaStoreDownloadStorage.copyIntoDownloads(
-                        applicationContext,
-                        stagedFile
-                    ).toString()
-                    else -> result.outputPath
+                // Engines publish media before returning (SAF or MediaStore on Android 10+).
+                // A content:// result is already final and must never be copied a second time.
+                val alreadyPublished = result.outputPath.startsWith("content://")
+                val stagedFile = if (alreadyPublished) null else File(result.outputPath)
+                val finalOutputPath = if (alreadyPublished) {
+                    result.outputPath
+                } else {
+                    val selectedTree = AppSettingsStore(applicationContext).downloadTreeUri.first()
+                    when {
+                        !selectedTree.isNullOrBlank() -> SafDownloadStorage.copyIntoTree(
+                            applicationContext,
+                            Uri.parse(selectedTree),
+                            stagedFile!!
+                        ).toString()
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> MediaStoreDownloadStorage.copyIntoDownloads(
+                            applicationContext,
+                            stagedFile!!
+                        ).toString()
+                        else -> result.outputPath
+                    }
                 }
                 // Complete the database row only if pause/cancel/delete has not won
                 // the race while the output was being published.
@@ -133,23 +140,19 @@ class DownloadWorker(
                     if (!completionSettings.incognito) {
                         DownloadLogStore.append(applicationContext, task.id, "任务已完成，文件已发布。")
                     }
-                    if (finalOutputPath != result.outputPath) stagedFile.delete()
+                    if (!alreadyPublished && finalOutputPath != result.outputPath) stagedFile?.delete()
                     if (completionSettings.incognito) {
                         // YTDLnis-style incognito: keep the downloaded file but leave
                         // no task history entry or diagnostics log behind.
                         repository.delete(task.id)
                         DownloadLogStore.clear(applicationContext, task.id)
                     }
-                    if (completionSettings.notifyOnCompletion) {
+                    if (completionSettings.notifyOnCompletion && !completionSettings.incognito) {
                         notifyDownloadCompleted(task.id, task.title ?: "视频")
                     }
                 } else {
-                    if (finalOutputPath.startsWith("content://")) {
-                        runCatching { applicationContext.contentResolver.delete(Uri.parse(finalOutputPath), null, null) }
-                    } else {
-                        File(finalOutputPath).delete()
-                    }
-                    stagedFile.delete()
+                    deletePublishedOutput(finalOutputPath)
+                    if (!alreadyPublished && finalOutputPath != result.outputPath) stagedFile?.delete()
                 }
                 val downloadDirectory = File(
                     applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
@@ -163,10 +166,7 @@ class DownloadWorker(
                     applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
                     "downloads"
                 ).canonicalFile
-                val output = File(result.outputPath).canonicalFile
-                if (output.path.startsWith(downloadDirectory.path + File.separator) && output.isFile) {
-                    output.delete()
-                }
+                deletePublishedOutput(result.outputPath)
                 ResumableFileDownloader.cleanupTaskFiles(downloadDirectory, task.id)
             }
             Result.success()
@@ -231,6 +231,25 @@ class DownloadWorker(
             Result.failure(
                 workDataOf(KEY_ERROR_CODE to failure.javaClass.simpleName.take(80))
             )
+        }
+    }
+
+    private fun deletePublishedOutput(path: String) {
+        if (path.startsWith("content://")) {
+            runCatching {
+                applicationContext.contentResolver.delete(Uri.parse(path), null, null)
+            }.onFailure {
+                SafeLog.w("DownloadWorker", "Unable to remove an unpublished media file: " + it.javaClass.simpleName)
+            }
+            return
+        }
+        val downloadDirectory = File(
+            applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir,
+            "downloads"
+        ).canonicalFile
+        val output = File(path).canonicalFile
+        if (output.path.startsWith(downloadDirectory.path + File.separator) && output.isFile) {
+            output.delete()
         }
     }
 

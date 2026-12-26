@@ -17,6 +17,7 @@ import com.sxsbsxs.biliandyt.domain.DownloadRepository
 import com.sxsbsxs.biliandyt.engine.DownloadManager
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.engine.ytdlp.ObserveSourceChecker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -37,50 +38,83 @@ class ObserveSourcesWorker(
         val manager = DownloadManager(applicationContext, repository)
         val defaultQuality = AppSettingsStore(applicationContext).defaultQuality.first()
 
-        val updates = mutableMapOf<String, ObserveSource>()
-        var checked = 0
+        data class SourceUpdate(
+            val title: String,
+            val knownIds: List<String>,
+            val lastCheckedAt: Long,
+            val lastNewCount: Int
+        )
+        val updates = mutableMapOf<String, SourceUpdate>()
         var autoQueued = 0
         for (source in targets) {
-            runCatching {
+            try {
                 val info = checker.fetchLatest(source.url, limit = 30)
                 val entries = info.entries
                 val currentIds = entries.map { it.id }.filter(String::isNotBlank)
                 val now = System.currentTimeMillis()
                 val title = source.title.ifBlank { info.title.take(60) }
                 if (source.knownIds.isEmpty()) {
-                    updates[source.id] = source.copy(title = title, knownIds = currentIds.take(500), lastCheckedAt = now)
+                    updates[source.id] = SourceUpdate(
+                        title = title,
+                        knownIds = currentIds.take(500),
+                        lastCheckedAt = now,
+                        lastNewCount = 0
+                    )
                 } else {
-                    val newIds = ObserveSourceLogic.findNewIds(source.knownIds, currentIds).toSet()
-                    val newEntries = entries.filter { it.id in newIds }
+                    val newIds = ObserveSourceLogic.findNewIds(source.knownIds, currentIds)
+                    val newEntries = entries.filter { it.id in newIds.toSet() }
+                        .distinctBy { it.id }
                     var queuedHere = 0
                     if (source.autoDownload) {
-                        newEntries.map { it.webpageUrl }.distinct().take(20).forEach { url ->
-                            val selector = if (source.audioOnly && !BiliLinkParser.isBilibiliUrl(url)) {
-                                "audio:bestaudio"
-                            } else null
-                            runCatching { manager.enqueueAll(url, defaultQuality, selector, null).size }
-                                .onSuccess { queuedHere += it }
+                        for (url in newEntries.map { it.webpageUrl }.distinct().take(20)) {
+                            val isBilibili = BiliLinkParser.isBilibiliUrl(url)
+                            val selector = if (source.audioOnly && !isBilibili) "audio:bestaudio" else null
+                            val count = runCatching {
+                                manager.enqueueAll(
+                                    url,
+                                    defaultQuality,
+                                    selector,
+                                    null,
+                                    audioOnly = source.audioOnly && isBilibili
+                                ).size
+                            }.getOrDefault(0)
+                            queuedHere += count
                         }
                     }
-                    checked++
                     autoQueued += queuedHere
-                    updates[source.id] = source.copy(
+                    updates[source.id] = SourceUpdate(
                         title = title,
                         knownIds = ObserveSourceLogic.mergeKnownIds(source.knownIds, currentIds),
                         lastCheckedAt = now,
-                        lastNewCount = newIds.size
+                        lastNewCount = newIds.distinct().size
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A single failing source must not block the remaining subscriptions.
             }
         }
         if (updates.isNotEmpty()) {
-            store.update { latest -> latest.map { updates[it.id] ?: it } }
+            // Apply only the fields this worker owns; the user may have edited, disabled
+            // or removed the source while its network request was in flight.
+            store.update { latest ->
+                latest.map { source ->
+                    val update = updates[source.id] ?: return@map source
+                    source.copy(
+                        title = update.title,
+                        knownIds = update.knownIds,
+                        lastCheckedAt = update.lastCheckedAt,
+                        lastNewCount = update.lastNewCount
+                    )
+                }
+            }
         }
         val prefs = applicationContext.getSharedPreferences("observe_prefs", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         prefs.edit()
             .putLong("last_bg_run_at", now)
-            .putString("last_bg_summary", "后台检查完成 · 新入队 $autoQueued 条")
+            .putString("last_bg_summary", "后台检查完成 · 入队 $autoQueued 条")
             .apply()
         Result.success()
     }

@@ -22,12 +22,16 @@ object NetscapeCookieCodec {
         if (fields.size != 7) return@mapNotNull null
         val expiry = fields[4].toLongOrNull() ?: return@mapNotNull null
         val domain = fields[0].trim()
+        val path = fields[2].trim()
         val name = fields[5].trim()
-        if (domain.isBlank() || name.isBlank() || fields[2].isBlank()) return@mapNotNull null
+        if (domain.isBlank() || name.isBlank() || path.isBlank()) return@mapNotNull null
+        if (expiry < 0L || (domain + path + name + fields[6]).any { it < ' ' || it == '\u007f' }) {
+            return@mapNotNull null
+        }
         NetscapeCookie(
             domain = domain,
             includeSubdomains = fields[1].equals("TRUE", ignoreCase = true),
-            path = fields[2],
+            path = path,
             secure = fields[3].equals("TRUE", ignoreCase = true),
             expiresEpochSeconds = expiry,
             name = name,
@@ -38,11 +42,12 @@ object NetscapeCookieCodec {
 
     fun serialize(cookies: List<NetscapeCookie>): String {
         val rows = cookies.joinToString("\n") { cookie ->
-            require(cookie.domain.none { it == '\t' || it == '\n' } &&
-                cookie.path.none { it == '\t' || it == '\n' } &&
-                cookie.name.none { it == '\t' || it == '\n' } &&
-                cookie.value.none { it == '\t' || it == '\n' }) {
-                "Cookie contains a tab or newline"
+            fun unsafe(value: String) = value.any { it < ' ' || it == '\u007f' }
+            require(cookie.domain.isNotBlank() && cookie.path.isNotBlank() && cookie.name.isNotBlank() &&
+                cookie.expiresEpochSeconds >= 0L &&
+                !unsafe(cookie.domain) && !unsafe(cookie.path) &&
+                !unsafe(cookie.name) && !unsafe(cookie.value)) {
+                "Cookie contains a control character or invalid field"
             }
             val domain = if (cookie.httpOnly) "#HttpOnly_${cookie.domain}" else cookie.domain
             listOf(

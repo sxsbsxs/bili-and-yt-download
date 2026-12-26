@@ -17,17 +17,23 @@ import androidx.compose.ui.platform.LocalContext
 
 enum class AppThemeMode { SYSTEM, LIGHT, DARK, OLED }
 private val LightColors = lightColorScheme(
-    primary = PrimaryLight, onPrimary = OnPrimaryLight, primaryContainer = PrimaryContainerLight,
-    secondary = SecondaryLight, tertiary = TertiaryLight, background = BackgroundLight,
-    surface = SurfaceLight, surfaceVariant = SurfaceVariantLight, outline = OutlineLight,
+    primary = PrimaryLight, onPrimary = OnPrimaryLight,
+    primaryContainer = PrimaryContainerLight, onPrimaryContainer = OnPrimaryContainerLight,
+    secondary = SecondaryLight, onSecondary = OnSecondaryLight, tertiary = TertiaryLight,
+    background = BackgroundLight, onBackground = OnSurfaceLight,
+    surface = SurfaceLight, onSurface = OnSurfaceLight, surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight, outline = OutlineLight,
     outlineVariant = OutlineVariantLight, error = ErrorLight, errorContainer = ErrorContainerLight,
     secondaryContainer = SecondaryContainerLight, onSecondaryContainer = OnSecondaryContainerLight,
     tertiaryContainer = TertiaryContainerLight, onTertiaryContainer = OnTertiaryContainerLight
 )
 private val DarkColors = darkColorScheme(
-    primary = PrimaryDark, onPrimary = OnPrimaryDark, primaryContainer = PrimaryContainerDark,
-    secondary = SecondaryDark, tertiary = TertiaryDark, background = BackgroundDark,
-    surface = SurfaceDark, surfaceVariant = SurfaceVariantDark, outline = OutlineDark,
+    primary = PrimaryDark, onPrimary = OnPrimaryDark,
+    primaryContainer = PrimaryContainerDark, onPrimaryContainer = OnPrimaryContainerDark,
+    secondary = SecondaryDark, onSecondary = OnSecondaryDark, tertiary = TertiaryDark,
+    background = BackgroundDark, onBackground = OnSurfaceDark,
+    surface = SurfaceDark, onSurface = OnSurfaceDark, surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark, outline = OutlineDark,
     outlineVariant = OutlineVariantDark, error = ErrorDark, errorContainer = ErrorContainerDark,
     secondaryContainer = SecondaryContainerDark, onSecondaryContainer = OnSecondaryContainerDark,
     tertiaryContainer = TertiaryContainerDark, onTertiaryContainer = OnTertiaryContainerDark
@@ -48,8 +54,8 @@ fun BiliAndYtTheme(mode:AppThemeMode=AppThemeMode.SYSTEM,dynamicColor:Boolean=fa
  val onPrimary=accent?.let { bestOnColor(primary) } ?: base.onPrimary
  val primaryContainer=accent?.let { lerp(surface, primary, if(dark) .34f else .16f) } ?: base.primaryContainer
  val onPrimaryContainer=accent?.let { if(dark) Color(0xFFEAF2FF) else Color(0xFF0B1F33) } ?: base.onPrimaryContainer
- val baseSurface = if(mode==AppThemeMode.OLED) OledSurface else if(dark) Color(0xFF1B1C1F) else base.surface
- val baseBg = if(mode==AppThemeMode.OLED) OledBackground else if(dark) Color(0xFF1B1C1F) else base.background
+ val baseSurface = if(mode==AppThemeMode.OLED) OledSurface else base.surface
+ val baseBg = if(mode==AppThemeMode.OLED) OledBackground else base.background
  val scheme=base.copy(primary=primary,onPrimary=onPrimary,primaryContainer=primaryContainer,onPrimaryContainer=onPrimaryContainer,background=baseBg,surface=if(mode==AppThemeMode.OLED) OledSurface else baseSurface,surfaceVariant=if(mode==AppThemeMode.OLED) OledSurfaceVariant else base.surfaceVariant)
  CompositionLocalProvider(LocalDownloadColors provides if(dark) DarkDownloadColors else LightDownloadColors) { MaterialTheme(colorScheme=scheme,typography=AppTypography,shapes=AppShapes,content=content) }
 }

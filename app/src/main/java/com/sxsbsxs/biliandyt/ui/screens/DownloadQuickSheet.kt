@@ -2,6 +2,7 @@ package com.sxsbsxs.biliandyt.ui.screens
 
 import android.os.StatFs
 import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,7 @@ import com.sxsbsxs.biliandyt.engine.LinkInputParser
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliLinkParser
 import com.sxsbsxs.biliandyt.engine.bilibili.BiliMediaInfo
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFormatChoices
+import com.sxsbsxs.biliandyt.ui.components.PrimaryButton
 
 private class SheetFormatItem(
     val key: String,
@@ -44,7 +46,8 @@ private class SheetFormatItem(
     val sizeText: String,
     val bitrateText: String?,
     val quality: String?,
-    val selector: String?
+    val selector: String?,
+    val containerTag: String
 )
 
 private val SCHEDULE_OPTIONS = listOf(
@@ -71,7 +74,10 @@ fun DownloadQuickSheet(
     onConfirmGeneric: (input: String, quality: String?, selector: String?, media: MediaMetadata?, delayMillis: Long?) -> Unit,
     onConfirmBilibili: (url: String, quality: String, info: BiliMediaInfo, delayMillis: Long?) -> Unit,
     onRunCustomCommand: (url: String, extraArgs: String) -> Unit,
-    onOpenAdvanced: (String) -> Unit
+    onOpenAdvanced: (String) -> Unit,
+    onRunCustomDelayedCommand: (url: String, extraArgs: String, delayMillis: Long?) -> Unit = { url, args, _ ->
+        onRunCustomCommand(url, args)
+    }
 ) {
     val context = LocalContext.current
     val settingsStore = remember(context) { AppSettingsStore(context) }
@@ -85,6 +91,7 @@ fun DownloadQuickSheet(
     val tabs = remember(isBili) {
         if (isBili) listOf("视频", "命令") else listOf("音频", "视频", "命令")
     }
+    val customTabIndex = tabs.lastIndex
     var selectedTab by remember(input, initialTab) {
         mutableIntStateOf(if (isBili) 0 else initialTab.coerceIn(0, 2))
     }
@@ -162,13 +169,15 @@ fun DownloadQuickSheet(
                 codecTag = (f.videoCodec ?: f.audioCodec ?: f.extension).take(16),
                 sizeText = f.fileSize?.let(::humanSize) ?: "大小未知",
                 bitrateText = f.bitrate?.takeIf { it > 0 }?.let { "${it / 1000}k" },
-                quality = null,
-                selector = choice.selector
+                quality = f.height?.let { "${it}P" } ?: f.qualityLabel.takeIf { it.isNotBlank() },
+                selector = choice.selector,
+                containerTag = f.extension.lowercase()
             )
         }
     }
 
     val effectiveItem: SheetFormatItem? = formatItems.firstOrNull { it.key == selectedFormatKey }
+        ?: formatItems.firstOrNull { it.containerTag.equals(container, ignoreCase = true) }
         ?: formatItems.firstOrNull { it.note.contains(container, ignoreCase = true) }
         ?: formatItems.firstOrNull()
 
@@ -185,6 +194,9 @@ fun DownloadQuickSheet(
     fun triggerDownload() {
         val delay = scheduleDelay
         when {
+            singleUrl != null && selectedTab == customTabIndex -> {
+                onRunCustomDelayedCommand(singleUrl, commandInput, delay)
+            }
             links.size != 1 || singleUrl == null -> {
                 onConfirmGeneric(input, defaultQuality, null, null, delay)
             }
@@ -197,7 +209,6 @@ fun DownloadQuickSheet(
                     onConfirmGeneric(input, defaultQuality, null, null, delay)
                 }
             }
-            selectedTab == (if (isBili) 1 else 2) -> onRunCustomCommand(singleUrl, commandInput)
             selectedTab == 0 -> {
                 val chosen = effectiveItem
                 val fallbackSel = chosen?.selector ?: "audio:bestaudio"
@@ -257,7 +268,7 @@ fun DownloadQuickSheet(
                 Box {
                     FilledIconButton(
                         onClick = { scheduleMenuExpanded = true },
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(48.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors()
                     ) { Icon(Icons.Outlined.Schedule, contentDescription = "定时下载", modifier = Modifier.size(20.dp)) }
                     DropdownMenu(expanded = scheduleMenuExpanded, onDismissRequest = { scheduleMenuExpanded = false }) {
@@ -274,17 +285,6 @@ fun DownloadQuickSheet(
                             })
                         }
                     }
-                }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { triggerDownload() },
-                    enabled = !(selectedTab == (if (isBili) 1 else 2) && singleUrl == null),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    modifier = Modifier.height(42.dp)
-                ) {
-                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("下载")
                 }
             }
 
@@ -305,7 +305,7 @@ fun DownloadQuickSheet(
                     Modifier.fillMaxWidth().heightIn(max = 390.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (selectedTab == (if (isBili) 1 else 2)) {
+                    if (selectedTab == customTabIndex) {
                         OutlinedTextField(
                             value = commandInput,
                             onValueChange = { commandInput = it },
@@ -353,8 +353,10 @@ fun DownloadQuickSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("容器") },
                                     singleLine = true,
-                                    trailingIcon = {
-                                        TextButton(onClick = { if (!isBili) containerMenu = true }, contentPadding = PaddingValues(0.dp)) { Text("▾") }
+                                    trailingIcon = if (isBili) null else {
+                                        {
+                                            TextButton(onClick = { containerMenu = true }, contentPadding = PaddingValues(0.dp)) { Text("▾") }
+                                        }
                                     }
                                 )
                                 DropdownMenu(expanded = containerMenu && !isBili, onDismissRequest = { containerMenu = false }) {
@@ -377,7 +379,7 @@ fun DownloadQuickSheet(
                                 probeError?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
                             } else {
                                 biliInfo!!.qualities.forEach { q ->
-                                    YtdlnisCard(
+                                    FormatOptionCard(
                                         item = SheetFormatItem(
                                             key = q.qn.toString(),
                                             badge = q.label,
@@ -388,7 +390,8 @@ fun DownloadQuickSheet(
                                             sizeText = if (q.needLogin) "需登录" else "可用",
                                             bitrateText = null,
                                             quality = q.qn.toString(),
-                                            selector = null
+                                            selector = null,
+                                            containerTag = "bili"
                                         ),
                                         selected = selectedBiliQn == q.qn,
                                         onClick = { selectedBiliQn = q.qn }
@@ -399,7 +402,7 @@ fun DownloadQuickSheet(
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(formatItems, key = { it.key }) { item ->
                                     val isSelected = item.key == effectiveItem?.key
-                                    YtdlnisCard(
+                                    FormatOptionCard(
                                         item = item,
                                         selected = isSelected,
                                         onClick = {
@@ -442,29 +445,56 @@ fun DownloadQuickSheet(
                 }
             }
 
-            // Bottom URL bar mirroring bottomsheet_link_group.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.weight(1f).clickable {
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(singleUrl ?: input))
-                    },
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
-                ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(singleUrl ?: input, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            scheduleLabel?.let { label ->
+                Text(
+                    "已设置定时：$label",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            PrimaryButton(
+                text = when {
+                    singleUrl != null && selectedTab == customTabIndex -> "运行命令"
+                    links.size > 1 -> "加入下载队列"
+                    else -> if (scheduleDelay != null) "定时下载" else "开始下载"
+                },
+                onClick = { triggerDownload() },
+                enabled = !(selectedTab == customTabIndex && singleUrl == null),
+                icon = { Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).clickable {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(singleUrl ?: input))
+                            Toast.makeText(context, "已复制链接", Toast.LENGTH_SHORT).show()
+                        }.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            singleUrl ?: input,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                }
-                Surface(
-                    onClick = { runCatching { (singleUrl ?: input).let { uriHandler.openUri(it) } } },
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp),
-                    modifier = Modifier.size(46.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.OpenInNew, contentDescription = "浏览器打开链接", modifier = Modifier.size(18.dp))
+                    IconButton(
+                        onClick = { runCatching { (singleUrl ?: input).let { uriHandler.openUri(it) } } },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Outlined.OpenInNew, contentDescription = "浏览器打开链接",
+                            modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -473,39 +503,63 @@ fun DownloadQuickSheet(
 }
 
 @Composable
-private fun YtdlnisCard(item: SheetFormatItem, selected: Boolean, onClick: () -> Unit) {
-    // Mirrors format_item on Format page (09.png): flat row, 60x55 solid colored box, id on right, colored chips.
+private fun FormatOptionCard(item: SheetFormatItem, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
-        Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Surface(
-                modifier = Modifier.size(60.dp, 55.dp),
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.primary
+                modifier = Modifier.size(50.dp, 40.dp),
+                shape = MaterialTheme.shapes.small,
+                color = if (selected) MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                else MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(item.badge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp, maxLines = 1)
+                    Text(
+                        item.badge,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.note, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                    Text("id: ${item.formatId}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        item.note,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "id " + item.formatId,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
                 }
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    ColorTag(item.audioTag, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-                    ColorTag(item.codecTag, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-                    ColorTag(item.sizeText, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-                    item.bitrateText?.let { ColorTag(it, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface) }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    ColorTag(item.audioTag)
+                    ColorTag(item.codecTag)
+                    ColorTag(item.sizeText)
+                    item.bitrateText?.let { ColorTag(it) }
                 }
             }
         }
@@ -513,10 +567,18 @@ private fun YtdlnisCard(item: SheetFormatItem, selected: Boolean, onClick: () ->
 }
 
 @Composable
-private fun ColorTag(text: String, bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color) {
-    Surface(color = bg, shape = RoundedCornerShape(8.dp)) {
-        Text(text, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 11.sp,
-            fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+private fun ColorTag(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 

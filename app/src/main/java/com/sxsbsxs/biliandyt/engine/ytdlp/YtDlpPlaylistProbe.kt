@@ -172,6 +172,7 @@ class YtDlpPlaylistProbe(
                 enriched
             }
         } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             if (error is YtDlpNotPlaylistException && searchQuery == null) throw error
             val fallback = if (searchQuery == null) "播放列表解析失败" else "YouTube 搜索失败"
             throw IllegalStateException(

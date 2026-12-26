@@ -630,35 +630,6 @@ private fun AppContent(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            if (subPage == SubPage.NONE) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground
-                    ),
-                    title = {
-                        Text(
-                            when (selectedTab) {
-                                MainTab.HOME -> stringResource(com.sxsbsxs.biliandyt.R.string.app_name)
-                                MainTab.DOWNLOADS -> "下载"
-                                MainTab.QUEUE -> "下载队列"
-                                MainTab.MORE -> "更多"
-                            },
-                            fontSize = 24.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Normal
-                        )
-                    },
-                    actions = {
-                        if (selectedTab == MainTab.DOWNLOADS) {
-                            IconButton(onClick = { selectedTab = MainTab.QUEUE }) {
-                                Icon(Icons.Outlined.Downloading, contentDescription = "下载队列")
-                            }
-                        }
-                    }
-                )
-            }
-        },
         bottomBar = {
             if (subPage == SubPage.NONE) {
                 NavigationBar(
@@ -719,8 +690,15 @@ private fun AppContent(
                             var addedCount = 0
                             urls.distinct().take(20).forEach { link ->
                                 runCatching {
-                                    val selector = if (audioOnly && !BiliLinkParser.isBilibiliUrl(link)) "audio:bestaudio" else null
-                                    addedCount += manager.enqueueAll(link, defaultQuality, selector, null).size
+                                    val isBilibili = BiliLinkParser.isBilibiliUrl(link)
+                                    val selector = if (audioOnly && !isBilibili) "audio:bestaudio" else null
+                                    addedCount += manager.enqueueAll(
+                                        link,
+                                        defaultQuality,
+                                        selector,
+                                        null,
+                                        audioOnly = audioOnly && isBilibili
+                                    ).size
                                 }
                             }
                             message = if (addedCount > 0) "已将 $addedCount 条新内容加入下载队列。"
@@ -1102,7 +1080,8 @@ private fun AppContent(
                         },
                         onOpenExternal = { task ->
                             runAction { openDownloadedFile(context, task.outputPath) }
-                        }
+                        },
+                        onOpenQueue = { selectedTab = MainTab.QUEUE }
                     )
 
                     MainTab.QUEUE -> QueueScreen(
@@ -1143,6 +1122,36 @@ private fun AppContent(
                     )
                 }
             }
+        }
+    }
+
+    fun runCustomCommand(targetUrl: String, extraArgs: String, delayMillis: Long?) {
+        quickShareUrl = null
+        recordQuery(targetUrl)
+        val scheduled = delayMillis != null && delayMillis > 0L
+        message = if (scheduled) "自定义命令已安排定时执行。" else "自定义命令已开始在内置引擎执行…"
+        runAction {
+            val response = withContext(Dispatchers.IO) {
+                if (scheduled) kotlinx.coroutines.delay(delayMillis!!)
+                val tokens = com.sxsbsxs.biliandyt.engine.ytdlp.TerminalCommandParser.tokenize(extraArgs)
+                val safeArgs = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpArgumentPolicy.validate(tokens)
+                val directory = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads")
+                    .apply { if (!isDirectory) mkdirs() }
+                val ffmpegExecutable = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFfmpegRuntime.install(context)
+                val req = dev.ffmpegkit_maintained.ytdlp.YtDlpRequest(targetUrl)
+                    .addOption("--newline")
+                    .addOption("--ffmpeg-location", ffmpegExecutable.absolutePath)
+                    .setOutputTemplate(java.io.File(directory, "custom-%(title).180B.%(ext)s").absolutePath)
+                com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPluginInstaller.install(context)
+                    .forEach { req.addOption("--plugin-dirs", it.absolutePath) }
+                safeArgs.forEach { req.addOption(it) }
+                com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpDirect.execute(
+                    req,
+                    dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback { _, _, _ -> }
+                )
+            }
+            message = if (response.isSuccess) "自定义命令执行完成。"
+            else "自定义命令失败（退出码 ${response.exitCode}）。"
         }
     }
 
@@ -1201,31 +1210,10 @@ private fun AppContent(
                 }
             },
             onRunCustomCommand = { targetUrl, extraArgs ->
-                quickShareUrl = null
-                recordQuery(targetUrl)
-                message = "自定义命令已开始在内置引擎执行…"
-                runAction {
-                    val response = withContext(Dispatchers.IO) {
-                        val tokens = com.sxsbsxs.biliandyt.engine.ytdlp.TerminalCommandParser.tokenize(extraArgs)
-                        val safeArgs = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpArgumentPolicy.validate(tokens)
-                        val directory = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads")
-                            .apply { if (!isDirectory) mkdirs() }
-                        val ffmpegExecutable = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFfmpegRuntime.install(context)
-                        val req = dev.ffmpegkit_maintained.ytdlp.YtDlpRequest(targetUrl)
-                            .addOption("--newline")
-                            .addOption("--ffmpeg-location", ffmpegExecutable.absolutePath)
-                            .setOutputTemplate(java.io.File(directory, "custom-%(title).180B.%(ext)s").absolutePath)
-                        com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPluginInstaller.install(context)
-                            .forEach { req.addOption("--plugin-dirs", it.absolutePath) }
-                        safeArgs.forEach { req.addOption(it) }
-                        com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpDirect.execute(
-                            req,
-                            dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback { _, _, _ -> }
-                        )
-                    }
-                    message = if (response.isSuccess) "自定义命令执行完成。"
-                    else "自定义命令失败（退出码 ${response.exitCode}）。"
-                }
+                runCustomCommand(targetUrl, extraArgs, null)
+            },
+            onRunCustomDelayedCommand = { targetUrl, extraArgs, delayMillis ->
+                runCustomCommand(targetUrl, extraArgs, delayMillis)
             },
             onOpenAdvanced = { input ->
                 quickShareUrl = null
