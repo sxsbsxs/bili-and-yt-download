@@ -565,7 +565,7 @@ class AppSettingsStore(private val context: Context) {
         runCatching { ThemePreference.valueOf(preferences[Keys.THEME] ?: ThemePreference.SYSTEM.name) }
             .getOrDefault(ThemePreference.SYSTEM)
     }
-    val dynamicColor: Flow<Boolean> = context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: true }
+    val dynamicColor: Flow<Boolean> = context.appSettingsDataStore.data.map { it[Keys.DYNAMIC_COLOR] ?: false }
     val accent: Flow<String?> = context.appSettingsDataStore.data.map { it[Keys.ACCENT]?.takeIf { key -> key in ACCENT_KEYS } }
     val downloadTreeUri: Flow<String?> = context.appSettingsDataStore.data.map { it[Keys.DOWNLOAD_TREE_URI]?.takeIf(String::isNotBlank) }
 

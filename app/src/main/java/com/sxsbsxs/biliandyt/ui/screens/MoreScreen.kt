@@ -5,9 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
@@ -25,13 +27,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.sxsbsxs.biliandyt.ui.components.EditorialSectionHeader
+import com.sxsbsxs.biliandyt.ui.components.InkPanel
+import com.sxsbsxs.biliandyt.ui.components.MetricNumber
+import com.sxsbsxs.biliandyt.ui.components.StudioEyebrow
+import com.sxsbsxs.biliandyt.ui.theme.EditorialEyebrowStyle
+import com.sxsbsxs.biliandyt.ui.theme.Ink
+import com.sxsbsxs.biliandyt.ui.theme.InkBlue
+import com.sxsbsxs.biliandyt.ui.theme.InkLine
+import com.sxsbsxs.biliandyt.ui.theme.InkMuted
+import com.sxsbsxs.biliandyt.ui.theme.InkText
 
 @Composable
 fun MoreScreen(
@@ -58,35 +69,49 @@ fun MoreScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        MoreHeaderCard(versionName, activeCount, completedCount, logCount)
+        MoreHeaderCard(versionName, activeCount, completedCount, logCount, onOpenQueue, onOpenDownloads, onOpenLogs)
 
-        MoreSection("任务与工具") {
-            MoreActionRow(
-                Icons.Outlined.Downloading, "下载队列", "管理等待、进行中与暂停的任务",
-                onOpenQueue, showDivider = true
-            )
-            MoreActionRow(
-                Icons.Outlined.Download, "下载记录", "查看历史任务、文件与失败原因",
-                onOpenDownloads, showDivider = true
-            )
-            MoreActionRow(
-                Icons.Outlined.Notes, "运行日志", "$logCount 条可检索的本地解析与下载日志",
-                onOpenLogs, showDivider = true
-            )
-            MoreActionRow(
-                Icons.Outlined.Code, "命令模板", "保存常用的附加参数组合",
-                onOpenCommandTemplates, showDivider = true
-            )
-            MoreActionRow(
-                Icons.Outlined.Terminal, "终端", "直接运行诊断命令与查看输出",
-                onOpenTerminal
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditorialSectionHeader(title = "快捷控制台", eyebrow = "WORKSPACE")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BentoActionTile(
+                    icon = Icons.Outlined.Downloading,
+                    title = "下载队列",
+                    meta = "等待、进行中与暂停",
+                    onClick = onOpenQueue,
+                    modifier = Modifier.weight(1f),
+                    highlighted = activeCount > 0
+                )
+                BentoActionTile(
+                    icon = Icons.Outlined.Download,
+                    title = "下载记录",
+                    meta = "历史文件与任务详情",
+                    onClick = onOpenDownloads,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BentoActionTile(
+                    icon = Icons.Outlined.Notes,
+                    title = "运行日志",
+                    meta = "解析与下载诊断",
+                    onClick = onOpenLogs,
+                    modifier = Modifier.weight(1f)
+                )
+                BentoActionTile(
+                    icon = Icons.Outlined.Settings,
+                    title = "设置",
+                    meta = "外观、网络与引擎",
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
-        MoreSection("来源与自动化") {
+        MoreSection("来源与自动化", "SOURCES") {
             MoreActionRow(
                 Icons.Outlined.RssFeed, "订阅源监控", "追踪频道与播放列表的新内容",
                 onOpenObserveSources, showDivider = true
@@ -101,11 +126,18 @@ fun MoreScreen(
             )
         }
 
-        MoreSection("应用") {
+        MoreSection("高级工具", "TOOLBOX") {
             MoreActionRow(
-                Icons.Outlined.Settings, "设置", "外观、下载、网络、媒体处理与高级选项",
-                onOpenSettings, showDivider = true
+                Icons.Outlined.Code, "命令模板", "保存常用的附加参数组合",
+                onOpenCommandTemplates, showDivider = true
             )
+            MoreActionRow(
+                Icons.Outlined.Terminal, "终端", "直接运行诊断命令与查看输出",
+                onOpenTerminal
+            )
+        }
+
+        MoreSection("应用与系统", "APPLICATION") {
             MoreActionRow(
                 Icons.Outlined.Update, "更新与组件", "应用版本、yt-dlp 运行时与依赖",
                 onOpenUpdates, showDivider = true
@@ -124,32 +156,43 @@ fun MoreScreen(
     if (showAbout) {
         AlertDialog(
             onDismissRequest = { showAbout = false },
-            shape = MaterialTheme.shapes.extraLarge,
-            title = { Text("关于媒体下载器", style = MaterialTheme.typography.titleLarge) },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StudioEyebrow("ABOUT")
+                    Text("关于媒体下载器", style = MaterialTheme.typography.headlineSmall)
+                }
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
+                            Modifier.fillMaxWidth().padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                Icons.Outlined.Download, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column {
-                                Text(
-                                    "媒体下载器", style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                            Box(
+                                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Download, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(21.dp)
                                 )
+                            }
+                            Column {
+                                Text("媒体下载器", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "版本 $versionName", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .78f)
+                                    "版本 $versionName",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -166,7 +209,9 @@ fun MoreScreen(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("关闭") } },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) { Text("关闭") }
+            },
             dismissButton = {
                 TextButton(onClick = { uriHandler.openUri("https://github.com/sxsbsxs/video-downloader") }) {
                     Text("打开项目主页")
@@ -177,129 +222,196 @@ fun MoreScreen(
 }
 
 @Composable
-private fun MoreHeaderCard(versionName: String, activeCount: Int, completedCount: Int, logCount: Int) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    fun openQueue() = Unit
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
+private fun MoreHeaderCard(
+    versionName: String,
+    activeCount: Int,
+    completedCount: Int,
+    logCount: Int,
+    onOpenQueue: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenLogs: () -> Unit
+) {
+    InkPanel(Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0f)
-                    )
-                )
-            ).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier.fillMaxWidth().padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(54.dp),
-                    shape = RoundedCornerShape(17.dp),
-                    color = MaterialTheme.colorScheme.primary
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                        .background(InkText.copy(alpha = 0.09f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Outlined.Download, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "媒体下载器",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                    Icon(
+                        Icons.Outlined.Download, contentDescription = null,
+                        tint = InkText, modifier = Modifier.size(19.dp)
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Box(
-                            Modifier.size(6.dp).clip(RoundedCornerShape(999.dp))
-                                .background(com.sxsbsxs.biliandyt.ui.theme.LocalDownloadColors.current.success)
-                        )
-                        Text(
-                            "本地处理 · 无广告 · 无遥测",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("媒体下载器", style = MaterialTheme.typography.titleMedium, color = InkText)
+                    Text("PRIVATE MEDIA STUDIO", style = EditorialEyebrowStyle, color = InkMuted)
                 }
                 Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = RoundedCornerShape(999.dp),
+                    color = InkText.copy(alpha = 0.07f),
+                    border = BorderStroke(1.dp, InkLine)
                 ) {
                     Text(
                         "v$versionName",
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = InkText,
+                        maxLines = 1
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MoreMetric("进行中", activeCount.toString(), Modifier.weight(1f))
-                MoreMetric("已完成", completedCount.toString(), Modifier.weight(1f))
-                MoreMetric("日志", logCount.toString(), Modifier.weight(1f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "掌控每一次\n下载与归档。",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = InkText
+                )
+                Text(
+                    "本地处理 · 无广告 · 无遥测",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkMuted
+                )
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HeaderMetric(
+                    value = activeCount.toString(),
+                    label = "进行中",
+                    onClick = onOpenQueue,
+                    modifier = Modifier.weight(1f)
+                )
+                HeaderMetricDivider()
+                HeaderMetric(
+                    value = completedCount.toString(),
+                    label = "已完成",
+                    onClick = onOpenDownloads,
+                    modifier = Modifier.weight(1f)
+                )
+                HeaderMetricDivider()
+                HeaderMetric(
+                    value = logCount.toString(),
+                    label = "日志",
+                    onClick = onOpenLogs,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MoreMetric(label: String, value: String, modifier: Modifier = Modifier) {
+private fun HeaderMetric(
+    value: String,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = InkText)
+        Text(label, style = EditorialEyebrowStyle, color = InkMuted)
+    }
+}
+
+@Composable
+private fun HeaderMetricDivider() {
+    Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(38.dp).background(InkLine))
+}
+
+@Composable
+private fun BentoActionTile(
+    icon: ImageVector,
+    title: String,
+    meta: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
+) {
     Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+        onClick = onClick,
+        modifier = modifier.height(142.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            else MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
         Column(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(
+                        if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        icon, contentDescription = null,
+                        tint = if (highlighted) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(
+                        if (highlighted) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = if (highlighted) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MoreSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title,
-            modifier = Modifier.padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun MoreSection(eyebrow: String, title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        EditorialSectionHeader(title = title, eyebrow = eyebrow)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(Modifier.padding(4.dp), content = content)
+            Column(Modifier.padding(6.dp), content = content)
         }
     }
 }
@@ -314,26 +426,24 @@ private fun MoreActionRow(
 ) {
     Column {
         Row(
-            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                 .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        icon, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
+                Icon(
+                    icon, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.labelSmall,
@@ -345,13 +455,13 @@ private fun MoreActionRow(
             Icon(
                 Icons.Outlined.ChevronRight, contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 62.dp, end = 12.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .72f)
+                modifier = Modifier.padding(start = 64.dp, end = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f)
             )
         }
     }

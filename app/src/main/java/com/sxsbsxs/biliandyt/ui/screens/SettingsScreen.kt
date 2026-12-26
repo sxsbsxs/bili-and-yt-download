@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
@@ -232,14 +233,16 @@ fun SettingsScreen(
             IconButton(onClick = { leaveOrUp() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (page == null) {
-                IconButton(onClick = {
-                    searchExpanded = !searchExpanded
-                    if (!searchExpanded) searchQuery = ""
-                }) {
-                    Icon(Icons.Outlined.Search, contentDescription = if (searchExpanded) "关闭搜索" else "搜索设置")
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                com.sxsbsxs.biliandyt.ui.components.StudioEyebrow(if (page == null) "PREFERENCES" else "SETTINGS")
+                Text(
+                    page?.title ?: "设置",
+                    style = if (page == null) MaterialTheme.typography.headlineLarge
+                    else MaterialTheme.typography.headlineSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -249,26 +252,40 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (page == null) {
-                if (searchExpanded || searchQuery.isNotBlank()) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        singleLine = true,
-                        placeholder = { Text("搜索设置项") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
-                        },
-                        shape = MaterialTheme.shapes.large,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedContainerColor = MaterialTheme.colorScheme.surface
-                        )
-                    )
+                val themeLabel = when (themeMode) {
+                    AppThemeMode.SYSTEM -> "跟随系统"
+                    AppThemeMode.LIGHT -> "浅色"
+                    AppThemeMode.DARK -> "深色"
+                    AppThemeMode.OLED -> "纯黑"
                 }
+                SettingsHeroCard(
+                    defaultQuality = defaultQuality,
+                    themeLabel = themeLabel,
+                    accountCount = (if (biliCookieSaved) 1 else 0) + (if (youtubeCookieSaved) 1 else 0),
+                    dynamicColor = dynamicColor,
+                    taskCount = taskCount
+                )
+                SettingsSectionTitle("查找设置")
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    singleLine = true,
+                    placeholder = { Text("搜索：画质、字幕、代理、PO Token…") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotBlank()) IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "清除搜索")
+                        }
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
                 val matches: (SettingsPage) -> Boolean = {
                     searchQuery.isBlank() ||
                         (it.title + " " + it.subtitle + " " + it.searchTerms())

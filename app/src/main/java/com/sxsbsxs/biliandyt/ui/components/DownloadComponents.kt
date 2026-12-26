@@ -83,8 +83,8 @@ fun PrimaryButton(
         onClick = onClick,
         enabled = enabled && !loading,
         interactionSource = interaction,
-        modifier = modifier.height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        shape = RoundedCornerShape(18.dp),
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp, pressedElevation = 0.dp, disabledElevation = 0.dp
         ),
@@ -111,7 +111,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         onClick = onClick,
         modifier = modifier.height(48.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         contentPadding = PaddingValues(horizontal = 18.dp),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -127,7 +127,7 @@ fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         onClick = onClick,
         modifier = modifier.height(48.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(16.dp),
         contentPadding = PaddingValues(horizontal = 18.dp)
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
@@ -138,7 +138,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
         onClick = onClick,
         modifier = modifier.height(48.dp),
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(16.dp),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
@@ -353,7 +353,7 @@ fun DownloadQueueItem(
                 )
             } else Modifier
         ),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(24.dp),
         color = containerColor,
         border = BorderStroke(
             if (selected) 1.5.dp else 1.dp,
@@ -371,7 +371,7 @@ fun DownloadQueueItem(
                     Checkbox(checked = selected, onCheckedChange = { onClick?.invoke() })
                 }
                 Box(
-                    Modifier.size(96.dp, 62.dp).clip(MaterialTheme.shapes.medium)
+                    Modifier.size(102.dp, 64.dp).clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
@@ -613,23 +613,30 @@ fun EmptyState(title: String, description: String, action: String? = null, onAct
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            Modifier.size(76.dp).clip(RoundedCornerShape(999.dp)).background(
-                Brush.radialGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.surfaceVariant
-                    )
-                )
-            ),
-            contentAlignment = Alignment.Center
+        Surface(
+            modifier = Modifier.size(76.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Icon(
-                Icons.Outlined.Download, contentDescription = null,
-                modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                Modifier.background(
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                            MaterialTheme.colorScheme.surface
+                        )
+                    )
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.Download, contentDescription = null,
+                    modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(
             description, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

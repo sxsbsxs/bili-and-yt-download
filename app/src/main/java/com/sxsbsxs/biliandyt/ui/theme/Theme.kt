@@ -26,8 +26,16 @@ private val LightColors = lightColorScheme(
     background = BackgroundLight, onBackground = OnSurfaceLight,
     surface = SurfaceLight, onSurface = OnSurfaceLight,
     surfaceVariant = SurfaceVariantLight, onSurfaceVariant = OnSurfaceVariantLight,
+    surfaceTint = PrimaryLight,
+    inverseSurface = Color(0xFF2B2D31), inverseOnSurface = Color(0xFFF4F2EC), inversePrimary = PrimaryDark,
     outline = OutlineLight, outlineVariant = OutlineVariantLight,
-    error = ErrorLight, errorContainer = ErrorContainerLight
+    error = ErrorLight, onError = OnErrorLight,
+    errorContainer = ErrorContainerLight, onErrorContainer = OnErrorContainerLight,
+    scrim = Color.Black,
+    surfaceDim = SurfaceDimLight, surfaceBright = SurfaceBrightLight,
+    surfaceContainerLowest = SurfaceContainerLowestLight, surfaceContainerLow = SurfaceContainerLowLight,
+    surfaceContainer = SurfaceContainerLight, surfaceContainerHigh = SurfaceContainerHighLight,
+    surfaceContainerHighest = SurfaceContainerHighestLight
 )
 private val DarkColors = darkColorScheme(
     primary = PrimaryDark, onPrimary = OnPrimaryDark,
@@ -39,8 +47,16 @@ private val DarkColors = darkColorScheme(
     background = BackgroundDark, onBackground = OnSurfaceDark,
     surface = SurfaceDark, onSurface = OnSurfaceDark,
     surfaceVariant = SurfaceVariantDark, onSurfaceVariant = OnSurfaceVariantDark,
+    surfaceTint = PrimaryDark,
+    inverseSurface = Color(0xFFE9E5DC), inverseOnSurface = Color(0xFF1B1C1F), inversePrimary = PrimaryLight,
     outline = OutlineDark, outlineVariant = OutlineVariantDark,
-    error = ErrorDark, errorContainer = ErrorContainerDark
+    error = ErrorDark, onError = OnErrorDark,
+    errorContainer = ErrorContainerDark, onErrorContainer = OnErrorContainerDark,
+    scrim = Color.Black,
+    surfaceDim = SurfaceDimDark, surfaceBright = SurfaceBrightDark,
+    surfaceContainerLowest = SurfaceContainerLowestDark, surfaceContainerLow = SurfaceContainerLowDark,
+    surfaceContainer = SurfaceContainerDark, surfaceContainerHigh = SurfaceContainerHighDark,
+    surfaceContainerHighest = SurfaceContainerHighestDark
 )
 val LocalDownloadColors = staticCompositionLocalOf { LightDownloadColors }
 
@@ -69,6 +85,11 @@ fun BiliAndYtTheme(
     val surface = if (oled) OledSurface else base.surface
     val background = if (oled) OledBackground else base.background
     val surfaceVariant = if (oled) OledSurfaceVariant else base.surfaceVariant
+    val surfaceContainer = if (oled) Color(0xFF101214) else base.surfaceContainer
+    val surfaceContainerLow = if (oled) Color(0xFF0B0C0E) else base.surfaceContainerLow
+    val surfaceContainerLowest = if (oled) Color(0xFF000000) else base.surfaceContainerLowest
+    val surfaceContainerHigh = if (oled) Color(0xFF191B1F) else base.surfaceContainerHigh
+    val surfaceContainerHighest = if (oled) Color(0xFF222429) else base.surfaceContainerHighest
     // Wallpaper-based dynamic color owns the palette, so a saved accent must not override it.
     val accent = accentOverride?.takeUnless { dynamic }
     val primary = accent?.let { readableAccent(it, surface, dark) } ?: base.primary
@@ -85,7 +106,12 @@ fun BiliAndYtTheme(
         surface = surface,
         onSurface = if (oled) OnSurfaceDark else base.onSurface,
         surfaceVariant = surfaceVariant,
-        onSurfaceVariant = if (oled) OnSurfaceVariantDark else base.onSurfaceVariant
+        onSurfaceVariant = if (oled) OnSurfaceVariantDark else base.onSurfaceVariant,
+        surfaceContainer = surfaceContainer,
+        surfaceContainerLow = surfaceContainerLow,
+        surfaceContainerLowest = surfaceContainerLowest,
+        surfaceContainerHigh = surfaceContainerHigh,
+        surfaceContainerHighest = surfaceContainerHighest
     )
     CompositionLocalProvider(LocalDownloadColors provides if (dark) DarkDownloadColors else LightDownloadColors) {
         MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes, content = content)

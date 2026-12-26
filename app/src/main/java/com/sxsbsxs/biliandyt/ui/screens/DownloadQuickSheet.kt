@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Link
@@ -28,6 +29,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import com.sxsbsxs.biliandyt.ui.theme.Ink
+import com.sxsbsxs.biliandyt.ui.theme.InkBlue
+import com.sxsbsxs.biliandyt.ui.theme.InkLine
+import com.sxsbsxs.biliandyt.ui.theme.InkMuted
+import com.sxsbsxs.biliandyt.ui.theme.InkRaised
+import com.sxsbsxs.biliandyt.ui.theme.InkText
 import com.sxsbsxs.biliandyt.data.settings.AppSettingsStore
 import com.sxsbsxs.biliandyt.domain.media.MediaKind
 import com.sxsbsxs.biliandyt.domain.media.MediaMetadata
@@ -232,49 +245,99 @@ fun DownloadQuickSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.outlineVariant)
+            )
+        }
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header: 22sp title + 12sp subtitle on left; schedule icon + Download button on right.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val coverUrl = media?.thumbnailUrl ?: biliInfo?.coverUrl
+            val headerTitle = when {
+                links.size > 1 -> "批量下载 · ${links.size} 个链接"
+                media != null -> media!!.title
+                biliInfo != null -> biliInfo!!.title
+                probing -> "正在读取媒体信息…"
+                else -> "准备下载"
+            }
+            val headerMeta = scheduleLabel?.let { "定时 · $it" }
+                ?: when {
+                    media != null -> listOfNotNull(
+                        media!!.uploader,
+                        media!!.durationSeconds?.let(::durationText)
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
+                    biliInfo != null -> biliInfo!!.uploader ?: "哔哩哔哩"
+                    probeError != null -> probeError.orEmpty()
+                    else -> "选择格式后下载到本机"
+                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (singleUrl != null) {
+                    Box(
+                        Modifier.size(88.dp, 62.dp).clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!coverUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = coverUrl,
+                                contentDescription = headerTitle,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                Icons.Outlined.Download,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = when {
-                            links.size > 1 -> "批量下载 (${links.size})"
-                            media != null -> media!!.title
-                            biliInfo != null -> biliInfo!!.title
-                            probing -> "正在获取数据…"
-                            else -> "下载"
-                        },
+                        text = headerTitle,
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = scheduleLabel?.let { "定时：$it" }
-                            ?: when {
-                                media != null -> listOfNotNull(media!!.uploader, media!!.durationSeconds?.let(::durationText)).filter { it.isNotBlank() }.joinToString(" · ")
-                                biliInfo != null -> biliInfo!!.uploader ?: "哔哩哔哩"
-                                probeError != null -> probeError.orEmpty()
-                                else -> "配置下载选项"
-                            },
-                        fontSize = 12.sp,
+                        text = headerMeta,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (probeError != null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.width(10.dp))
                 Box {
-                    FilledIconButton(
+                    Surface(
                         onClick = { scheduleMenuExpanded = true },
                         modifier = Modifier.size(48.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors()
-                    ) { Icon(Icons.Outlined.Schedule, contentDescription = "定时下载", modifier = Modifier.size(20.dp)) }
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (scheduleLabel != null) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (scheduleLabel != null) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Schedule,
+                                contentDescription = "定时下载",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     DropdownMenu(expanded = scheduleMenuExpanded, onDismissRequest = { scheduleMenuExpanded = false }) {
                         DropdownMenuItem(text = { Text("立即下载") }, onClick = {
                             scheduleDelay = null
@@ -301,8 +364,8 @@ fun DownloadQuickSheet(
             } else {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
                 ) {
                     Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         tabs.forEachIndexed { index, title ->
@@ -327,7 +390,8 @@ fun DownloadQuickSheet(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("自定义 yt-dlp 命令参数") },
                             placeholder = { Text("--embed-subs --embed-thumbnail --write-info-json") },
-                            minLines = 3
+                            minLines = 3,
+                            shape = RoundedCornerShape(16.dp)
                         )
                         Text("常用模板", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -349,7 +413,8 @@ fun DownloadQuickSheet(
                             onValueChange = { titleInput = it },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("标题") },
-                            singleLine = true
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
@@ -357,7 +422,8 @@ fun DownloadQuickSheet(
                                 onValueChange = { authorInput = it },
                                 modifier = Modifier.weight(0.55f),
                                 label = { Text("作者") },
-                                singleLine = true
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp)
                             )
                             var containerMenu by remember { mutableStateOf(false) }
                             Box(Modifier.weight(0.45f)) {
@@ -368,6 +434,7 @@ fun DownloadQuickSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("容器") },
                                     singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
                                     trailingIcon = if (isBili) null else {
                                         {
                                             TextButton(onClick = { containerMenu = true }, contentPadding = PaddingValues(0.dp)) { Text("▾") }
@@ -447,7 +514,8 @@ fun DownloadQuickSheet(
                             readOnly = true,
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("保存目录") },
-                            singleLine = true
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
                         )
                         freeSpace?.let {
                             Text("剩余可用空间：$it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -531,19 +599,19 @@ private fun SheetSegmentedTab(
     modifier: Modifier = Modifier
 ) {
     val container by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
+        if (selected) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent,
         label = "sheet-tab-container"
     )
     val content by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "sheet-tab-content"
     )
     Surface(
         onClick = onClick,
-        modifier = modifier.height(44.dp),
-        shape = MaterialTheme.shapes.medium,
+        modifier = modifier.height(46.dp),
+        shape = RoundedCornerShape(14.dp),
         color = container,
-        shadowElevation = if (selected) 1.dp else 0.dp
+        shadowElevation = 0.dp
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = content)
@@ -556,34 +624,34 @@ private fun FormatOptionCard(item: SheetFormatItem, selected: Boolean, onClick: 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+        else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
+            if (selected) 1.5.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            Surface(
-                modifier = Modifier.size(50.dp, 40.dp),
-                shape = MaterialTheme.shapes.small,
-                color = if (selected) MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-                else MaterialTheme.colorScheme.surfaceVariant
+            Box(
+                Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(13.dp)).background(
+                    if (selected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.surfaceVariant
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        item.badge,
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    item.badge,
+                    color = if (selected) MaterialTheme.colorScheme.surface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    maxLines = 1
+                )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -609,6 +677,23 @@ private fun FormatOptionCard(item: SheetFormatItem, selected: Boolean, onClick: 
                     ColorTag(item.codecTag)
                     ColorTag(item.sizeText)
                     item.bitrateText?.let { ColorTag(it) }
+                }
+            }
+            Surface(
+                modifier = Modifier.size(26.dp),
+                shape = CircleShape,
+                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                border = if (selected) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                if (selected) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.Check,
+                            contentDescription = "已选择",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
         }

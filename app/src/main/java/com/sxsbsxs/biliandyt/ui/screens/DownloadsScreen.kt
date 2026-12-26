@@ -1,5 +1,6 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -154,39 +155,54 @@ fun DownloadsScreen(
         scheduleTarget = task
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+                    MaterialTheme.colorScheme.background
+                )
+            )
+        )
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 18.dp, end = 18.dp, top = 16.dp,
-                bottom = if (selectionMode) 104.dp else 16.dp
+                start = 18.dp, end = 18.dp, top = 14.dp,
+                bottom = if (selectionMode) 104.dp else 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (selectionMode) "已选 ${selectedIds.size} 项" else "下载任务",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (selectionMode) "点按卡片可继续选择，或使用底部批量操作。"
-                            else "${tasks.size} 个任务 · ${completed.size} 个已完成 · ${failed.size} 个失败 · ${cancelled.size} 个已取消",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (selectionMode) {
-                        TextButton(onClick = { selectedIds = visible.map { it.id }.toSet() }) { Text("全选") }
-                        TextButton(onClick = { exitSelection() }) { Text("取消") }
-                    } else {
-                        if (onOpenQueue != null) TextButton(onClick = onOpenQueue, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("队列") }
-                        if (visible.isNotEmpty()) TextButton(onClick = { selectionMode = true }) { Text("选择") }
-                        if (section == DownloadSection.ACTIVE || section == DownloadSection.QUEUED) {
-                            if (canPause) TextButton(onClick = onPauseAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Text("全部暂停")
-                            } else if (canResume) TextButton(onClick = onResumeAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Text("全部继续")
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StudioEyebrow("LIBRARY")
+                    Text(
+                        if (selectionMode) "已选 ${selectedIds.size} 项" else "下载任务",
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                    Text(
+                        if (selectionMode) "点按卡片可继续选择，或使用底部批量操作。"
+                        else "按状态整理任务，支持搜索、批量操作与单任务控制。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (selectionMode) {
+                            TextButton(onClick = { selectedIds = visible.map { it.id }.toSet() }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("全选") }
+                            TextButton(onClick = { exitSelection() }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("取消") }
+                        } else {
+                            if (onOpenQueue != null) TextButton(onClick = onOpenQueue, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("队列") }
+                            if (visible.isNotEmpty()) TextButton(onClick = { selectionMode = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("选择") }
+                            if (section == DownloadSection.ACTIVE || section == DownloadSection.QUEUED) {
+                                if (canPause) TextButton(onClick = onPauseAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                    Text("全部暂停")
+                                } else if (canResume) TextButton(onClick = onResumeAll, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                    Text("全部继续")
+                                }
                             }
                         }
                     }
@@ -196,13 +212,14 @@ fun DownloadsScreen(
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
                     singleLine = true, placeholder = { Text("搜索标题、作者或链接") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     trailingIcon = {
                         if (query.isNotBlank()) IconButton(onClick = { query = "" }) {
                             Icon(Icons.Outlined.Close, contentDescription = "清除搜索")
                         }
                     },
-                    shape = MaterialTheme.shapes.large,
+                    shape = RoundedCornerShape(18.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium,
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -221,9 +238,11 @@ fun DownloadsScreen(
                             DownloadSection.FAILED -> failed.size
                             DownloadSection.CANCELLED -> cancelled.size
                         }
-                        FilterChip(
-                            selected = section == tab, onClick = { section = tab },
-                            label = { Text("${tab.label} $count") }, shape = MaterialTheme.shapes.medium
+                        LibraryTabPill(
+                            label = tab.label,
+                            count = count,
+                            selected = section == tab,
+                            onClick = { section = tab }
                         )
                     }
                 }
@@ -231,7 +250,8 @@ fun DownloadsScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box {
-                        OutlinedButton(onClick = { sortMenu = true }, shape = RoundedCornerShape(12.dp),
+                        OutlinedButton(onClick = { sortMenu = true }, shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                             Icon(Icons.Outlined.Sort, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
@@ -246,10 +266,10 @@ fun DownloadsScreen(
                     }
                     FilterChip(selected = typeFilter == "audio",
                         onClick = { typeFilter = if (typeFilter == "audio") "all" else "audio" },
-                        label = { Text("音频") }, shape = RoundedCornerShape(12.dp))
+                        label = { Text("音频") }, shape = RoundedCornerShape(14.dp))
                     FilterChip(selected = typeFilter == "video",
                         onClick = { typeFilter = if (typeFilter == "video") "all" else "video" },
-                        label = { Text("视频") }, shape = RoundedCornerShape(12.dp))
+                        label = { Text("视频") }, shape = RoundedCornerShape(14.dp))
                 }
             }
             if (visible.isEmpty()) {
@@ -545,6 +565,41 @@ fun DownloadsScreen(
     }
 }
 
+@Composable
+private fun LibraryTabPill(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface,
+        label = "library-tab-bg"
+    )
+    val content = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.height(48.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = container,
+        contentColor = content,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = content.copy(alpha = 0.64f)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CompletedBannerCard(
@@ -564,7 +619,7 @@ private fun CompletedBannerCard(
     val canOpen = !task.outputPath.isNullOrBlank()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
     ) {

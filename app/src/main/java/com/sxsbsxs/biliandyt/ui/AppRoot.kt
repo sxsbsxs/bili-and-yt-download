@@ -14,7 +14,14 @@ import com.sxsbsxs.biliandyt.security.BiliQrLoginService
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -28,6 +35,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -104,7 +112,7 @@ fun AppRoot(
     }
 
     val storedTheme by store.theme.collectAsState(initial = ThemePreference.SYSTEM)
-    val dynamicColor by store.dynamicColor.collectAsState(initial = true)
+    val dynamicColor by store.dynamicColor.collectAsState(initial = false)
     val accentPreference by store.accent.collectAsState(initial = null)
     val defaultQuality by store.defaultQuality.collectAsState(initial = "1080P")
     val youtubeSettings by store.youtubeSettings.collectAsState(
@@ -634,47 +642,11 @@ private fun AppContent(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (subPage == SubPage.NONE) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(26.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
-                    shadowElevation = 10.dp
-                ) {
-                    NavigationBar(
-                        modifier = Modifier.heightIn(min = 68.dp),
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp
-                    ) {
-                        listOf(MainTab.HOME, MainTab.DOWNLOADS, MainTab.MORE).forEach { tab ->
-                            NavigationBarItem(
-                                selected = selectedTab == tab || (tab == MainTab.DOWNLOADS && selectedTab == MainTab.QUEUE),
-                                onClick = { selectedTab = tab },
-                                icon = {
-                                    if (tab == MainTab.DOWNLOADS && pending > 0) {
-                                        BadgedBox(
-                                            badge = {
-                                                Badge { Text(pending.coerceAtMost(99).toString()) }
-                                            }
-                                        ) {
-                                            Icon(tab.icon, contentDescription = tab.label)
-                                        }
-                                    } else {
-                                        Icon(tab.icon, contentDescription = tab.label)
-                                    }
-                                },
-                                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
-                    }
-                }
+                StudioBottomDock(
+                    selectedTab = selectedTab,
+                    pending = pending,
+                    onSelect = { selectedTab = it }
+                )
             }
         }
     ) { insets ->
@@ -1437,4 +1409,86 @@ private fun isNewerAppVersion(candidate: String, current: String): Boolean {
         if (a != b) return a > b
     }
     return false
+}
+
+@Composable
+private fun StudioBottomDock(
+    selectedTab: MainTab,
+    pending: Int,
+    onSelect: (MainTab) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 10.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)),
+        shadowElevation = 16.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(MainTab.HOME, MainTab.DOWNLOADS, MainTab.MORE).forEach { tab ->
+                val selected = selectedTab == tab ||
+                    (tab == MainTab.DOWNLOADS && selectedTab == MainTab.QUEUE)
+                val width by animateDpAsState(
+                    targetValue = if (selected) 128.dp else 56.dp,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                    label = "dock-tab-width"
+                )
+                val container by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                    label = "dock-tab-color"
+                )
+                val content = if (selected) MaterialTheme.colorScheme.surface
+                else MaterialTheme.colorScheme.onSurfaceVariant
+                Surface(
+                    onClick = { onSelect(tab) },
+                    modifier = Modifier.padding(horizontal = 3.dp).width(width).height(52.dp),
+                    shape = CircleShape,
+                    color = container,
+                    contentColor = content
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (selected) Arrangement.Center else Arrangement.Center
+                    ) {
+                        if (tab == MainTab.DOWNLOADS && pending > 0) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                                        Text(pending.coerceAtMost(99).toString())
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    tab.icon,
+                                    contentDescription = tab.label,
+                                    modifier = Modifier.size(21.dp),
+                                    tint = content
+                                )
+                            }
+                        } else {
+                            Icon(
+                                tab.icon,
+                                contentDescription = tab.label,
+                                modifier = Modifier.size(21.dp),
+                                tint = content
+                            )
+                        }
+                        if (selected) {
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                tab.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = content
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
