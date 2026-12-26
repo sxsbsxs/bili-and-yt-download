@@ -1218,7 +1218,7 @@ private fun AppContent(
                         com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPluginInstaller.install(context)
                             .forEach { req.addOption("--plugin-dirs", it.absolutePath) }
                         safeArgs.forEach { req.addOption(it) }
-                        dev.ffmpegkit_maintained.ytdlp.YtDlp.execute(
+                        com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpDirect.execute(
                             req,
                             dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback { _, _, _ -> }
                         )

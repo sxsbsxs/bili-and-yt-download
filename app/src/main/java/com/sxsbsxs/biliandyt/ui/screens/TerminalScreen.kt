@@ -32,8 +32,8 @@ import com.sxsbsxs.biliandyt.BiliAndYtApplication
 import com.sxsbsxs.biliandyt.engine.ytdlp.TerminalCommandParser
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpJavaScriptRuntime
 import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPluginInstaller
+import com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpDirect
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
-import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import dev.ffmpegkit_maintained.ytdlp.YtDlpResponse
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +125,7 @@ fun TerminalScreen(onBack: () -> Unit) {
                 }
                 parsed.options.forEach { request.addOption(it) }
 
-                val future = YtDlp.executeAsync(request, DownloadProgressCallback { _, _, line ->
+                val future = YtDlpDirect.executeAsync(request, DownloadProgressCallback { _, _, line ->
                     if (!line.isNullOrBlank()) appendLine(line)
                 })
                 runningFuture = future

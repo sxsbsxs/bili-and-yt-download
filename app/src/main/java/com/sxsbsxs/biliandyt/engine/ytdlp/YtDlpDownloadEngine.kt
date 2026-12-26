@@ -24,7 +24,6 @@ import com.sxsbsxs.biliandyt.security.YoutubeCookieProfileStore
 import com.sxsbsxs.biliandyt.security.SafeLog
 import com.sxsbsxs.biliandyt.diagnostics.DownloadLogStore
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
-import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -90,6 +89,7 @@ class YtDlpDownloadEngine(
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
         val ffmpegExecutable = YtDlpFfmpegRuntime.install(appContext)
+        DownloadLogStore.append(appContext, task.id, YtDlpFfmpegRuntime.verify(ffmpegExecutable))
         val explicitFormat = task.format?.takeIf { it.isNotBlank() }
         val audioOnlyOutput = if (explicitFormat != null) {
             explicitFormat.startsWith("audio:")
@@ -148,11 +148,24 @@ class YtDlpDownloadEngine(
         if (settings.subtitleFormat.isNotBlank() && (settings.writeSubtitles || settings.writeAutoSubtitles || settings.embedSubtitles || settings.burnSubtitles)) {
             request.addOption("--convert-subs", settings.subtitleFormat)
         }
-        if (settings.useAria2c) {
+        if (settings.useGoDownloader) {
+            // Go 多连接下载器：软链为 curl，由 yt-dlp 的 CurlFD 驱动。
+            val goDownloader = GoDownloaderRuntime.install(appContext)
+            val goConnections = settings.maxConcurrentConnections.coerceIn(1, 16)
+            DownloadLogStore.append(appContext, task.id, GoDownloaderRuntime.verify(goDownloader))
+            request.addOption("--downloader", goDownloader.absolutePath)
+            request.addOption("--downloader", "dash,m3u8:native")
+            request.addOption("--downloader-args", "curl:-n $goConnections --chunk-size 4M")
+        } else if (settings.useAria2c) {
             Aria2cRuntime.install(appContext)
             request.addOption("--downloader", "aria2c")
             request.addOption("--downloader", "dash,m3u8:native")
-            request.addOption("--downloader-args", "aria2c:--file-allocation=none --summary-interval=0")
+            request.addOption(
+                "--downloader-args",
+                "aria2c:--file-allocation=none --summary-interval=0 --continue=true " +
+                    "-x16 -s16 -k1M --min-split-size=1M --optimize-concurrent-downloads=true " +
+                    "--auto-file-renaming=false --allow-overwrite=false --max-tries=10 --retry-wait=2"
+            )
         }
         if (settings.forceIpv4) request.addOption("--force-ipv4")
         if (settings.noCheckCertificates) request.addOption("--no-check-certificates")
@@ -314,7 +327,7 @@ class YtDlpDownloadEngine(
             }
 
             YtDlpDownloadStartGate.awaitTurn(settings.downloadDelaySeconds)
-            val future = YtDlp.executeAsync(request, callback)
+            val future = YtDlpDirect.executeAsync(request, callback)
             val response = try {
                 runInterruptible { future.get() }
             } catch (cancelled: CancellationException) {

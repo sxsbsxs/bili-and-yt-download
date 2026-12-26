@@ -109,6 +109,8 @@ data class YoutubeDownloadSettings(
     val downloadArchiveFileName: String = "yt-dlp-download-archive.txt",
     val duplicatePolicy: String = "overwrite",
     val useAria2c: Boolean = false,
+    /** 使用随 APK 打包的 Go 多连接下载器（gdl），与 aria2c 二选一。 */
+    val useGoDownloader: Boolean = false,
     val deArrowEnabled: Boolean = false,
     val lyricsEnabled: Boolean = false,
     val lyricsLevel: String = "line",
@@ -642,6 +644,7 @@ class AppSettingsStore(private val context: Context) {
             downloadArchiveFileName = runCatching { YoutubeSettingsValidation.normalizeArchiveFileName(p[Keys.DOWNLOAD_ARCHIVE_FILE_NAME] ?: "yt-dlp-download-archive.txt") }.getOrDefault("yt-dlp-download-archive.txt"),
             duplicatePolicy = p[Keys.DUPLICATE_POLICY]?.takeIf { it in YoutubeDownloadSettings.duplicatePolicies } ?: "overwrite",
             useAria2c = p[Keys.USE_ARIA2C] ?: false,
+            useGoDownloader = p[Keys.USE_GO_DOWNLOADER] ?: false,
             deArrowEnabled = p[Keys.DEARROW_ENABLED] ?: false,
             lyricsEnabled = p[Keys.LYRICS_ENABLED] ?: false,
             lyricsLevel = YoutubeSettingsValidation.normalizeLyricsLevel(p[Keys.LYRICS_LEVEL] ?: "line"),
@@ -831,6 +834,7 @@ class AppSettingsStore(private val context: Context) {
             p[Keys.DOWNLOAD_ARCHIVE_FILE_NAME] = n.downloadArchiveFileName
             p[Keys.DUPLICATE_POLICY] = n.duplicatePolicy
             p[Keys.USE_ARIA2C] = n.useAria2c
+            p[Keys.USE_GO_DOWNLOADER] = n.useGoDownloader
             p[Keys.DEARROW_ENABLED] = n.deArrowEnabled
             p[Keys.LYRICS_ENABLED] = n.lyricsEnabled
             p[Keys.LYRICS_LEVEL] = n.lyricsLevel
@@ -1091,6 +1095,7 @@ class AppSettingsStore(private val context: Context) {
             splitOutputByPlaylist = bool(current.splitOutputByPlaylist, "splitOutputByPlaylist", "outputByPlaylist"),
             duplicatePolicy = string(current.duplicatePolicy, "duplicatePolicy", "fileExistsPolicy").lowercase(),
             useAria2c = bool(current.useAria2c, "useAria2c", "aria2cEnabled", "aria2c", "aria2"),
+            useGoDownloader = bool(current.useGoDownloader, "useGoDownloader", "goDownloader", "gdlEnabled", "gdl"),
             deArrowEnabled = bool(current.deArrowEnabled, "deArrowEnabled", "deArrow", "use_dearrow"),
             lyricsEnabled = bool(current.lyricsEnabled, "lyricsEnabled", "downloadLyrics"),
             lyricsLevel = string(current.lyricsLevel, "lyricsLevel", "lyrics_level").lowercase(),
@@ -1192,6 +1197,7 @@ class AppSettingsStore(private val context: Context) {
         val SPLIT_OUTPUT_BY_PLAYLIST = booleanPreferencesKey("youtube_split_output_by_playlist")
         val DOWNLOAD_ARCHIVE_FILE_NAME = stringPreferencesKey("youtube_download_archive_file_name")
         val USE_ARIA2C = booleanPreferencesKey("youtube_use_aria2c")
+        val USE_GO_DOWNLOADER = booleanPreferencesKey("youtube_use_go_downloader")
         val DEARROW_ENABLED = booleanPreferencesKey("youtube_dearrow_enabled")
         val LYRICS_ENABLED = booleanPreferencesKey("youtube_lyrics_enabled")
         val LYRICS_LEVEL = stringPreferencesKey("youtube_lyrics_level")

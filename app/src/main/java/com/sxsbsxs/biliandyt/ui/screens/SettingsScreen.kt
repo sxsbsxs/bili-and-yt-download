@@ -1195,7 +1195,20 @@ fun SettingsScreen(
                         }
                         SettingsGroup("下载增强") {
                             SettingsSwitchRow("aria2c 外部下载器", "HTTP/FTP 可用直链交给 Android 原生 aria2c；DASH/HLS 分片仍由 yt-dlp 原生处理。", youtubeSettings.useAria2c) {
-                                saveSettings(youtubeSettings.copy(useAria2c = it))
+                                saveSettings(
+                                    youtubeSettings.copy(
+                                        useAria2c = it,
+                                        useGoDownloader = if (it) false else youtubeSettings.useGoDownloader
+                                    )
+                                )
+                            }
+                            SettingsSwitchRow("Go 多连接下载器", "随 APK 打包的 gdl（Go 编写）：HTTP 直链按 8～16 段并发、支持续传、限速与 Cookie，与 aria2c 二选一。", youtubeSettings.useGoDownloader) {
+                                saveSettings(
+                                    youtubeSettings.copy(
+                                        useGoDownloader = it,
+                                        useAria2c = if (it) false else youtubeSettings.useAria2c
+                                    )
+                                )
                             }
                             SettingsSwitchRow("DeArrow 标题净化", "下载前读取 SponsorBlock 社区确认标题；没有可信标题时保留原始标题。", youtubeSettings.deArrowEnabled) {
                                 saveSettings(youtubeSettings.copy(deArrowEnabled = it))

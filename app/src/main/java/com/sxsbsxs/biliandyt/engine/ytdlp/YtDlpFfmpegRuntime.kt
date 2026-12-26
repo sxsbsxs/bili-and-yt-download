@@ -4,6 +4,7 @@ import android.content.Context
 import android.system.Os
 import com.chaquo.python.Python
 import java.io.File
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 
 /** Makes the bundled YTDLnis ffmpeg/ffprobe executables available to yt-dlp subprocesses. */
@@ -11,6 +12,10 @@ object YtDlpFfmpegRuntime {
     private const val FFMPEG_BINARY = "libffmpeg.so"
     private const val FFPROBE_BINARY = "libffprobe.so"
     private const val RESOURCE_BUNDLE = "libffmpeg.zip.so"
+    private const val VERIFY_TIMEOUT_SECONDS = 15L
+
+    @Volatile
+    private var verifiedVersion: String? = null
 
     @Synchronized
     fun install(context: Context): File {
@@ -33,17 +38,56 @@ object YtDlpFfmpegRuntime {
         link(ffmpeg, File(commandDirectory, "ffmpeg"))
         link(ffprobe, File(commandDirectory, "ffprobe"))
 
-        val environment = Python.getInstance().getModule("os").get("environ")
-            ?: error("Python os.environ 不可用")
         val values = buildChildEnvironment(
             nativeDirectory = nativeDirectory,
             commandDirectory = commandDirectory,
             resourceDirectory = resourceDirectory,
-            currentPath = environment.get("PATH")?.toString().orEmpty(),
-            currentLdLibraryPath = environment.get("LD_LIBRARY_PATH")?.toString().orEmpty()
+            currentPath = System.getenv("PATH").orEmpty(),
+            currentLdLibraryPath = System.getenv("LD_LIBRARY_PATH").orEmpty()
         )
-        values.forEach { (key, value) -> environment.callAttr("__setitem__", key, value) }
+        // Os.setenv changes the real process environment, so both the in-process
+        // Python runtime and every child process spawned by yt-dlp see the paths.
+        values.forEach { (key, value) ->
+            runCatching { Os.setenv(key, value, true) }
+            Python.getInstance().getModule("os").get("environ")
+                ?.callAttr("__setitem__", key, value)
+        }
+        verify(ffmpeg)
         return ffmpeg
+    }
+
+    /** Runs the bundled ffmpeg once so a broken ABI/dependency fails with a precise reason. */
+    @Synchronized
+    fun verify(ffmpeg: File): String {
+        verifiedVersion?.let { return it }
+        val output = runCatching {
+            val process = ProcessBuilder(ffmpeg.absolutePath, "-version")
+                .redirectErrorStream(true)
+                .start()
+            val text = process.inputStream.bufferedReader().use { reader -> reader.readText() }
+            if (!process.waitFor(VERIFY_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                throw IllegalStateException("执行超时")
+            }
+            if (process.exitValue() != 0) {
+                throw IllegalStateException("退出码 ${process.exitValue()}")
+            }
+            text
+        }.getOrElse { failure ->
+            throw IllegalStateException(
+                "应用内置 FFmpeg 无法运行：${failure.message}。请安装包含当前设备 ABI 的完整 APK。",
+                failure
+            )
+        }
+        check(output.contains("ffmpeg version")) {
+            "应用内置 FFmpeg 输出异常：${output.take(200)}"
+        }
+        val version = output.lineSequence()
+            .firstOrNull { it.startsWith("ffmpeg version") }
+            ?.trim()
+            ?: "ffmpeg version unknown"
+        verifiedVersion = version
+        return version
     }
 
     internal fun buildChildEnvironment(
