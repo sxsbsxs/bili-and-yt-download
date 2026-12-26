@@ -207,16 +207,12 @@ fun QualityChip(
         enabled = enabled,
         label = { Text(label, maxLines = 1) },
         modifier = modifier.heightIn(min = 40.dp),
-        shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .38f)
-            else MaterialTheme.colorScheme.outlineVariant
-        ),
+        shape = RoundedCornerShape(999.dp),
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     )
 }
@@ -231,19 +227,17 @@ fun FormatSelectCard(
     onClick: () -> Unit
 ) {
     val container by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         label = "format-card-color"
     )
     Surface(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(22.dp),
         color = container,
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        )
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
     ) {
         Row(
             Modifier.padding(14.dp),
@@ -353,12 +347,9 @@ fun DownloadQueueItem(
                 )
             } else Modifier
         ),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(26.dp),
         color = containerColor,
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        ),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         shadowElevation = if (selected) 0.dp else 1.dp
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -371,7 +362,7 @@ fun DownloadQueueItem(
                     Checkbox(checked = selected, onCheckedChange = { onClick?.invoke() })
                 }
                 Box(
-                    Modifier.size(102.dp, 64.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.size(102.dp, 64.dp).clip(RoundedCornerShape(18.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
@@ -395,7 +386,6 @@ fun DownloadQueueItem(
                     Text(
                         task.title?.takeIf(String::isNotBlank) ?: task.sourceUrl,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -607,7 +597,7 @@ fun ErrorBanner(message: String, action: String? = null, onAction: (() -> Unit)?
 }
 
 @Composable
-fun EmptyState(title: String, description: String, action: String? = null, onAction: (() -> Unit)? = null) {
+fun EmptyState(title: String, description: String? = null, action: String? = null, onAction: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 30.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -615,33 +605,24 @@ fun EmptyState(title: String, description: String, action: String? = null, onAct
     ) {
         Surface(
             modifier = Modifier.size(76.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
         ) {
-            Box(
-                Modifier.background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                            MaterialTheme.colorScheme.surface
-                        )
-                    )
-                ),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Outlined.Download, contentDescription = null,
-                    modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary
+                    modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Text(
-            description, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        if (!description.isNullOrBlank()) {
+            Text(
+                description, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
         if (action != null && onAction != null) {
             Spacer(Modifier.height(2.dp))
             SecondaryButton(action, onAction)

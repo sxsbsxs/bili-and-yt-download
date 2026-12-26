@@ -59,7 +59,7 @@ fun LocalPlayerScreen(title: String, outputPath: String?, onBack: () -> Unit) {
     }
     DisposableEffect(player) { onDispose { player?.release() } }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF0B0F14))
+        Row(Modifier.fillMaxWidth().background(Color(0xFF120C0F))
             .padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color.White)
@@ -67,7 +67,7 @@ fun LocalPlayerScreen(title: String, outputPath: String?, onBack: () -> Unit) {
             Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("本地媒体播放器", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9BA8B6))
+                Text("本地媒体播放器", style = MaterialTheme.typography.labelSmall, color = Color(0xFFD6C2C8))
             }
         }
         if (player != null) {
@@ -86,25 +86,25 @@ fun LocalPlayerScreen(title: String, outputPath: String?, onBack: () -> Unit) {
                     Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
                     Text("无法打开此媒体文件", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Text("文件可能已移动、删除，或当前编码不受支持。",
-                        color = Color(0xFFB8C2CC), style = MaterialTheme.typography.bodySmall)
+                        color = Color(0xFFD6C2C8), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        Surface(Modifier.fillMaxWidth(), color = Color(0xFF0B0F14)) {
+        Surface(Modifier.fillMaxWidth(), color = Color(0xFF120C0F)) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("正在播放", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8FCBFF))
+                Text("正在播放", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFB1C8))
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Color.White,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 localFile?.let { file ->
                     Text(file.name + if (file.isFile) "  ·  " + playerBytes(file.length()) else "",
-                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF9BA8B6),
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFD6C2C8),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 playbackError?.let { error ->
                     Surface(Modifier.fillMaxWidth().padding(top = 6.dp),
-                        color = Color(0xFF3A2020), shape = MaterialTheme.shapes.medium) {
+                        color = Color(0xFF5A1A24), shape = MaterialTheme.shapes.medium) {
                         SelectionContainer {
-                            Text(error, Modifier.padding(12.dp), color = Color(0xFFFFC4BD),
+                            Text(error, Modifier.padding(12.dp), color = Color(0xFFFFD9E3),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }

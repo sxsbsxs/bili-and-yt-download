@@ -161,12 +161,12 @@ fun TerminalScreen(onBack: () -> Unit) {
         // Full-bleed console first (06.png Terminal layout).
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f)
-                .background(Color(0xFF11161C), MaterialTheme.shapes.large)
+                .background(Color(0xFF120C0F), MaterialTheme.shapes.large)
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 items(lines) { line ->
-                    Text(line, color = Color(0xFFE3E4E8), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    Text(line, color = Color(0xFFF7E9ED), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 }
             }
         }

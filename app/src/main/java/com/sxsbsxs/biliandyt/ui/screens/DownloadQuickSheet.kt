@@ -399,7 +399,7 @@ fun DownloadQuickSheet(
                                     label = { Text(label, fontSize = 12.sp) })
                             }
                         }
-                        Text("由内置 yt-dlp 引擎直接执行附加参数；输出文件名与输出目录的安全参数不可覆盖。",
+                        Text("仅追加下载参数，不能覆盖输出路径。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         OutlinedTextField(
@@ -593,17 +593,17 @@ private fun SheetSegmentedTab(
     modifier: Modifier = Modifier
 ) {
     val container by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent,
+        if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
         label = "sheet-tab-container"
     )
     val content by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "sheet-tab-content"
     )
     Surface(
         onClick = onClick,
         modifier = modifier.height(46.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(999.dp),
         color = container,
         shadowElevation = 0.dp
     ) {
@@ -618,13 +618,10 @@ private fun FormatOptionCard(item: SheetFormatItem, selected: Boolean, onClick: 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            if (selected) 1.5.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        )
+        shape = RoundedCornerShape(22.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
@@ -632,15 +629,15 @@ private fun FormatOptionCard(item: SheetFormatItem, selected: Boolean, onClick: 
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Box(
-                Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(13.dp)).background(
-                    if (selected) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.surfaceVariant
+                Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(14.dp)).background(
+                    if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     item.badge,
-                    color = if (selected) MaterialTheme.colorScheme.surface
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -677,7 +674,7 @@ private fun FormatOptionCard(item: SheetFormatItem, selected: Boolean, onClick: 
                 modifier = Modifier.size(26.dp),
                 shape = CircleShape,
                 color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                border = if (selected) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = if (selected) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
             ) {
                 if (selected) {
                     Box(contentAlignment = Alignment.Center) {

@@ -3,7 +3,6 @@ package com.sxsbsxs.biliandyt.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,11 +37,15 @@ fun StudioEyebrow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.width(16.dp).height(1.5.dp).background(lineColor))
+        Box(Modifier.width(16.dp).height(2.dp).background(lineColor, RoundedCornerShape(999.dp)))
         Text(text, style = EditorialEyebrowStyle, color = color)
     }
 }
 
+/**
+ * Hero surface: the one place on a page that carries the tinted brand gradient.
+ * Everything inside stays on `onSurface` so it reads well in both themes.
+ */
 @Composable
 fun InkPanel(
     modifier: Modifier = Modifier,
@@ -55,17 +58,20 @@ fun InkPanel(
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(colors.surfaceContainerHigh, colors.surface, colors.surface)
+                    listOf(
+                        colors.primaryContainer.copy(alpha = 0.92f),
+                        colors.surfaceContainerLow,
+                        colors.surfaceContainerLow
+                    )
                 )
             )
-            .border(1.dp, colors.outlineVariant, shape)
     ) {
         // Soft accent glow in the upper-right corner, tuned to the active theme.
         Box(
             Modifier.matchParentSize().background(
                 Brush.radialGradient(
-                    colors = listOf(colors.primary.copy(alpha = 0.08f), Color.Transparent),
-                    radius = 560f
+                    colors = listOf(colors.primary.copy(alpha = 0.14f), Color.Transparent),
+                    radius = 620f
                 )
             )
         )
@@ -109,14 +115,15 @@ fun InkActionButton(
 ) {
     val content = MaterialTheme.colorScheme.onPrimary
     val container = if (enabled) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
+    else MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
     Surface(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.height(56.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.height(58.dp),
+        shape = RoundedCornerShape(22.dp),
         color = container,
-        contentColor = content
+        contentColor = content,
+        shadowElevation = if (enabled) 3.dp else 0.dp
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp),
@@ -124,25 +131,25 @@ fun InkActionButton(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (loading) {
-                CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = content)
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.4.dp, color = content)
             } else if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = content)
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = content)
             }
             Text(
                 if (loading) "处理中…" else text,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 color = content
             )
             Box(
-                Modifier.size(38.dp).clip(CircleShape).background(content.copy(alpha = 0.16f)),
+                Modifier.size(40.dp).clip(CircleShape).background(content.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowForward,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(19.dp),
                     tint = content
                 )
             }
@@ -165,11 +172,10 @@ fun InkQuietButton(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(15.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = content,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        modifier = modifier.height(50.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = content
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp),
@@ -177,7 +183,7 @@ fun InkQuietButton(
             horizontalArrangement = Arrangement.Center
         ) {
             if (icon != null) {
-                Icon(icon, null, modifier = Modifier.size(17.dp), tint = accent)
+                Icon(icon, null, modifier = Modifier.size(18.dp), tint = accent)
                 Spacer(Modifier.width(7.dp))
             }
             Text(text, style = MaterialTheme.typography.labelLarge, color = content)
@@ -202,12 +208,12 @@ fun EditorialSectionHeader(
             Surface(
                 onClick = onAction,
                 shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Text(
                     actionText,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelMedium
                 )
             }
@@ -219,11 +225,11 @@ fun EditorialSectionHeader(
 fun IconTile(
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    container: Color = MaterialTheme.colorScheme.surfaceVariant,
-    tint: Color = MaterialTheme.colorScheme.primary,
-    size: Dp = 44.dp,
-    iconSize: Dp = 21.dp,
-    shape: RoundedCornerShape = RoundedCornerShape(14.dp)
+    container: Color = MaterialTheme.colorScheme.primaryContainer,
+    tint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    size: Dp = 46.dp,
+    iconSize: Dp = 22.dp,
+    shape: RoundedCornerShape = RoundedCornerShape(16.dp)
 ) {
     Box(
         modifier.size(size).clip(shape).background(container),
@@ -245,6 +251,20 @@ fun MetricNumber(value: String, label: String, modifier: Modifier = Modifier, co
             label,
             style = EditorialEyebrowStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Small tonal chip used for metadata such as resolution, codec or size. */
+@Composable
+fun MetaPill(text: String, modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.surfaceContainerHigh, content: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Surface(modifier, shape = RoundedCornerShape(999.dp), color = container) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            maxLines = 1
         )
     }
 }

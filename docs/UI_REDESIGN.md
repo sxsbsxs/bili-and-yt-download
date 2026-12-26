@@ -12,11 +12,12 @@ This is a privacy-focused universal media downloader. It accepts pasted links, s
 - Player: focused dark local-media playback using Media3.
 
 ## Visual system
-- Material 3 is the interaction and navigation foundation.
-- Neutral light and dark surfaces with a restrained technical-blue accent. Source brand colors are not page backgrounds or primary actions.
+- Material 3 is the interaction and navigation foundation, tuned to a YTDLnis-style "premium" feel: tonal cards without heavy outlines, floating rounded filter pills, a large filled primary action, and generous rounding (20–32dp).
+- One unified rose palette (default `#CC3366`, soft pink-tinted neutral surfaces) drives every screen, card, pill, button, launcher icon and window background in light, dark and OLED modes. User-selectable accents only swap the same palette's primary role. Source brand colors are never page backgrounds or primary actions.
+- Bold sans-serif typography everywhere (no thin weights, no serif display faces); compact headings, medium-weight body copy, tabular progress numbers.
 - Media thumbnails and task information lead; cards are used only when they establish a useful interaction boundary.
-- Compact, consistent typography; 48dp touch targets; clear status semantics; tabular progress numbers.
-- Keep task controls adjacent to their task. Do not repeat counts or page titles across the app bar and screen body.
+- 48dp touch targets; clear status semantics; keep task controls adjacent to their task. Do not repeat counts or page titles across the app bar and screen body, and avoid explanatory intros — labels and short hints only.
+- The root reads the live navigation-bar inset before any Scaffold consumes insets, so the bottom dock always clears gesture pills and three-button system bars with an extra gap. Sub-pages inside the root scaffold rely on that consumed padding instead of adding it twice.
 - Use progressive disclosure for advanced parser and account configuration.
 
 ## Non-regression constraints

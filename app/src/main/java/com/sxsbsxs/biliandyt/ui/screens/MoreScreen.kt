@@ -10,8 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Downloading
@@ -70,12 +70,12 @@ fun MoreScreen(
         MoreHeaderCard(versionName, activeCount, completedCount, logCount, onOpenQueue, onOpenDownloads, onOpenLogs)
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            EditorialSectionHeader(title = "快捷控制台", eyebrow = "WORKSPACE")
+            EditorialSectionHeader(title = "快捷控制")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BentoActionTile(
                     icon = Icons.Outlined.Downloading,
                     title = "下载队列",
-                    meta = "等待、进行中与暂停",
+                    meta = "等待、进行与暂停",
                     onClick = onOpenQueue,
                     modifier = Modifier.weight(1f),
                     highlighted = activeCount > 0
@@ -83,7 +83,7 @@ fun MoreScreen(
                 BentoActionTile(
                     icon = Icons.Outlined.Download,
                     title = "下载记录",
-                    meta = "历史文件与任务详情",
+                    meta = "历史与任务详情",
                     onClick = onOpenDownloads,
                     modifier = Modifier.weight(1f)
                 )
@@ -92,7 +92,7 @@ fun MoreScreen(
                 BentoActionTile(
                     icon = Icons.Outlined.Notes,
                     title = "运行日志",
-                    meta = "解析与下载诊断",
+                    meta = "解析与下载记录",
                     onClick = onOpenLogs,
                     modifier = Modifier.weight(1f)
                 )
@@ -106,43 +106,43 @@ fun MoreScreen(
             }
         }
 
-        MoreSection("来源与自动化", "SOURCES") {
+        MoreSection("来源与自动化") {
             MoreActionRow(
-                Icons.Outlined.RssFeed, "订阅源监控", "追踪频道与播放列表的新内容",
+                Icons.Outlined.RssFeed, "订阅源监控", "追踪频道与播放列表更新",
                 onOpenObserveSources, showDivider = true
             )
             MoreActionRow(
-                Icons.Outlined.AccountCircle, "Cookie 管理", "加密保存网页登录与来源凭证",
+                Icons.Outlined.AccountCircle, "Cookie 管理", "加密保存登录凭证",
                 onOpenCookies, showDivider = true
             )
             MoreActionRow(
-                Icons.Outlined.Tune, "扫码登录", "哔哩哔哩与其他平台的授权入口",
+                Icons.Outlined.Tune, "扫码登录", "哔哩哔哩等平台授权",
                 onOpenQrLogin
             )
         }
 
-        MoreSection("高级工具", "TOOLBOX") {
+        MoreSection("高级工具") {
             MoreActionRow(
-                Icons.Outlined.Code, "命令模板", "保存常用的附加参数组合",
+                Icons.Outlined.Code, "命令模板", "常用附加参数组合",
                 onOpenCommandTemplates, showDivider = true
             )
             MoreActionRow(
-                Icons.Outlined.Terminal, "终端", "直接运行诊断命令与查看输出",
+                Icons.Outlined.Terminal, "终端", "运行诊断命令",
                 onOpenTerminal
             )
         }
 
-        MoreSection("应用与系统", "APPLICATION") {
+        MoreSection("应用与系统") {
             MoreActionRow(
-                Icons.Outlined.Update, "更新与组件", "应用版本、yt-dlp 运行时与依赖",
+                Icons.Outlined.Update, "更新与组件", "应用与 yt-dlp 运行时",
                 onOpenUpdates, showDivider = true
             )
             MoreActionRow(
-                Icons.Outlined.Info, "新手引导", "重新查看核心功能与隐私说明",
+                Icons.Outlined.Info, "新手引导", "重新查看功能介绍",
                 onOpenOnboarding, showDivider = true
             )
             MoreActionRow(
-                Icons.Outlined.Info, "关于", "版本 $versionName · 开源许可与项目主页",
+                Icons.Outlined.Info, "关于", "版本 $versionName · 开源许可",
                 { showAbout = true }
             )
         }
@@ -155,7 +155,6 @@ fun MoreScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    StudioEyebrow("ABOUT")
                     Text("关于媒体下载器", style = MaterialTheme.typography.headlineSmall)
                 }
             },
@@ -163,8 +162,7 @@ fun MoreScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Row(
                             Modifier.fillMaxWidth().padding(14.dp),
@@ -193,13 +191,8 @@ fun MoreScreen(
                         }
                     }
                     Text(
-                        "部分来源使用原生 Kotlin 解析与音视频封装，其余站点通过内置通用解析引擎处理。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        "应用 GPL-3.0；Cookie 与 PO Token 流程参考并适配自 YTDLnis。",
-                        style = MaterialTheme.typography.bodySmall,
+                        "GPL-3.0 · Cookie 与 PO Token 流程适配自 YTDLnis",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -326,14 +319,10 @@ private fun BentoActionTile(
     Surface(
         onClick = onClick,
         modifier = modifier.height(142.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(26.dp),
         color = if (highlighted) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 1.dp
     ) {
         Column(
             Modifier.fillMaxSize().padding(16.dp),
@@ -386,16 +375,20 @@ private fun BentoActionTile(
 }
 
 @Composable
-private fun MoreSection(eyebrow: String, title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun MoreSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        EditorialSectionHeader(title = title, eyebrow = eyebrow)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 6.dp)
+        )
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-            Column(Modifier.padding(6.dp), content = content)
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), content = content)
         }
     }
 }
@@ -416,14 +409,14 @@ private fun MoreActionRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
-                Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                Modifier.size(44.dp).clip(RoundedCornerShape(15.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     icon, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(21.dp)
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -437,9 +430,9 @@ private fun MoreActionRow(
                 )
             }
             Icon(
-                Icons.Outlined.ChevronRight, contentDescription = null,
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null,
                 tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
         if (showDivider) {

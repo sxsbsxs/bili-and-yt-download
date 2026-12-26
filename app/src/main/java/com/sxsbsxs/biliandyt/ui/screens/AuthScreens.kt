@@ -577,7 +577,7 @@ fun YoutubeCookieLoginScreen(
         }
         Surface(
             Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 3.dp
         ) {
         Column(

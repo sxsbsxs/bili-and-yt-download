@@ -233,23 +233,20 @@ fun SettingsScreen(
             IconButton(onClick = { leaveOrUp() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                com.sxsbsxs.biliandyt.ui.components.StudioEyebrow(if (page == null) "PREFERENCES" else "SETTINGS")
-                Text(
-                    page?.title ?: "设置",
-                    style = if (page == null) MaterialTheme.typography.headlineLarge
-                    else MaterialTheme.typography.headlineSmall,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                page?.title ?: "设置",
+                modifier = Modifier.weight(1f),
+                style = if (page == null) MaterialTheme.typography.headlineLarge
+                else MaterialTheme.typography.headlineSmall,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
         }
 
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (page == null) {
                 val themeLabel = when (themeMode) {
@@ -265,25 +262,24 @@ fun SettingsScreen(
                     dynamicColor = dynamicColor,
                     taskCount = taskCount
                 )
-                SettingsSectionTitle("查找设置")
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     singleLine = true,
-                    placeholder = { Text("搜索：画质、字幕、代理、PO Token…") },
+                    placeholder = { Text("搜索设置") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) IconButton(onClick = { searchQuery = "" }) {
                             Icon(Icons.Outlined.Close, contentDescription = "清除搜索")
                         }
                     },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        unfocusedBorderColor = Color.Transparent,
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     )
                 )
                 val matches: (SettingsPage) -> Boolean = {
@@ -291,63 +287,27 @@ fun SettingsScreen(
                         (it.title + " " + it.subtitle + " " + it.searchTerms())
                             .contains(searchQuery.trim(), ignoreCase = true)
                 }
-                // Order and grouping follow YTDLnis root_preferences.xml:
-                // general/appearance -> directories -> downloading -> processing -> updating -> advanced -> about.
-                val generalPages = listOf(SettingsPage.APPEARANCE).filter(matches)
-                if (generalPages.isNotEmpty()) {
-                    SettingsGroup("常规") {
-                        generalPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
-                    }
-                }
-                val dirDownloadPages = listOf(SettingsPage.FOLDERS, SettingsPage.DOWNLOAD, SettingsPage.NETWORK).filter(matches)
-                if (dirDownloadPages.isNotEmpty()) {
-                    SettingsGroup("目录与下载") {
-                        dirDownloadPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
-                    }
-                }
-                val processPages = listOf(SettingsPage.PROCESSING, SettingsPage.UPDATING, SettingsPage.ADVANCED).filter(matches)
-                if (processPages.isNotEmpty()) {
-                    SettingsGroup("处理与维护") {
-                        processPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
-                    }
-                }
-                val aboutPages = listOf(SettingsPage.ABOUT).filter(matches)
-                if (aboutPages.isNotEmpty()) {
-                    SettingsGroup("关于") {
-                        aboutPages.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
-                    }
-                }
-                if (searchQuery.isBlank()) {
-                    SettingsGroup("快捷入口") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("多平台扫码登录", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "跳转二维码登录",
-                                modifier = Modifier.clickable(onClick = onBiliLogin).padding(horizontal = 8.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                                )
-                            )
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Cookie 与账号授权", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                if (biliCookieSaved || youtubeCookieSaved) "已配置" else "未配置",
-                                modifier = Modifier.clickable { page = SettingsPage.ACCOUNTS }.padding(horizontal = 8.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
+                val allPages = listOf(
+                    SettingsPage.APPEARANCE, SettingsPage.ACCOUNTS,
+                    SettingsPage.FOLDERS, SettingsPage.DOWNLOAD, SettingsPage.NETWORK,
+                    SettingsPage.PROCESSING, SettingsPage.UPDATING, SettingsPage.ADVANCED,
+                    SettingsPage.ABOUT
+                ).filter(matches)
+                val grouped = listOf(
+                    "通用" to listOf(SettingsPage.APPEARANCE, SettingsPage.ACCOUNTS),
+                    "下载与网络" to listOf(SettingsPage.FOLDERS, SettingsPage.DOWNLOAD, SettingsPage.NETWORK),
+                    "处理与维护" to listOf(SettingsPage.PROCESSING, SettingsPage.UPDATING, SettingsPage.ADVANCED),
+                    "其他" to listOf(SettingsPage.ABOUT)
+                )
+                grouped.forEach { (groupTitle, pages) ->
+                    val entries = pages.filter { it in allPages }
+                    if (entries.isNotEmpty()) {
+                        SettingsGroup(groupTitle) {
+                            entries.forEach { entry -> SettingsEntry(entry, entry.subtitle) { page = entry } }
                         }
                     }
                 }
-                if (listOf(SettingsPage.APPEARANCE, SettingsPage.FOLDERS, SettingsPage.DOWNLOAD, SettingsPage.NETWORK, SettingsPage.PROCESSING, SettingsPage.UPDATING, SettingsPage.ADVANCED, SettingsPage.ABOUT).none(matches)) {
+                if (allPages.isEmpty()) {
                     Text("没有找到匹配的设置项", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -407,7 +367,7 @@ fun SettingsScreen(
                                 onClick = { youtubeBackupCookieLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("导入网页登录 Cookie 备份") }
-                            Text("支持内置浏览器登录、多 Cookie 配置与 Netscape 导入；所有凭证均使用 Android Keystore 加密保存在本机。",
+                            Text("凭证使用 Android Keystore 加密保存在本机。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedButton(onClick = onYoutubeLogin, modifier = Modifier.fillMaxWidth()) {
@@ -448,7 +408,7 @@ fun SettingsScreen(
                         SettingsGroup("画质与分段") {
                             SettingsSwitchRow(
                                 "默认最高画质",
-                                "自动选择当前账号和源站允许获取的最高视频与音频格式。",
+                                "自动选择最高可用画质。",
                                 defaultQuality == "BEST"
                             ) {
                                 onDefaultQualityChange(if (it) "BEST" else "1080P")
@@ -492,10 +452,10 @@ fun SettingsScreen(
                             SettingsSwitchRow("下载完成通知", "任务成功完成后发送系统通知。", youtubeSettings.notifyOnCompletion) {
                                 saveSettings(youtubeSettings.copy(notifyOnCompletion = it))
                             }
-                            SettingsSwitchRow("失败时清理临时文件", "任务失败后删除该任务未完成的 .part / 分片临时文件；暂停时保留断点。", youtubeSettings.cleanupPartialFiles) {
+                            SettingsSwitchRow("失败时清理临时文件", "失败时删除临时分片，暂停保留断点。", youtubeSettings.cleanupPartialFiles) {
                                 saveSettings(youtubeSettings.copy(cleanupPartialFiles = it))
                             }
-                            SettingsSwitchRow("无痕模式", "下载完成后不保留任务记录与日志，已下载的文件仍会保存。", youtubeSettings.incognito) {
+                            SettingsSwitchRow("无痕模式", "不保留任务记录与日志。", youtubeSettings.incognito) {
                                 saveSettings(youtubeSettings.copy(incognito = it))
                             }
                             SettingsSwitchRow("打开下载弹窗时不自动抓取数据", "跳过标题与格式列表的预解析，直接按默认画质下载。", youtubeSettings.dontFetchData) {
@@ -503,7 +463,7 @@ fun SettingsScreen(
                             }
                         }
                         SettingsGroup("下载归档与重复任务") {
-                            SettingsSwitchRow("下载归档", "记录已成功下载的媒体，后续可按归档跳过重复项目。", youtubeSettings.downloadArchive) {
+                            SettingsSwitchRow("下载归档", "记录已下载媒体，用于跳过重复项目。", youtubeSettings.downloadArchive) {
                                 saveSettings(youtubeSettings.copy(downloadArchive = it))
                             }
 
@@ -524,7 +484,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("归档文件名") },
                                 supportingText = {
-                                    Text("保存在应用私有目录；仅允许字母、数字、点、下划线和连字符。默认 yt-dlp-download-archive.txt。")
+                                    Text("默认 yt-dlp-download-archive.txt")
                                 },
                                 singleLine = true
                             )
@@ -596,12 +556,12 @@ fun SettingsScreen(
                                     scope.launch { settingsStore.setDownloadTreeUri(null) }
                                 }, modifier = Modifier.fillMaxWidth()) { Text("恢复默认下载目录") }
                             }
-                            Text("下载和音视频合并先在应用内部临时目录完成，再发布到公共下载目录或所选 SAF 目录。所选目录权限失效或写入失败时，任务会明确报错，不会静默改存到其他位置。",
+                            Text("先写入应用临时目录，再发布到所选目录。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                                                 SettingsGroup("文件名") {
-                            SettingsSwitchRow("限制不兼容的文件名字符", "将文件系统不兼容字符替换为下划线，避免保存失败。",
+                            SettingsSwitchRow("限制不兼容的文件名字符", "将不兼容字符替换为下划线。",
                                 youtubeSettings.restrictFilenames) {
                                 saveSettings(youtubeSettings.copy(restrictFilenames = it))
                             }
@@ -644,7 +604,7 @@ fun SettingsScreen(
                             }
                         }
                         Text(
-                            "不同来源的视频和音频共用这一套模板。点选变量即可插入。",
+                            "点选变量插入模板。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -714,7 +674,7 @@ fun SettingsScreen(
                     }
                         SettingsGroup("临时文件管理") {
                             Text(
-                                "只清理失败或取消任务残留的分片，以及七天以上且不属于活动或暂停任务的无主残留文件。不会删除已完成媒体或可恢复的断点。",
+                                "清理失败任务残留与 7 天以上的无主分片，不影响已完成文件。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -840,7 +800,7 @@ fun SettingsScreen(
                     }
                     SettingsPage.PROCESSING -> {
                                                 SettingsGroup("媒体附加文件") {
-                            Text("以下选项保存为默认值；只有引擎已实现的选项才会参与下载，不会把未支持的功能伪装成已生效。",
+                            Text("以下选项保存为新的默认值。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             SettingsSwitchRow("自动刷新过期播放地址", "播放地址失效时重新请求源站信息。", youtubeSettings.autoRefreshExpiredUrls) {
@@ -885,7 +845,7 @@ fun SettingsScreen(
                                 }
                             }
                             Text("视频编码偏好", style = MaterialTheme.typography.titleSmall)
-                            Text("统一控制两个下载引擎的视频编码倾向。AVC / H.264 兼容性最好；不确定设备支持时请选择 AVC。", style = MaterialTheme.typography.bodySmall,
+                            Text("AVC 兼容性最好。", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRowCompat {
                                 listOf("avc" to "AVC / H.264", "hevc" to "HEVC / H.265", "av1" to "AV1", "any" to "不限制").forEach { (key, label) ->
@@ -984,7 +944,7 @@ fun SettingsScreen(
                             if (showAdvancedFormatOptions) {
                             SettingsSwitchRow(
                                 "仅在音频模式转换格式",
-                                "关闭时保留源站音轨容器；开启后按上方选择的 MP3、M4A、Opus 等格式转换。",
+                                "开启后按上方所选格式转换。",
                                 youtubeSettings.convertAudioFormat
                             ) {
                                 saveSettings(youtubeSettings.copy(convertAudioFormat = it))
@@ -1032,7 +992,7 @@ fun SettingsScreen(
                             )
                             SettingsSwitchRow(
                                 "按音频 / 视频分别排序",
-                                "将不同排序表达式应用于音频下载和视频下载。任务级手动格式选择优先级更高。",
+                                "分别设置音频与视频的格式排序。",
                                 youtubeSettings.formatSortingEnabled
                             ) {
                                 saveSettings(youtubeSettings.copy(formatSortingEnabled = it))
@@ -1092,7 +1052,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("手动字幕语言") },
                                 supportingText = {
-                                    Text("填 all 表示全部语言，也可以用逗号指定，例如 zh-Hans,en。输入有效后自动保存。")
+                                    Text("all 或逗号分隔，如 zh-Hans,en")
                                 },
                                 singleLine = true
                             )
@@ -1159,7 +1119,7 @@ fun SettingsScreen(
                             var clipEnd by remember(youtubeSettings.videoClipEnd) { mutableStateOf(youtubeSettings.videoClipEnd) }
                             var clipError by remember { mutableStateOf<String?>(null) }
                             Text("视频片段裁剪", style = MaterialTheme.typography.titleSmall)
-                            Text("可只填起点、只填终点或同时填写；支持秒数、MM:SS、HH:MM:SS。留空表示下载完整视频。",
+                            Text("支持秒数、MM:SS、HH:MM:SS，留空为完整视频。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1218,12 +1178,12 @@ fun SettingsScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("自动生成字幕语言") },
-                                supportingText = { Text("all 或逗号分隔的语言代码，例如 zh-Hans,en。输入有效后自动保存。") }
+                                supportingText = { Text("all 或逗号分隔的语言代码") }
                             )
                             }
                         }
                         SettingsGroup("下载增强") {
-                            SettingsSwitchRow("aria2c 外部下载器", "HTTP/FTP 可用直链交给 Android 原生 aria2c；DASH/HLS 分片仍由 yt-dlp 原生处理。", youtubeSettings.useAria2c) {
+                            SettingsSwitchRow("aria2c 外部下载器", "直链交给原生 aria2c 下载。", youtubeSettings.useAria2c) {
                                 saveSettings(
                                     youtubeSettings.copy(
                                         useAria2c = it,
@@ -1231,7 +1191,7 @@ fun SettingsScreen(
                                     )
                                 )
                             }
-                            SettingsSwitchRow("Go 多连接下载器", "随 APK 打包的 gdl（Go 编写）：HTTP 直链按 8～16 段并发、支持续传、限速与 Cookie，与 aria2c 二选一。", youtubeSettings.useGoDownloader) {
+                            SettingsSwitchRow("Go 多连接下载器", "内置 Go 下载器，8～16 段并发、支持续传。", youtubeSettings.useGoDownloader) {
                                 saveSettings(
                                     youtubeSettings.copy(
                                         useGoDownloader = it,
@@ -1239,10 +1199,10 @@ fun SettingsScreen(
                                     )
                                 )
                             }
-                            SettingsSwitchRow("DeArrow 标题净化", "下载前读取 SponsorBlock 社区确认标题；没有可信标题时保留原始标题。", youtubeSettings.deArrowEnabled) {
+                            SettingsSwitchRow("DeArrow 标题净化", "用社区提交的标题替换原标题。", youtubeSettings.deArrowEnabled) {
                                 saveSettings(youtubeSettings.copy(deArrowEnabled = it))
                             }
-                            SettingsSwitchRow("自动查找并嵌入歌词", "按曲名和作者从 LRCLIB、LrcRed、网站 Music、Kugou、NetEase 匹配。失败不会中断视频下载。", youtubeSettings.lyricsEnabled) {
+                            SettingsSwitchRow("自动查找并嵌入歌词", "按曲名与作者匹配歌词，失败不中断下载。", youtubeSettings.lyricsEnabled) {
                                 saveSettings(youtubeSettings.copy(lyricsEnabled = it))
                             }
                             if (youtubeSettings.lyricsEnabled) {
@@ -1273,13 +1233,13 @@ fun SettingsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("歌词来源优先顺序") },
                                     supportingText = {
-                                        Text("使用 | 分隔，支持 lrclib、lrcred、youtube_music、kugou、netease；输入后自动规范并保存。")
+                                        Text("用 | 分隔来源名称")
                                     },
                                     minLines = 2,
                                     maxLines = 3
                                 )
                             }
-                            SettingsSwitchRow("字幕烧录进视频", "下载字幕后通过 FFmpeg 烧录到画面，需要重新编码视频。", youtubeSettings.burnSubtitles) {
+                            SettingsSwitchRow("字幕烧录进视频", "用 FFmpeg 烧录字幕，需重新编码。", youtubeSettings.burnSubtitles) {
                                 saveSettings(youtubeSettings.copy(
                                     burnSubtitles = it,
                                     writeSubtitles = if (it) true else youtubeSettings.writeSubtitles
@@ -1322,40 +1282,52 @@ fun SettingsScreen(
                             mutableStateOf(context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE).getBoolean("check_clipboard", true))
                         }
                         SettingsGroup("首页行为") {
-                            SettingsSwitchRow("首页检测剪贴板链接", "开启后剪贴板含链接时首页右下角显示「复制的链接」悬浮按钮。", checkClipboard) { enabled ->
+                            SettingsSwitchRow("首页检测剪贴板链接", "首页检测到剪贴板链接时提示填入。", checkClipboard) { enabled ->
                                 checkClipboard = enabled
                                 context.getSharedPreferences("home_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("check_clipboard", enabled).apply()
                             }
                         }
                         SettingsGroup("强调色") {
                             Text(
-                                if (dynamicColor) "跟随壁纸配色中，关闭动态取色后可手动选择。"
-                                else "选择应用的强调色。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                if (dynamicColor) "已跟随壁纸配色，关闭动态取色后可手动选择"
+                                else "默认玫瑰粉",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                             FlowRowCompat {
-                                listOf(
-                                    Triple("蓝色（默认）", BilibiliPink, "蓝"),
-                                    Triple("海蓝", BilibiliBlue, "蓝"),
+                                val options = listOf(
+                                    Triple("玫瑰粉 · 默认", null, "默认"),
+                                    Triple("樱花粉", com.sxsbsxs.biliandyt.ui.theme.AccentSakura, "樱"),
+                                    Triple("珊瑚红", com.sxsbsxs.biliandyt.ui.theme.AccentCoral, "珊"),
+                                    Triple("琥珀橙", com.sxsbsxs.biliandyt.ui.theme.AccentAmber, "橙"),
+                                    Triple("森林绿", com.sxsbsxs.biliandyt.ui.theme.AccentForest, "绿"),
+                                    Triple("青绿", com.sxsbsxs.biliandyt.ui.theme.AccentTeal, "青"),
+                                    Triple("天空蓝", com.sxsbsxs.biliandyt.ui.theme.AccentSky, "蓝"),
                                     Triple("靛蓝", AccentIndigo, "靛"),
-                                    Triple("紫罗兰", Color(0xFF8B5CF6), "紫"),
-                                    Triple("青绿", Color(0xFF0F9D8A), "青"),
-                                    Triple("森林绿", Color(0xFF2E7D32), "绿"),
-                                    Triple("琥珀橙", Color(0xFFE68A00), "橙"),
-                                    Triple("珊瑚红", Color(0xFFE05252), "红")
-                                ).forEach { (label, color, short) ->
+                                    Triple("紫罗兰", com.sxsbsxs.biliandyt.ui.theme.AccentViolet, "紫")
+                                )
+                                options.forEach { (label, color, _) ->
+                                    val swatch = color ?: com.sxsbsxs.biliandyt.ui.theme.AccentRose
+                                    val isSelected = if (color == null) accent == null else accent == color
                                     FilterChip(
-                                        selected = accent == color || (accent == null && color == BilibiliPink),
+                                        selected = isSelected,
                                         onClick = { onAccentChange(color) },
                                         enabled = !dynamicColor,
+                                        shape = RoundedCornerShape(999.dp),
+                                        border = if (isSelected) androidx.compose.foundation.BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null,
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ),
                                         label = {
                                             Row(verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                                 Surface(
-                                                    modifier = Modifier.size(12.dp),
-                                                    shape = MaterialTheme.shapes.small,
-                                                    color = color
+                                                    modifier = Modifier.size(14.dp),
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = swatch
                                                 ) {}
                                                 Text(label)
                                             }
@@ -1373,7 +1345,7 @@ fun SettingsScreen(
                                 onValueChange = { extraDraft = it },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("下载附加自定义参数（Extra commands）") },
-                                supportingText = { Text("每次下载自动追加，如 --prefer-free-formats；禁止 -o/--exec 等危险参数") },
+                                supportingText = { Text("如 --prefer-free-formats，禁止 -o/--exec 等参数") },
                                 minLines = 2
                             )
                             Button(onClick = { saveSettings(youtubeSettings.copy(extraDownloadArgs = extraDraft.trim())) }, modifier = Modifier.fillMaxWidth()) {
@@ -1386,7 +1358,7 @@ fun SettingsScreen(
                                 AlertDialog(
                                     onDismissRequest = { confirmResetSettings = false },
                                     title = { Text("恢复默认设置？") },
-                                    text = { Text("所有下载、网络与媒体处理偏好将恢复为初始默认值；已保存的 Cookie 与账号不会被删除。") },
+                                    text = { Text("下载、网络与媒体偏好恢复默认，Cookie 与账号保留。") },
                                     confirmButton = {
                                         TextButton(onClick = {
                                             confirmResetSettings = false
@@ -1399,7 +1371,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("配置迁移与备份") {
                             Text(
-                                "支持导出和导入兼容的 JSON 设置备份。只迁移可识别的下载偏好；不会读取其他应用私有目录，设置文件也不包含账号 Cookie、登录令牌、PO Token 或带密码的代理凭证。系统授权的保存目录需在新设备重新选择。",
+                                "仅迁移下载偏好，不包含 Cookie、令牌或代理密码。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1418,7 +1390,7 @@ fun SettingsScreen(
                                                 SettingsGroup("高级解析") {
                             Text("播放器客户端", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "自动模式会依次尝试多个兼容客户端，并跳过缺少播放器地址的电视端配置。只有自动模式反复失败时，才建议手动切换。",
+                                "自动模式会依次尝试可用客户端。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1531,7 +1503,7 @@ fun SettingsScreen(
                         SettingsGroup("自动 PO Token（BotGuard WebView）") {
                             SettingsSwitchRow(
                                 "自动获取网页验证令牌",
-                                "解析器需要播放器或字幕验证令牌时，使用内置 WebView 完成网页验证，并通过仅监听 127.0.0.1 的临时服务返回 Token。不会把 Cookie 或 Token 写入命令日志。",
+                                "使用内置 WebView 完成网页验证，令牌仅用于当前任务。",
                                 youtubeSettings.autoPoTokenProvider
                             ) {
                                 saveSettings(youtubeSettings.copy(autoPoTokenProvider = it))
@@ -1546,7 +1518,7 @@ fun SettingsScreen(
                         if (developerOptionsExpanded) {
                         SettingsGroup("按网址匹配 Player Client / PO Token") {
                             Text(
-                                "可按视频网址选择不同 Player Client，并为该客户端附加 PO Token。URL 规则使用正则表达式；留空表示匹配所有视频。每行一个规则。",
+                                "按网址正则匹配 Player Client 与 PO Token，每行一条。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1723,7 +1695,7 @@ fun SettingsScreen(
                             var templateArguments by remember { mutableStateOf("") }
                             var templateError by remember { mutableStateOf<String?>(null) }
                             Text(
-                                "保存常用 yt-dlp 参数组合并选择一个作为默认模板。只允许安全的下载和媒体参数；不能修改命令执行、输出路径、Cookie、代理或插件目录。",
+                                "保存常用的安全下载参数组合，可设为默认模板。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1821,7 +1793,7 @@ fun SettingsScreen(
                                         label = { Text(label) })
                                 }
                             }
-                            Text("已内置网页验证 Provider：解析器会在需要时按视频 content binding 请求新 Token，并根据有效期重新生成。需要可用的 Android System WebView 和网络连接。",
+                            Text("使用内置网页验证按需生成 Token，需要 Android System WebView。。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1892,7 +1864,7 @@ fun SettingsScreen(
                         }
                         SettingsGroup("yt-dlp 组件") {
                             InfoRow("已安装 yt-dlp 版本", YtDlpRuntimeUpdater.currentVersion(context))
-                            InfoRow("更新方式", "默认随安装包提供；独立更新从官方 PyPI 获取版本和 SHA-256，wheel 优先清华 TUNA 镜像下载，失败回退官方文件源；校验通过后重启应用生效。")
+                            InfoRow("更新方式", "从官方 PyPI 获取更新并校验 SHA-256，重启后生效。")
                             OutlinedButton(enabled = !checkingYtDlpUpdate, onClick = {
                                 scope.launch {
                                     checkingYtDlpUpdate = true
@@ -1986,7 +1958,7 @@ fun SettingsScreen(
                 onDismissRequest = { if (!importingBackupCookies) pendingCookieBackup = null },
                 title = { Text("导入网站登录 Cookie？") },
                 text = {
-                    Text("该备份包含网站登录凭证。导入后会加密保存在本机，并启用为一个新的 Cookie 配置。不要导入来源不可信的备份。")
+                    Text("备份含登录凭证，导入后将加密保存在本机。")
                 },
                 confirmButton = {
                     TextButton(
@@ -2019,7 +1991,7 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { confirmDisableCertificateCheck = false },
                 title = { Text("确认跳过 HTTPS 证书校验？") },
-                text = { Text("这会使应用无法可靠验证服务器身份，可能暴露下载请求。仅在排查明确的证书问题时临时开启。") },
+                text = { Text("仅在排查证书问题时临时开启。") },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDisableCertificateCheck = false

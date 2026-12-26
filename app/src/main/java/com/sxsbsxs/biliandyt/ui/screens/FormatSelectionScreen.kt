@@ -314,32 +314,27 @@ fun FormatSelectionScreen(
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                     Spacer(Modifier.width(4.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("下载选项", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            when {
-                                searchQuery != null -> "搜索媒体并选择结果"
-                                links.size > 1 -> "检查多个来源并批量加入"
-                                biliCollectionUrl != null -> "选择列表中的媒体"
-                                else -> "确认媒体信息与输出格式"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        when {
+                            searchQuery != null -> "搜索结果"
+                            links.size > 1 -> "批量下载"
+                            biliCollectionUrl != null -> "选择合集条目"
+                            else -> "下载选项"
+                        },
+                        style = MaterialTheme.typography.titleLarge
+                    )
                 }
             }
         },
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                shadowElevation = 8.dp,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shadowElevation = 14.dp,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)
                 ) {
                     when {
                         playlist != null -> PrimaryButton(
@@ -426,16 +421,12 @@ fun FormatSelectionScreen(
             Surface(
                 Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (searchQuery != null) {
                         Text("媒体搜索", style = MaterialTheme.typography.titleMedium)
                         Text(searchQuery, style = MaterialTheme.typography.bodyLarge)
-                        Text("按关键词检索最多 25 个结果，可勾选后加入下载队列。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(if (links.size > 1) "批量来源" else "媒体来源", style = MaterialTheme.typography.titleMedium)
                         Text(links.size.toString() + " 条有效链接", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -481,7 +472,7 @@ fun FormatSelectionScreen(
                 item {
                     ProbeLoadingCard(
                         "正在逐条读取媒体信息",
-                        "已完成 ${batchResults.size} / ${batchYtDlpUrls.size} 个第三方来源；单条失败不会中断其他链接。"
+                        "已完成 ${batchResults.size} / ${batchYtDlpUrls.size} 条"
                     )
                 }
             }
@@ -511,7 +502,7 @@ fun FormatSelectionScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("媒体合集/列表", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "该类型需要单独打开原生合集解析，暂不混入批量视频队列。",
+                                "合集请单独打开解析。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -554,7 +545,7 @@ fun FormatSelectionScreen(
                 when {
                     probingPlaylist -> ProbeLoadingCard(
                         if (searchQuery != null) "正在搜索媒体" else "正在展开播放列表",
-                        if (searchQuery != null) "按关键词读取视频结果，不会开始下载。" else "只读取列表标题和视频条目，不会开始下载。"
+                        if (searchQuery != null) "正在读取结果…" else "正在读取列表…"
                     )
                     playlistError != null -> ProbeErrorCard(
                         if (searchQuery != null) "媒体搜索失败" else "播放列表解析失败",
@@ -581,7 +572,7 @@ fun FormatSelectionScreen(
                 }
                 item {
                     Text(
-                        "已读取 ${data.entries.count { !it.formatSelector.isNullOrBlank() }} 条视频的可用格式（单次最多预读 100 条）；其余条目会在下载时自动选择最佳格式。",
+                        "已预读 ${data.entries.count { !it.formatSelector.isNullOrBlank() }} 条格式",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -608,14 +599,14 @@ fun FormatSelectionScreen(
                     }
                 }
                 if (data.totalEntries > data.entries.size) {
-                    item { Text("列表共有 ${data.totalEntries} 条，此次最多展示前 ${data.entries.size} 条。请分批处理剩余条目。",
+                    item { Text("共 ${data.totalEntries} 条，当前展示前 ${data.entries.size} 条",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         } else if (biliCollectionUrl != null) {
             item {
                 when {
-                    probingBiliCollection -> ProbeLoadingCard("正在展开媒体列表", "读取列表条目，不会开始下载。")
+                    probingBiliCollection -> ProbeLoadingCard("正在展开媒体列表", "正在读取列表…")
                     biliCollectionError != null -> ProbeErrorCard("列表解析失败", biliCollectionError.orEmpty()) {
                         biliCollection = null
                         selectedBiliCollectionAids = emptySet()
@@ -645,7 +636,7 @@ fun FormatSelectionScreen(
                     }
                 }
                 if (data.totalEntries > data.entries.size) {
-                    item { Text("列表总数 ${data.totalEntries} 条，当前展开 ${data.entries.size} 条；可分批加入已展开的视频。",
+                    item { Text("共 ${data.totalEntries} 条，已展开 ${data.entries.size} 条",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
@@ -666,8 +657,7 @@ fun FormatSelectionScreen(
                     Surface(
                         Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("本次下载附加内容", style = MaterialTheme.typography.titleMedium)
@@ -725,7 +715,7 @@ fun FormatSelectionScreen(
         } else if (probeUrl != null || genericVideoUrl != null) {
             item {
                 when {
-                    probingVideo -> ProbeLoadingCard("正在读取媒体信息", "由 yt-dlp 识别站点、标题、格式、音轨和字幕，不会开始下载。")
+                    probingVideo -> ProbeLoadingCard("正在读取媒体信息", "正在识别媒体信息…")
                     probeError != null -> ProbeErrorCard("视频信息读取失败", probeError.orEmpty()) {
                         media = null
                         selectedSelector = null
@@ -855,25 +845,18 @@ fun FormatSelectionScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("画质与格式", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "自动模式会优先选择当前可用的最佳视频和音轨。也可以手动选择下方由源站返回的具体格式。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         Surface(
                             onClick = { selectedSelector = null },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
+                            shape = RoundedCornerShape(24.dp),
                             color = if (selectedSelector == null) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+                                MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                MaterialTheme.colorScheme.surfaceContainerLow
                             },
-                            border = BorderStroke(
-                                if (selectedSelector == null) 2.dp else 1.dp,
-                                if (selectedSelector == null) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            )
+                            border = if (selectedSelector == null) {
+                                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            } else null
                         ) {
                             Row(
                                 Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
@@ -887,7 +870,7 @@ fun FormatSelectionScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text("自动选择最佳画质", style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "让 yt-dlp 根据当前账号和视频可用资源自动匹配视频与音轨。",
+                                        "自动匹配最佳视频与音轨",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -964,7 +947,7 @@ fun FormatSelectionScreen(
                             }
                         } else {
                             Text(
-                                "本次没有返回可手动选择的格式，仍可使用上方的自动模式尝试下载。",
+                                "没有可选格式，可直接使用自动模式。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1008,8 +991,7 @@ private fun BiliMediaSummary(info: BiliMediaInfo) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column {
             if (!info.coverUrl.isNullOrBlank()) {
@@ -1040,7 +1022,7 @@ private fun BiliMediaSummary(info: BiliMediaInfo) {
 @Composable
 private fun BiliCollectionSummary(info: BiliCollectionInfo) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(info.title, style = MaterialTheme.typography.titleMedium)
             info.uploader?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -1058,8 +1040,7 @@ private fun BiliCollectionEntryRow(
 ) {
     Surface(onClick = { onCheckedChange(!checked) }, modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceContainerLow,) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = checked, onCheckedChange = onCheckedChange)
             Spacer(Modifier.width(8.dp))
@@ -1182,8 +1163,7 @@ private fun PlaylistSummary(playlist: YtDlpPlaylistInfo) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(playlist.title, style = MaterialTheme.typography.titleMedium)
@@ -1212,8 +1192,7 @@ private fun PlaylistEntryRow(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -1271,8 +1250,7 @@ private fun BatchYtDlpResultRow(
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             Modifier.padding(12.dp),
@@ -1311,8 +1289,7 @@ private fun BatchNativeLinkRow(
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             Modifier.padding(12.dp),
@@ -1334,8 +1311,7 @@ private fun YoutubeMediaSummary(media: MediaMetadata) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column {
             if (!media.thumbnailUrl.isNullOrBlank()) {
@@ -1383,8 +1359,8 @@ private fun MediaMetaTag(label: String) {
 private fun AdjustToggleChip(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Surface(
         shape = RoundedCornerShape(13.dp),
-        color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = if (checked) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        
         modifier = Modifier.padding(end = 7.dp, bottom = 7.dp).clickable { onChange(!checked) }
     ) {
         Row(
@@ -1411,8 +1387,8 @@ private fun AdjustActionChip(
 ) {
     Surface(
         shape = RoundedCornerShape(13.dp),
-        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        border = if (highlighted) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        
         modifier = Modifier.padding(end = 7.dp, bottom = 7.dp).clickable(onClick = onClick)
     ) {
         Row(
@@ -1441,7 +1417,7 @@ private fun CutRangeDialog(
         title = { Text("裁剪视频片段") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("使用 yt-dlp 下载指定时间段并在关键帧切割，无需下载完整视频。支持秒数、MM:SS 或 HH:MM:SS。",
+                Text("支持秒数、MM:SS 或 HH:MM:SS",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = start, onValueChange = { start = it; error = null },

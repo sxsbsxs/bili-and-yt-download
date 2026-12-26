@@ -11,8 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.*
@@ -118,67 +115,67 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "媒体下载器",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box {
+                        Surface(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.MoreVert,
+                                    contentDescription = "更多输入选项",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(if (quickDownload) "关闭快速下载" else "快速下载（跳过确认）") },
+                                onClick = { menuExpanded = false; onQuickDownloadChange(!quickDownload) }
+                            )
+                            if (url.isNotBlank()) DropdownMenuItem(
+                                text = { Text("清空输入") },
+                                onClick = { menuExpanded = false; onUrlChange("") }
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 InkPanel(Modifier.fillMaxWidth()) {
                     Column(
-                        Modifier.fillMaxWidth().animateContentSize().padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                        Modifier.fillMaxWidth().animateContentSize().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Download, contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(11.dp))
-                            Text(
-                                "媒体下载器",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Box {
-                                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(40.dp)) {
-                                    Icon(
-                                        Icons.Outlined.MoreVert,
-                                        contentDescription = "更多输入选项",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = menuExpanded,
-                                    onDismissRequest = { menuExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(if (quickDownload) "关闭快速下载" else "开启快速下载（跳过确认）") },
-                                        onClick = { menuExpanded = false; onQuickDownloadChange(!quickDownload) }
-                                    )
-                                    if (url.isNotBlank()) DropdownMenuItem(
-                                        text = { Text("清空输入") },
-                                        onClick = { menuExpanded = false; onUrlChange("") }
-                                    )
-                                }
-                            }
-                        }
-
                         OutlinedTextField(
                             value = url,
                             onValueChange = onUrlChange,
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("粘贴视频、音乐或分享文本…") },
+                            placeholder = { Text("粘贴链接或输入关键词") },
                             leadingIcon = {
                                 Icon(
                                     Icons.Outlined.Link, contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)
+                                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp)
                                 )
                             },
                             trailingIcon = {
@@ -194,19 +191,20 @@ fun HomeScreen(
                             minLines = 2,
                             maxLines = 5,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(22.dp),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                 cursorColor = MaterialTheme.colorScheme.primary,
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                unfocusedBorderColor = Color.Transparent,
+                                disabledBorderColor = Color.Transparent,
+                                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
                                 unfocusedLeadingIconColor = MaterialTheme.colorScheme.primary,
                                 focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,10 +217,10 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                                 Text(
                                     "已识别 ${links.size} 条链接",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -230,10 +228,10 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                                 Text(
-                                    "已识别 1 条链接 · ${if (singleIsBili) "哔哩哔哩" else hostOf(singleLink)}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    "已识别 · ${if (singleIsBili) "哔哩哔哩" else hostOf(singleLink)}",
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -250,25 +248,24 @@ fun HomeScreen(
                             clipboardUrl?.let { detected ->
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(start = 13.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Icon(
                                             Icons.Outlined.ContentPaste,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(19.dp),
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                             Text(
                                                 "剪贴板中有链接",
-                                                style = MaterialTheme.typography.labelLarge,
+                                                style = MaterialTheme.typography.titleSmall,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
@@ -280,7 +277,7 @@ fun HomeScreen(
                                             )
                                         }
                                         TextButton(onClick = { onUrlChange(detected) }) {
-                                            Text("填入", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                                            Text("填入", style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                 }
@@ -290,9 +287,8 @@ fun HomeScreen(
                         if (singleLink != null) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest
                             ) {
                                 Column(
                                     Modifier.padding(12.dp),
@@ -300,17 +296,17 @@ fun HomeScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         MediaThumbnail(
                                             coverUrl = matchedTask?.coverUrl,
                                             title = matchedTask?.title ?: singleLink,
-                                            size = Modifier.size(72.dp, 50.dp)
+                                            size = Modifier.size(78.dp, 54.dp)
                                         )
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(
                                                 matchedTask?.title?.takeIf { it.isNotBlank() }
-                                                    ?: if (singleIsBili) "哔哩哔哩链接" else "已识别媒体链接",
+                                                    ?: if (singleIsBili) "哔哩哔哩视频" else "媒体链接",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 2,
@@ -371,10 +367,10 @@ fun HomeScreen(
                         }
 
                         InkActionButton(
-                            text = if (links.isNotEmpty()) "解析链接并选择格式" else "搜索并解析",
+                            text = if (links.isNotEmpty()) "解析下载" else "搜索并解析",
                             onClick = onAdd,
                             enabled = url.isNotBlank(),
-                            icon = Icons.Outlined.Search,
+                            icon = Icons.Outlined.Download,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -393,11 +389,10 @@ fun HomeScreen(
                                 Surface(
                                     onClick = { onUrlChange(query) },
                                     shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow
                                 ) {
                                     Row(
-                                        Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
@@ -405,7 +400,7 @@ fun HomeScreen(
                                             Icons.Outlined.Schedule,
                                             contentDescription = null,
                                             modifier = Modifier.size(15.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                         Text(
                                             query,
@@ -425,7 +420,7 @@ fun HomeScreen(
                 item {
                     EditorialSectionHeader(
                         title = "最近任务",
-                        actionText = "全部记录",
+                        actionText = "全部",
                         onAction = onShowDownloads
                     )
                 }
@@ -454,14 +449,14 @@ private fun MediaThumbnail(
         AsyncImage(
             model = coverUrl,
             contentDescription = title,
-            modifier = size.clip(RoundedCornerShape(13.dp))
+            modifier = size.clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentScale = ContentScale.Crop
         )
     } else {
         Box(
             modifier = size
-                .clip(RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
@@ -480,14 +475,13 @@ private fun RecentMediaCard(task: DownloadTask, onClick: () -> Unit) {
     val statusColor = recentStatusColor(task.status)
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(232.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.width(236.dp),
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = 1.dp
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(122.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth().height(124.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 if (!task.coverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = task.coverUrl,
@@ -507,7 +501,7 @@ private fun RecentMediaCard(task: DownloadTask, onClick: () -> Unit) {
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
                     shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFF0D1117).copy(alpha = 0.82f),
+                    color = Color(0xCC1F1A1C),
                     contentColor = Color.White
                 ) {
                     Row(
@@ -515,7 +509,7 @@ private fun RecentMediaCard(task: DownloadTask, onClick: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(statusColor))
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor))
                         Text(
                             recentStatusText(task),
                             style = MaterialTheme.typography.labelSmall,
@@ -525,7 +519,7 @@ private fun RecentMediaCard(task: DownloadTask, onClick: () -> Unit) {
                 }
             }
             Column(
-                Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
+                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
@@ -553,12 +547,12 @@ private fun RecentMediaCard(task: DownloadTask, onClick: () -> Unit) {
 private fun recentStatusText(task: DownloadTask): String = when (task.status) {
     DownloadStatus.COMPLETED -> "已完成"
     DownloadStatus.DOWNLOADING -> "${task.progress.toInt()}%"
-    DownloadStatus.MERGING -> "正在封装 ${task.progress.toInt()}%"
-    DownloadStatus.FETCHING_INFO -> "正在解析"
+    DownloadStatus.MERGING -> "封装 ${task.progress.toInt()}%"
+    DownloadStatus.FETCHING_INFO -> "解析中"
     DownloadStatus.QUEUED -> "队列中"
-    DownloadStatus.PENDING, DownloadStatus.READY -> "等待开始"
+    DownloadStatus.PENDING, DownloadStatus.READY -> "等待中"
     DownloadStatus.PAUSED -> "已暂停"
-    DownloadStatus.FAILED -> "下载失败"
+    DownloadStatus.FAILED -> "失败"
     DownloadStatus.CANCELLED -> "已取消"
 }
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -637,6 +638,9 @@ private fun AppContent(
         }
     }
 
+    // Read the live navigation-bar inset at the root (before any Scaffold consumes
+    // insets) so the dock always clears gesture pills and three-button bars.
+    val rootNavInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -645,12 +649,13 @@ private fun AppContent(
                 StudioBottomDock(
                     selectedTab = selectedTab,
                     pending = pending,
+                    bottomInset = rootNavInset,
                     onSelect = { selectedTab = it }
                 )
             }
         }
     ) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets)) {
+        Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
             fun finishOnboarding() {
                 context.getSharedPreferences("app_onboarding", android.content.Context.MODE_PRIVATE)
                     .edit().putBoolean("completed", true).apply()
@@ -1232,26 +1237,29 @@ private fun AppContent(
 }
 
 private fun String?.toAccentColor(): Color? = when (this) {
+    "sakura" -> com.sxsbsxs.biliandyt.ui.theme.AccentSakura
+    "coral" -> com.sxsbsxs.biliandyt.ui.theme.AccentCoral
+    "amber" -> com.sxsbsxs.biliandyt.ui.theme.AccentAmber
+    "forest" -> com.sxsbsxs.biliandyt.ui.theme.AccentForest
+    "teal" -> com.sxsbsxs.biliandyt.ui.theme.AccentTeal
+    "sky" -> com.sxsbsxs.biliandyt.ui.theme.AccentSky
+    "indigo" -> AccentIndigo
+    "violet" -> com.sxsbsxs.biliandyt.ui.theme.AccentViolet
+    // Legacy preference keys kept readable after the palette unification.
     "bilibili-pink" -> BilibiliPink
     "bilibili-blue" -> BilibiliBlue
-    "indigo" -> AccentIndigo
-    "violet" -> Color(0xFF8B5CF6)
-    "teal" -> Color(0xFF0F9D8A)
-    "forest" -> Color(0xFF2E7D32)
-    "amber" -> Color(0xFFE68A00)
-    "coral" -> Color(0xFFE05252)
     else -> null
 }
 
 private fun Color?.toAccentKey(): String? = when (this) {
-    BilibiliPink -> "bilibili-pink"
-    BilibiliBlue -> "bilibili-blue"
+    com.sxsbsxs.biliandyt.ui.theme.AccentSakura -> "sakura"
+    com.sxsbsxs.biliandyt.ui.theme.AccentCoral -> "coral"
+    com.sxsbsxs.biliandyt.ui.theme.AccentAmber -> "amber"
+    com.sxsbsxs.biliandyt.ui.theme.AccentForest -> "forest"
+    com.sxsbsxs.biliandyt.ui.theme.AccentTeal -> "teal"
+    com.sxsbsxs.biliandyt.ui.theme.AccentSky -> "sky"
     AccentIndigo -> "indigo"
-    Color(0xFF8B5CF6) -> "violet"
-    Color(0xFF0F9D8A) -> "teal"
-    Color(0xFF2E7D32) -> "forest"
-    Color(0xFFE68A00) -> "amber"
-    Color(0xFFE05252) -> "coral"
+    com.sxsbsxs.biliandyt.ui.theme.AccentViolet -> "violet"
     else -> null
 }
 
@@ -1415,30 +1423,28 @@ private fun isNewerAppVersion(candidate: String, current: String): Boolean {
 private fun StudioBottomDock(
     selectedTab: MainTab,
     pending: Int,
+    bottomInset: Dp,
     onSelect: (MainTab) -> Unit
 ) {
+    // Lift the dock above the system navigation bar (gesture pill or three-button
+    // bar) and add an extra breathing gap so it is never covered.
+    val dockBottom = bottomInset + 12.dp
     Surface(
-        modifier = Modifier.fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 16.dp
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 18.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
-            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, top = 10.dp)
+                .padding(bottom = dockBottom),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(MainTab.HOME, MainTab.DOWNLOADS, MainTab.MORE).forEach { tab ->
                 val selected = selectedTab == tab ||
                     (tab == MainTab.DOWNLOADS && selectedTab == MainTab.QUEUE)
-                val width by animateDpAsState(
-                    targetValue = if (selected) 128.dp else 56.dp,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
-                    label = "dock-tab-width"
-                )
                 val container by animateColorAsState(
                     targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                     label = "dock-tab-color"
@@ -1447,15 +1453,15 @@ private fun StudioBottomDock(
                 else MaterialTheme.colorScheme.onSurfaceVariant
                 Surface(
                     onClick = { onSelect(tab) },
-                    modifier = Modifier.padding(horizontal = 3.dp).width(width).height(52.dp),
-                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = container,
                     contentColor = content
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = if (selected) Arrangement.Center else Arrangement.Center
+                        horizontalArrangement = Arrangement.Center
                     ) {
                         if (tab == MainTab.DOWNLOADS && pending > 0) {
                             BadgedBox(
@@ -1468,7 +1474,7 @@ private fun StudioBottomDock(
                                 Icon(
                                     tab.icon,
                                     contentDescription = tab.label,
-                                    modifier = Modifier.size(21.dp),
+                                    modifier = Modifier.size(22.dp),
                                     tint = content
                                 )
                             }
@@ -1476,7 +1482,7 @@ private fun StudioBottomDock(
                             Icon(
                                 tab.icon,
                                 contentDescription = tab.label,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(22.dp),
                                 tint = content
                             )
                         }
@@ -1484,7 +1490,7 @@ private fun StudioBottomDock(
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 tab.label,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = content
                             )
                         }
