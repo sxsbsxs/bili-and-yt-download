@@ -14,7 +14,9 @@ import com.sxsbsxs.biliandyt.security.BiliQrLoginService
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
@@ -632,39 +634,45 @@ private fun AppContent(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (subPage == SubPage.NONE) {
-                NavigationBar(
-                    modifier = Modifier.heightIn(min = 76.dp),
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+                    shadowElevation = 10.dp
                 ) {
-                    listOf(MainTab.HOME, MainTab.DOWNLOADS, MainTab.MORE).forEach { tab ->
-                        NavigationBarItem(
-                            selected = selectedTab == tab || (tab == MainTab.DOWNLOADS && selectedTab == MainTab.QUEUE),
-                            onClick = { selectedTab = tab },
-                            icon = {
-                                if (tab == MainTab.DOWNLOADS && pending > 0) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge {
-                                                Text(pending.coerceAtMost(99).toString())
+                    NavigationBar(
+                        modifier = Modifier.heightIn(min = 68.dp),
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp
+                    ) {
+                        listOf(MainTab.HOME, MainTab.DOWNLOADS, MainTab.MORE).forEach { tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == tab || (tab == MainTab.DOWNLOADS && selectedTab == MainTab.QUEUE),
+                                onClick = { selectedTab = tab },
+                                icon = {
+                                    if (tab == MainTab.DOWNLOADS && pending > 0) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge { Text(pending.coerceAtMost(99).toString()) }
                                             }
+                                        ) {
+                                            Icon(tab.icon, contentDescription = tab.label)
                                         }
-                                    ) {
+                                    } else {
                                         Icon(tab.icon, contentDescription = tab.label)
                                     }
-                                } else {
-                                    Icon(tab.icon, contentDescription = tab.label)
-                                }
-                            },
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }

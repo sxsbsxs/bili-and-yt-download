@@ -211,13 +211,13 @@ fun QrLoginHubScreen(
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = androidx.compose.ui.graphics.Color(0xFF1E88E5)
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Icon(
                     Icons.Outlined.OpenInNew,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = androidx.compose.ui.graphics.Color(0xFF1E88E5)
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
             Spacer(Modifier.weight(1f))

@@ -211,11 +211,11 @@ fun BiliQrLoginScreen(
                     }.padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("跳转二维码登录", color = Color(0xFF1E88E5),
+                    Text("跳转二维码登录", color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
                     Spacer(Modifier.width(6.dp))
                     Icon(Icons.Outlined.OpenInNew, contentDescription = null,
-                        modifier = Modifier.size(16.dp), tint = Color(0xFF1E88E5))
+                        modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 }
                 Text("本机装有哔哩哔哩客户端时直接拉起登录确认页，无需另一台设备扫码",
                     style = MaterialTheme.typography.bodySmall,

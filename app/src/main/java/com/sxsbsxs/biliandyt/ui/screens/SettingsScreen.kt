@@ -232,7 +232,7 @@ fun SettingsScreen(
             IconButton(onClick = { leaveOrUp() }) {
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
             }
-            Text(page?.title ?: "设置", fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+            Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (page == null) {
                 IconButton(onClick = {
                     searchExpanded = !searchExpanded
@@ -260,12 +260,12 @@ fun SettingsScreen(
                         trailingIcon = {
                             if (searchQuery.isNotBlank()) TextButton(onClick = { searchQuery = "" }) { Text("清除") }
                         },
-                        shape = RoundedCornerShape(26.dp),
+                        shape = MaterialTheme.shapes.large,
                         colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f),
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .6f)
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
                 }
@@ -310,7 +310,7 @@ fun SettingsScreen(
                             Text(
                                 "跳转二维码登录",
                                 modifier = Modifier.clickable(onClick = onBiliLogin).padding(horizontal = 8.dp, vertical = 6.dp),
-                                color = Color(0xFF1E88E5),
+                                color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                                 )

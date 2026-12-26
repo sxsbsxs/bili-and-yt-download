@@ -167,7 +167,8 @@ fun DownloadsScreen(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(if (selectionMode) "已选 ${selectedIds.size} 项" else "下载任务",
-                            style = MaterialTheme.typography.headlineMedium)
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.SemiBold)
                         Text(
                             if (selectionMode) "点按卡片可继续选择，或使用底部批量操作。"
                             else "${tasks.size} 个任务 · ${completed.size} 个已完成 · ${failed.size} 个失败 · ${cancelled.size} 个已取消",
@@ -203,6 +204,8 @@ fun DownloadsScreen(
                     },
                     shape = MaterialTheme.shapes.large,
                     colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedContainerColor = MaterialTheme.colorScheme.surface
                     )
@@ -220,7 +223,7 @@ fun DownloadsScreen(
                         }
                         FilterChip(
                             selected = section == tab, onClick = { section = tab },
-                            label = { Text("${tab.label} $count") }, shape = MaterialTheme.shapes.large
+                            label = { Text("${tab.label} $count") }, shape = MaterialTheme.shapes.medium
                         )
                     }
                 }

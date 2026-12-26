@@ -65,8 +65,8 @@ object YtDlpFfmpegRuntime {
                 .redirectErrorStream(true)
                 .start()
             val text = process.inputStream.bufferedReader().use { reader -> reader.readText() }
-            if (!process.waitFor(VERIFY_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
+            if (!process.awaitExitCompat(VERIFY_TIMEOUT_SECONDS)) {
+                process.destroyCompat(force = true)
                 throw IllegalStateException("执行超时")
             }
             if (process.exitValue() != 0) {

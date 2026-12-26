@@ -153,7 +153,7 @@ fun TerminalScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Text("终端", fontSize = 24.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+            Text("终端", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }
         Text(statusText + " · 输入链接与参数后在内置 yt-dlp 引擎执行", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
@@ -161,7 +161,7 @@ fun TerminalScreen(onBack: () -> Unit) {
         // Full-bleed console first (06.png Terminal layout).
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f)
-                .background(Color(0xFF151618), RoundedCornerShape(6.dp))
+                .background(Color(0xFF11161C), MaterialTheme.shapes.large)
                 .padding(horizontal = 10.dp, vertical = 8.dp)
         ) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -200,14 +200,14 @@ fun TerminalScreen(onBack: () -> Unit) {
                 Button(
                     onClick = { runningFuture?.cancel(true); statusText = "正在停止…" },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.height(56.dp)
                 ) { Text("停止") }
             } else {
                 Button(
                     onClick = { showInputDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF185A9D), contentColor = Color.White),
-                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.height(56.dp),
                     contentPadding = PaddingValues(horizontal = 22.dp)
                 ) {

@@ -75,7 +75,7 @@ fun CookiesScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回") }
-            Text("Cookies", fontSize = 26.sp, fontWeight = FontWeight.Normal, modifier = Modifier.weight(1f))
+            Text("Cookies", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = "Cookie 菜单")
@@ -198,7 +198,7 @@ private fun NewCookieSheetContent(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("新建 Cookie 配置", fontSize = 20.sp)
+        Text("新建 Cookie 配置", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("名称（如：抖音主号）") }, singleLine = true)
         OutlinedTextField(value = sourceUrl, onValueChange = { sourceUrl = it }, modifier = Modifier.fillMaxWidth(),

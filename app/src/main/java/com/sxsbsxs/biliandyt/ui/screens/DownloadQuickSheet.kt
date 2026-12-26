@@ -1,6 +1,7 @@
 package com.sxsbsxs.biliandyt.ui.screens
 
 import android.os.StatFs
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -229,10 +230,14 @@ fun DownloadQuickSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header: 22sp title + 12sp subtitle on left; schedule icon + Download button on right.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,10 +250,9 @@ fun DownloadQuickSheet(
                             probing -> "正在获取数据…"
                             else -> "下载"
                         },
-                        fontSize = 22.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 26.sp
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = scheduleLabel?.let { "定时：$it" }
@@ -295,9 +299,20 @@ fun DownloadQuickSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                TabRow(selectedTabIndex = selectedTab.coerceIn(0, tabs.lastIndex)) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(title) })
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        tabs.forEachIndexed { index, title ->
+                            SheetSegmentedTab(
+                                label = title,
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
@@ -438,8 +453,14 @@ fun DownloadQuickSheet(
                             Text("剩余可用空间：$it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp))
                         }
-                        TextButton(onClick = { onOpenAdvanced(input) }) {
-                            Text("分P / 更多封装与后期设置 →", fontSize = 13.sp)
+                        OutlinedButton(
+                            onClick = { onOpenAdvanced(input) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text("分P / 更多封装与后期设置", style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.width(6.dp))
+                            Text("→")
                         }
                     }
                 }
@@ -498,6 +519,34 @@ fun DownloadQuickSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SheetSegmentedTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent,
+        label = "sheet-tab-container"
+    )
+    val content by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "sheet-tab-content"
+    )
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(44.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = container,
+        shadowElevation = if (selected) 1.dp else 0.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = content)
         }
     }
 }
