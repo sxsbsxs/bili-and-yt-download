@@ -38,11 +38,6 @@ import com.sxsbsxs.biliandyt.ui.components.InkPanel
 import com.sxsbsxs.biliandyt.ui.components.MetricNumber
 import com.sxsbsxs.biliandyt.ui.components.StudioEyebrow
 import com.sxsbsxs.biliandyt.ui.theme.EditorialEyebrowStyle
-import com.sxsbsxs.biliandyt.ui.theme.Ink
-import com.sxsbsxs.biliandyt.ui.theme.InkBlue
-import com.sxsbsxs.biliandyt.ui.theme.InkLine
-import com.sxsbsxs.biliandyt.ui.theme.InkMuted
-import com.sxsbsxs.biliandyt.ui.theme.InkText
 
 @Composable
 fun MoreScreen(
@@ -239,45 +234,34 @@ private fun MoreHeaderCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                        .background(InkText.copy(alpha = 0.09f)),
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Outlined.Download, contentDescription = null,
-                        tint = InkText, modifier = Modifier.size(19.dp)
+                        tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp)
                     )
                 }
                 Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("媒体下载器", style = MaterialTheme.typography.titleMedium, color = InkText)
-                    Text("PRIVATE MEDIA STUDIO", style = EditorialEyebrowStyle, color = InkMuted)
-                }
+                Text(
+                    "媒体下载器",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = InkText.copy(alpha = 0.07f),
-                    border = BorderStroke(1.dp, InkLine)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
                         "v$versionName",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = InkText,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
                 }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "掌控每一次\n下载与归档。",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = InkText
-                )
-                Text(
-                    "本地处理 · 无广告 · 无遥测",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkMuted
-                )
             }
 
             Row(
@@ -320,14 +304,14 @@ private fun HeaderMetric(
         modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(value, style = MaterialTheme.typography.headlineMedium, color = InkText)
-        Text(label, style = EditorialEyebrowStyle, color = InkMuted)
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = EditorialEyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun HeaderMetricDivider() {
-    Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(38.dp).background(InkLine))
+    Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(38.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
 @Composable

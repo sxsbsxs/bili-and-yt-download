@@ -1418,10 +1418,12 @@ private fun StudioBottomDock(
     onSelect: (MainTab) -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 16.dp
     ) {
         Row(
@@ -1438,10 +1440,10 @@ private fun StudioBottomDock(
                     label = "dock-tab-width"
                 )
                 val container by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                     label = "dock-tab-color"
                 )
-                val content = if (selected) MaterialTheme.colorScheme.surface
+                val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                 else MaterialTheme.colorScheme.onSurfaceVariant
                 Surface(
                     onClick = { onSelect(tab) },

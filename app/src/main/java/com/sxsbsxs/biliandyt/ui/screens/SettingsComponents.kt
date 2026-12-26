@@ -26,11 +26,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.ui.components.InkPanel
-import com.sxsbsxs.biliandyt.ui.components.StudioEyebrow
-import com.sxsbsxs.biliandyt.ui.theme.InkBlue
-import com.sxsbsxs.biliandyt.ui.theme.InkLine
-import com.sxsbsxs.biliandyt.ui.theme.InkMuted
-import com.sxsbsxs.biliandyt.ui.theme.InkText
 
 internal enum class SettingsPage(val title: String, val subtitle: String, val icon: ImageVector) {
     APPEARANCE("外观与常规", "主题模式、动态取色与强调色", Icons.Outlined.Palette),
@@ -123,26 +118,13 @@ internal fun SettingsHeroCard(
             Modifier.fillMaxWidth().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioEyebrow("ACTIVE PROFILE", color = InkBlue)
-                Text(
-                    "按你的方式，\n整理每一次下载。",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = InkText
-                )
-            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ProfileStat("默认画质", defaultQuality, Modifier.weight(1f))
-                Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(36.dp).background(InkLine))
+                Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outlineVariant))
                 ProfileStat("外观", themeLabel, Modifier.weight(1f))
-                Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(36.dp).background(InkLine))
+                Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outlineVariant))
                 ProfileStat("已配置账号", "${accountCount} / 2", Modifier.weight(1f))
             }
-            Text(
-                "${if (dynamicColor) "跟随壁纸动态取色" else "固定编辑色板"} · $taskCount 条任务记录 · 所有设置保存在本机",
-                style = MaterialTheme.typography.labelSmall,
-                color = InkMuted
-            )
         }
     }
 }
@@ -150,8 +132,8 @@ internal fun SettingsHeroCard(
 @Composable
 private fun ProfileStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(value, style = MaterialTheme.typography.titleMedium, color = InkText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = InkMuted, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

@@ -17,26 +17,17 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.ui.components.InkPanel
 import com.sxsbsxs.biliandyt.ui.components.InkQuietButton
-import com.sxsbsxs.biliandyt.ui.components.StudioEyebrow
 import com.sxsbsxs.biliandyt.ui.theme.AppThemeMode
 import com.sxsbsxs.biliandyt.ui.theme.EditorialEyebrowStyle
-import com.sxsbsxs.biliandyt.ui.theme.InkBlue
-import com.sxsbsxs.biliandyt.ui.theme.InkLine
-import com.sxsbsxs.biliandyt.ui.theme.InkMuted
-import com.sxsbsxs.biliandyt.ui.theme.InkRaised
-import com.sxsbsxs.biliandyt.ui.theme.InkText
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -72,10 +63,7 @@ fun OnboardingScreen(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("媒体下载器", style = MaterialTheme.typography.titleSmall)
-                    Text("PRIVATE MEDIA STUDIO", style = EditorialEyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                Text("媒体下载器", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "0${pagerState.currentPage + 1} / 03",
                     style = EditorialEyebrowStyle,
@@ -176,22 +164,16 @@ private fun WelcomePage() {
             Modifier.fillMaxWidth().padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            StudioEyebrow("01 · INTAKE", color = InkBlue)
             Text(
                 "把喜欢的内容，\n留在本地。",
                 style = MaterialTheme.typography.displaySmall,
-                color = InkText
-            )
-            Text(
-                "粘贴链接、分享文本或整段播放列表，解析后可自由选择画质、音轨与封装。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = InkMuted
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = InkRaised.copy(alpha = 0.72f),
-                border = BorderStroke(1.dp, InkLine)
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FormatSlip("4K", "2160P · H.264 / HEVC", "VIDEO")
@@ -201,65 +183,28 @@ private fun WelcomePage() {
             }
         }
     }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        StudioFeature(
-            number = "01",
-            title = "一次解析，多种输出",
-            detail = "视频、仅音频、具体码率与封装容器随心切换。"
-        )
-        StudioFeature(
-            number = "02",
-            title = "批量与自动追更",
-            detail = "播放列表入队、定时开始，失败自动重试。"
-        )
-        StudioFeature(
-            number = "03",
-            title = "独立引擎，本机处理",
-            detail = "原生 Bilibili 解析 + 通用 yt-dlp 引擎。"
-        )
-    }
 }
 
 @Composable
 private fun FormatSlip(badge: String, note: String, tag: String) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF080C12).copy(alpha = 0.72f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Box(
-            Modifier.size(34.dp).clip(CircleShape).background(InkText.copy(alpha = 0.1f)),
+            Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Outlined.Check, contentDescription = null, tint = InkBlue, modifier = Modifier.size(16.dp))
+            Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(badge, style = MaterialTheme.typography.titleSmall, color = InkText)
-            Text(note, style = MaterialTheme.typography.labelSmall, color = InkMuted)
+            Text(badge, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(tag, style = EditorialEyebrowStyle, color = InkMuted)
-    }
-}
-
-@Composable
-private fun StudioFeature(number: String, title: String, detail: String) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(
-            number,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.width(28.dp)
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(tag, style = EditorialEyebrowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -273,13 +218,7 @@ private fun PreferencesPage(
     onThemeChange: (AppThemeMode) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        StudioEyebrow("02 · TASTE")
         Text("按你的习惯\n输出。", style = MaterialTheme.typography.displaySmall)
-        Text(
-            "先选一个最常用的偏好，之后随时可在设置中修改。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 
     Surface(
@@ -338,28 +277,6 @@ private fun PreferencesPage(
             }
         }
     }
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                Icons.Outlined.Search, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                "设置支持全文搜索：画质、字幕、代理、PO Token 都能快速找到。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
 
 @Composable
@@ -385,22 +302,11 @@ private fun AccountPage(onBiliLogin: () -> Unit) {
             Modifier.fillMaxWidth().padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            StudioEyebrow("03 · ACCOUNT", color = InkBlue)
             Text(
-                "解锁更高画质\n与会员内容。",
+                "解锁更高画质与会员内容。",
                 style = MaterialTheme.typography.displaySmall,
-                color = InkText
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                "登录后可使用平台的会员清晰度，并导入网页 Cookie 通过部分访问验证。所有凭证仅加密保存在本机。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = InkMuted
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                InkBenefit("更高画质与会员清晰度")
-                InkBenefit("网页 Cookie 在设备内加密保存")
-                InkBenefit("随时退出并清除全部凭证")
-            }
             InkQuietButton(
                 text = "前往扫码登录中心",
                 onClick = onBiliLogin,
@@ -419,26 +325,10 @@ private fun AccountPage(onBiliLogin: () -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("尊重创作者与平台规则", style = MaterialTheme.typography.titleSmall)
             Text(
-                "请仅下载你有权保存的内容，并遵守来源网站的服务条款。应用不包含广告、统计或遥测。",
+                "请仅下载你有权保存的内容。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
-}
-
-@Composable
-private fun InkBenefit(text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            Modifier.size(22.dp).clip(CircleShape).background(InkText.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Outlined.Check, contentDescription = null, tint = InkBlue, modifier = Modifier.size(13.dp))
-        }
-        Text(text, style = MaterialTheme.typography.bodySmall, color = InkText)
     }
 }

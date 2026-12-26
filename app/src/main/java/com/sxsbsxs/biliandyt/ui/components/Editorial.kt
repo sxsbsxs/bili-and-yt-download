@@ -25,13 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sxsbsxs.biliandyt.ui.theme.EditorialEyebrowStyle
-import com.sxsbsxs.biliandyt.ui.theme.Ink
-import com.sxsbsxs.biliandyt.ui.theme.InkBlue
-import com.sxsbsxs.biliandyt.ui.theme.InkBlueDeep
-import com.sxsbsxs.biliandyt.ui.theme.InkLine
-import com.sxsbsxs.biliandyt.ui.theme.InkMuted
-import com.sxsbsxs.biliandyt.ui.theme.InkRaised
-import com.sxsbsxs.biliandyt.ui.theme.InkText
 
 @Composable
 fun StudioEyebrow(
@@ -56,21 +49,22 @@ fun InkPanel(
     shape: RoundedCornerShape = RoundedCornerShape(30.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .clip(shape)
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF1B2432), Ink, Ink)
+                    listOf(colors.surfaceContainerHigh, colors.surface, colors.surface)
                 )
             )
-            .border(1.dp, InkLine.copy(alpha = 0.9f), shape)
+            .border(1.dp, colors.outlineVariant, shape)
     ) {
-        // Soft blue pin-light in the upper-right corner: a quiet bit of polish.
+        // Soft accent glow in the upper-right corner, tuned to the active theme.
         Box(
             Modifier.matchParentSize().background(
                 Brush.radialGradient(
-                    colors = listOf(InkBlueDeep.copy(alpha = 0.24f), Color.Transparent),
+                    colors = listOf(colors.primary.copy(alpha = 0.08f), Color.Transparent),
                     radius = 560f
                 )
             )
@@ -113,13 +107,16 @@ fun InkActionButton(
     loading: Boolean = false,
     icon: ImageVector? = null
 ) {
+    val content = MaterialTheme.colorScheme.onPrimary
+    val container = if (enabled) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
     Surface(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier.height(56.dp),
         shape = RoundedCornerShape(18.dp),
-        color = if (enabled) InkText else InkText.copy(alpha = 0.32f),
-        contentColor = Ink
+        color = container,
+        contentColor = content
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp),
@@ -127,25 +124,26 @@ fun InkActionButton(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (loading) {
-                CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Ink)
+                CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = content)
             } else if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = Ink)
+                Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = content)
             }
             Text(
                 if (loading) "处理中…" else text,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = content
             )
             Box(
-                Modifier.size(38.dp).clip(CircleShape).background(Ink.copy(alpha = 0.08f)),
+                Modifier.size(38.dp).clip(CircleShape).background(content.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowForward,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = if (enabled) Ink else Ink.copy(alpha = 0.45f)
+                    tint = content
                 )
             }
         }
@@ -160,27 +158,29 @@ fun InkQuietButton(
     enabled: Boolean = true,
     icon: ImageVector? = null
 ) {
+    val content = if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val accent = if (enabled) MaterialTheme.colorScheme.primary
+    else MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
     Surface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(15.dp),
-        color = InkRaised.copy(alpha = 0.7f),
-        contentColor = InkText,
-        border = BorderStroke(1.dp, InkLine)
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = content,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            // Icon and label sit close together, centered inside the quiet control.
-            if (icon != null) Spacer(Modifier.width(0.dp))
             if (icon != null) {
-                Icon(icon, null, modifier = Modifier.size(17.dp), tint = InkBlue)
+                Icon(icon, null, modifier = Modifier.size(17.dp), tint = accent)
                 Spacer(Modifier.width(7.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge, color = InkText)
+            Text(text, style = MaterialTheme.typography.labelLarge, color = content)
         }
     }
 }
@@ -234,17 +234,17 @@ fun IconTile(
 }
 
 @Composable
-fun MetricNumber(value: String, label: String, modifier: Modifier = Modifier, color: Color = InkText) {
+fun MetricNumber(value: String, label: String, modifier: Modifier = Modifier, color: Color? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             value,
             style = MaterialTheme.typography.headlineMedium,
-            color = color
+            color = color ?: MaterialTheme.colorScheme.onSurface
         )
         Text(
             label,
             style = EditorialEyebrowStyle,
-            color = if (color == InkText) InkMuted else MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

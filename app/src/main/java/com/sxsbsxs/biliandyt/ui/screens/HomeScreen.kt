@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.*
@@ -37,12 +36,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,14 +52,6 @@ import com.sxsbsxs.biliandyt.ui.components.EditorialSectionHeader
 import com.sxsbsxs.biliandyt.ui.components.InkActionButton
 import com.sxsbsxs.biliandyt.ui.components.InkPanel
 import com.sxsbsxs.biliandyt.ui.components.InkQuietButton
-import com.sxsbsxs.biliandyt.ui.components.StudioEyebrow
-import com.sxsbsxs.biliandyt.ui.theme.EditorialEyebrowStyle
-import com.sxsbsxs.biliandyt.ui.theme.Ink
-import com.sxsbsxs.biliandyt.ui.theme.InkBlue
-import com.sxsbsxs.biliandyt.ui.theme.InkLine
-import com.sxsbsxs.biliandyt.ui.theme.InkMuted
-import com.sxsbsxs.biliandyt.ui.theme.InkRaised
-import com.sxsbsxs.biliandyt.ui.theme.InkText
 import com.sxsbsxs.biliandyt.ui.theme.LocalDownloadColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -126,17 +115,7 @@ fun HomeScreen(
         singleLink?.let { link -> recentTasks.firstOrNull { it.sourceUrl == link || it.normalizedUrl == link } }
     }
 
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                    MaterialTheme.colorScheme.background,
-                    MaterialTheme.colorScheme.background
-                )
-            )
-        )
-    ) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 32.dp),
@@ -151,54 +130,28 @@ fun HomeScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(InkText.copy(alpha = 0.09f))
-                                    .border(1.dp, InkLine, RoundedCornerShape(12.dp)),
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Outlined.Download, contentDescription = null,
-                                    tint = InkText, modifier = Modifier.size(19.dp)
+                                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp)
                                 )
                             }
                             Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    "媒体下载器",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = InkText
-                                )
-                                Text(
-                                    "PRIVATE MEDIA STUDIO",
-                                    style = EditorialEyebrowStyle,
-                                    color = InkMuted
-                                )
-                            }
-                            Row(
-                                Modifier.clip(RoundedCornerShape(999.dp))
-                                    .background(InkText.copy(alpha = 0.07f))
-                                    .border(1.dp, InkLine.copy(alpha = 0.8f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    Modifier.size(6.dp).clip(CircleShape).background(
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    )
-                                )
-                                Text(
-                                    "本地引擎",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = InkText
-                                )
-                            }
-                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "媒体下载器",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
                             Box {
                                 IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(40.dp)) {
                                     Icon(
                                         Icons.Outlined.MoreVert,
                                         contentDescription = "更多输入选项",
-                                        tint = InkText
+                                        tint = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                                 DropdownMenu(
@@ -217,19 +170,6 @@ fun HomeScreen(
                             }
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                "把喜欢的内容，\n留在本地。",
-                                style = MaterialTheme.typography.displaySmall,
-                                color = InkText
-                            )
-                            Text(
-                                "粘贴链接或整段分享文本，解析后自由选择格式。\n支持单个或多个链接，全部处理都在本机完成。",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = InkMuted
-                            )
-                        }
-
                         OutlinedTextField(
                             value = url,
                             onValueChange = onUrlChange,
@@ -238,7 +178,7 @@ fun HomeScreen(
                             leadingIcon = {
                                 Icon(
                                     Icons.Outlined.Link, contentDescription = null,
-                                    tint = InkBlue, modifier = Modifier.size(20.dp)
+                                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)
                                 )
                             },
                             trailingIcon = {
@@ -246,7 +186,7 @@ fun HomeScreen(
                                     IconButton(onClick = { onUrlChange("") }) {
                                         Icon(
                                             Icons.Outlined.Close, contentDescription = "清空输入",
-                                            tint = InkMuted, modifier = Modifier.size(19.dp)
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp)
                                         )
                                     }
                                 }
@@ -255,22 +195,22 @@ fun HomeScreen(
                             maxLines = 5,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                             shape = RoundedCornerShape(18.dp),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkText),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = InkText,
-                                unfocusedTextColor = InkText,
-                                focusedContainerColor = Color(0xFF080C12),
-                                unfocusedContainerColor = Color(0xFF080C12),
-                                disabledContainerColor = Color(0xFF080C12),
-                                cursorColor = InkBlue,
-                                focusedBorderColor = InkBlue,
-                                unfocusedBorderColor = InkLine,
-                                focusedPlaceholderColor = InkMuted.copy(alpha = 0.72f),
-                                unfocusedPlaceholderColor = InkMuted.copy(alpha = 0.72f),
-                                focusedLeadingIconColor = InkBlue,
-                                unfocusedLeadingIconColor = InkBlue,
-                                focusedTrailingIconColor = InkMuted,
-                                unfocusedTrailingIconColor = InkMuted
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                cursorColor = MaterialTheme.colorScheme.primary,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+                                unfocusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+                                focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
 
@@ -279,22 +219,22 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(InkBlue))
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                                 Text(
                                     "已识别 ${links.size} 条链接",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = InkBlue
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             singleLink != null -> Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(InkBlue))
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
                                 Text(
                                     "已识别 1 条链接 · ${if (singleIsBili) "哔哩哔哩" else hostOf(singleLink)}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = InkBlue,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -311,8 +251,8 @@ fun HomeScreen(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(16.dp),
-                                    color = InkRaised.copy(alpha = 0.82f),
-                                    border = BorderStroke(1.dp, InkLine)
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(start = 13.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -323,24 +263,24 @@ fun HomeScreen(
                                             Icons.Outlined.ContentPaste,
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp),
-                                            tint = InkBlue
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                             Text(
                                                 "剪贴板中有链接",
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = InkText
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
                                                 hostOf(detected),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = InkMuted,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                         TextButton(onClick = { onUrlChange(detected) }) {
-                                            Text("填入", color = InkBlue, style = MaterialTheme.typography.labelLarge)
+                                            Text("填入", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                 }
@@ -351,8 +291,8 @@ fun HomeScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(18.dp),
-                                color = InkRaised.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, InkLine)
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Column(
                                     Modifier.padding(12.dp),
@@ -372,7 +312,7 @@ fun HomeScreen(
                                                 matchedTask?.title?.takeIf { it.isNotBlank() }
                                                     ?: if (singleIsBili) "哔哩哔哩链接" else "已识别媒体链接",
                                                 style = MaterialTheme.typography.titleSmall,
-                                                color = InkText,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -382,7 +322,7 @@ fun HomeScreen(
                                                     hostOf(singleLink)
                                                 ).joinToString(" · "),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = InkMuted,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -437,23 +377,6 @@ fun HomeScreen(
                             icon = Icons.Outlined.Search,
                             modifier = Modifier.fillMaxWidth()
                         )
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Shield,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                                tint = InkMuted
-                            )
-                            Text(
-                                "本机解析 · 无广告 · 无遥测",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkMuted
-                            )
-                        }
                     }
                 }
             }
@@ -461,10 +384,7 @@ fun HomeScreen(
             if (recentQueries.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EditorialSectionHeader(
-                            title = "最近使用",
-                            eyebrow = "RECENT"
-                        )
+                        EditorialSectionHeader(title = "最近使用")
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(end = 4.dp)
@@ -505,7 +425,6 @@ fun HomeScreen(
                 item {
                     EditorialSectionHeader(
                         title = "最近任务",
-                        eyebrow = "LIBRARY",
                         actionText = "全部记录",
                         onAction = onShowDownloads
                     )
@@ -520,72 +439,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            } else {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EditorialSectionHeader(title = "为本地而设计", eyebrow = "WHY IT FEELS DIFFERENT")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StudioPromise(
-                                icon = Icons.Outlined.Download,
-                                title = "自由格式",
-                                detail = "画质、音轨与封装",
-                                modifier = Modifier.weight(1f)
-                            )
-                            StudioPromise(
-                                icon = Icons.Outlined.Shield,
-                                title = "隐私优先",
-                                detail = "无广告与遥测",
-                                modifier = Modifier.weight(1f)
-                            )
-                            StudioPromise(
-                                icon = Icons.Outlined.Schedule,
-                                title = "自动追更",
-                                detail = "订阅频道与队列",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudioPromise(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    detail: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            Modifier.padding(horizontal = 11.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    icon, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    detail, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
             }
         }
     }
