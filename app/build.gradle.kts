@@ -90,6 +90,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.ytdlp.android)
     implementation("io.github.deniscerri:ytdlnis_packages.aria2c:3.1.0")
+    implementation("io.github.deniscerri:ytdlnis_packages.ffmpeg:9.0.2-1")
     implementation(libs.zxing.core)
     implementation(libs.coil.compose)
     implementation(libs.media3.exoplayer)

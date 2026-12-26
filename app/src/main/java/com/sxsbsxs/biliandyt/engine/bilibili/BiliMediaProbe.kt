@@ -80,7 +80,12 @@ class BiliMediaProbe(
                 ?: throw IllegalArgumentException("链接指定的P${currentPage}不存在，请检查B站分P编号。")
             // BiliApi owns the bounded anonymous quality fallback. Do not add a second qn
             // loop here: that would multiply playurl requests for every probe.
-            val playInfo = api.getPlayUrl(resolvedAid, pageForProbe.cid, 80).optJSONObject("data")
+            val playInfo = api.getPlayUrl(
+                resolvedAid,
+                pageForProbe.cid,
+                80,
+                bvid = resolvedBvid
+            ).optJSONObject("data")
 
             val qualityNames = buildMap {
                 val labels = playInfo?.optJSONArray("accept_description")

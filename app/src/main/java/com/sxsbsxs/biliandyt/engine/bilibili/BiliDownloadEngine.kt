@@ -77,7 +77,7 @@ class BiliDownloadEngine(
         // Bilibili remains on the native Kotlin/OkHttp pipeline. BiliApi owns the
         // WBI retry and anonymous public-quality fallback; no yt-dlp or Python is started.
         val audioOnly = settings.downloadMode == YoutubeDownloadSettings.AUDIO_ONLY
-        val playUrl = resolvePlayUrl(video.aid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, audioOnly)
+        val playUrl = resolvePlayUrl(video.aid, video.bvid, video.cid, task.quality, settings.preferredVideoCodec, settings.autoRefreshExpiredUrls, audioOnly)
         DownloadLogStore.append(
             appContext,
             task.id,
@@ -233,6 +233,7 @@ class BiliDownloadEngine(
         val title = data.optString("title", "bilibili_video").ifBlank { "bilibili_video" }
         return Video(
             aid = data.optLong("aid"),
+            bvid = data.optString("bvid").ifBlank { bvid.orEmpty() },
             cid = cid,
             title = title,
             partTitle = page?.optString("part")?.takeIf(String::isNotBlank).orEmpty(),
@@ -254,11 +255,11 @@ class BiliDownloadEngine(
         )
     }
 
-    private fun resolvePlayUrl(aid: Long, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean, audioOnly: Boolean = false): PlayUrl {
+    private fun resolvePlayUrl(aid: Long, bvid: String, cid: Long, requestedQuality: String?, preferredCodec: String, autoRefresh: Boolean, audioOnly: Boolean = false): PlayUrl {
         val requestedQn = BiliQualityCatalog.fromSelection(requestedQuality)?.qn
             ?: requestedQuality?.filter(Char::isDigit)?.toIntOrNull()
             ?: 127
-        val json = biliApi.getPlayUrl(aid, cid, requestedQn, autoRefresh)
+        val json = biliApi.getPlayUrl(aid, cid, requestedQn, autoRefresh, bvid)
         val data = json.optJSONObject("data")
             ?: throw IllegalStateException(
                 "B站接口响应缺少data字段：" + json.optString("message", "未知错误")
@@ -750,6 +751,7 @@ class BiliDownloadEngine(
 
     private data class Video(
         val aid: Long,
+        val bvid: String,
         val cid: Long,
         val title: String,
         val partTitle: String = "",

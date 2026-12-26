@@ -1210,8 +1210,10 @@ private fun AppContent(
                         val safeArgs = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpArgumentPolicy.validate(tokens)
                         val directory = java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads")
                             .apply { if (!isDirectory) mkdirs() }
+                        val ffmpegExecutable = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFfmpegRuntime.install(context)
                         val req = dev.ffmpegkit_maintained.ytdlp.YtDlpRequest(targetUrl)
                             .addOption("--newline")
+                            .addOption("--ffmpeg-location", ffmpegExecutable.absolutePath)
                             .setOutputTemplate(java.io.File(directory, "custom-%(title).180B.%(ext)s").absolutePath)
                         com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpPluginInstaller.install(context)
                             .forEach { req.addOption("--plugin-dirs", it.absolutePath) }

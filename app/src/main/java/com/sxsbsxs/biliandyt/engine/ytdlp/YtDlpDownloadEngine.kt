@@ -89,6 +89,7 @@ class YtDlpDownloadEngine(
             "downloads"
         ).apply { check(isDirectory || mkdirs()) { "无法创建下载目录" } }
         val pluginDirectories = YtDlpPluginInstaller.install(appContext)
+        val ffmpegExecutable = YtDlpFfmpegRuntime.install(appContext)
         val explicitFormat = task.format?.takeIf { it.isNotBlank() }
         val audioOnlyOutput = if (explicitFormat != null) {
             explicitFormat.startsWith("audio:")
@@ -114,6 +115,7 @@ class YtDlpDownloadEngine(
             .addOption("--socket-timeout", settings.socketTimeoutSeconds.toString())
             .setOutputTemplate(outputTemplate)
 
+        request.addOption("--ffmpeg-location", ffmpegExecutable.absolutePath)
         pluginDirectories.forEach { request.addOption("--plugin-dirs", it.absolutePath) }
         if (task.sourceType == SourceType.YOUTUBE) {
             val quickJsPath = YtDlpJavaScriptRuntime.quickJsPath(appContext)

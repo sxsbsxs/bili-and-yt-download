@@ -21,10 +21,11 @@ class BiliApiException(
 /**
  * Single HTTP/API boundary for native Bilibili business logic.
  *
- * Playurl uses WBI signing and a short-lived in-memory mixin-key cache. Anonymous requests keep
- * try_look=1 for every quality attempt: removing it makes public videos fail with "账号未登录".
- * A successful response with a lower public quality is accepted immediately. API failures use a
- * bounded quality ladder (80/64/32/16), refreshing the WBI key at most once for signature errors.
+ * Playurl uses the official non-WBI endpoint first, with signed WBI as a compatibility fallback.
+ * Anonymous requests keep try_look=1 for every quality attempt: removing it makes public videos
+ * fail with "账号未登录". A successful response with a lower public quality is accepted immediately.
+ * API failures use a bounded quality ladder (80/64/32/16), refreshing the WBI key at most once for
+ * signature errors. Anonymous nav=-101 responses may still supply the public WBI keys.
  */
 class BiliApi(
     private val client: OkHttpClient,
@@ -62,7 +63,13 @@ class BiliApi(
         return requestJson(url)
     }
 
-    fun getPlayUrl(aid: Long, cid: Long, quality: Int, allowFallback: Boolean = true): JSONObject {
+    fun getPlayUrl(
+        aid: Long,
+        cid: Long,
+        quality: Int,
+        allowFallback: Boolean = true,
+        bvid: String? = null
+    ): JSONObject {
         require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
         val requestedQn = quality.takeIf { it > 0 } ?: 80
         val hadSessionCookie = readBilibiliCookie() != null
@@ -86,7 +93,8 @@ class BiliApi(
                     cid = cid,
                     quality = attemptQn,
                     hasSessionCookie = useSessionCookie,
-                    forceRefreshWbiKey = forceRefresh
+                    forceRefreshWbiKey = forceRefresh,
+                    bvid = bvid
                 )
                 // Bilibili may return a lower public quality even for a successful qn=80
                 // request. That is a playable anonymous response, not an authentication error.
@@ -144,13 +152,61 @@ class BiliApi(
         cid: Long,
         quality: Int,
         hasSessionCookie: Boolean,
-        forceRefreshWbiKey: Boolean
+        forceRefreshWbiKey: Boolean,
+        bvid: String?
     ): JSONObject {
-        val parameters = buildPlayUrlParameters(aid, cid, quality, hasSessionCookie)
-        val mixinKey = getWbiMixinKey(forceRefreshWbiKey)
-        val url = buildPlayUrlUrl(parameters, mixinKey, System.currentTimeMillis() / 1000L)
-        val envelope = requestJsonEnvelope(url, includeSessionCookie = hasSessionCookie)
-        return decodeApiResponse(envelope.toString())
+        val parameters = buildPlayUrlParameters(aid, cid, quality, hasSessionCookie, bvid)
+        var standardFailure: Exception? = null
+        try {
+            // The official non-WBI endpoint currently returns complete DASH/DURL payloads for
+            // both anonymous and logged-in playback. WBI may return only v_voucher even with a
+            // valid signature, so it must not be the sole playback path.
+            val response = decodeApiResponse(
+                requestJsonEnvelope(
+                    buildStandardPlayUrlUrl(parameters),
+                    includeSessionCookie = hasSessionCookie
+                ).toString()
+            )
+            if (hasPlayUrlPayload(response)) return response
+            standardFailure = IllegalStateException("B站普通播放接口未返回媒体流或画质信息")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            standardFailure = failure
+        }
+
+        // Repeating the same authentication/not-found/rate-limit failure through WBI only adds
+        // requests. Other failures and voucher-only responses get one signed compatibility try.
+        val apiFailure = standardFailure as? BiliApiException
+        if (apiFailure != null && apiFailure.kind in setOf(
+                BiliApiErrorKind.AUTH_REQUIRED,
+                BiliApiErrorKind.NOT_FOUND,
+                BiliApiErrorKind.RATE_LIMITED
+            )
+        ) throw apiFailure
+
+        try {
+            val mixinKey = getWbiMixinKey(forceRefreshWbiKey)
+            val url = buildPlayUrlUrl(parameters, mixinKey, System.currentTimeMillis() / 1000L)
+            val response = decodeApiResponse(
+                requestJsonEnvelope(url, includeSessionCookie = hasSessionCookie).toString()
+            )
+            if (!hasPlayUrlPayload(response)) {
+                throw IllegalStateException("B站 WBI 播放接口仅返回验证凭证，未返回媒体流")
+            }
+            return response
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (wbiFailure: Exception) {
+            standardFailure?.let(wbiFailure::addSuppressed)
+            throw wbiFailure
+        }
+    }
+
+    private fun hasPlayUrlPayload(response: JSONObject): Boolean {
+        val data = response.optJSONObject("data") ?: return false
+        return data.has("dash") || data.has("durl") ||
+            data.has("accept_quality") || data.has("support_formats")
     }
 
     private fun getWbiMixinKey(forceRefresh: Boolean): String = synchronized(WBI_CACHE_LOCK) {
@@ -167,13 +223,15 @@ class BiliApi(
             .build()
         // WBI image keys are public. Do not let an expired account cookie prevent an
         // anonymous fallback from even obtaining the signing key.
-        val nav = decodeApiResponse(
-            requestJsonEnvelope(navUrl, includeSessionCookie = false).toString()
-        )
-        val data = nav.optJSONObject("data")
-            ?: throw IllegalStateException("B站 nav 响应缺少 data")
-        val wbi = data.optJSONObject("wbi_img")
-            ?: throw IllegalStateException("B站 nav 响应缺少 data.wbi_img")
+        val envelope = requestJsonEnvelope(navUrl, includeSessionCookie = false)
+        val data = envelope.optJSONObject("data")
+        // Anonymous nav legitimately returns code=-101 while still providing public WBI keys.
+        // Only reject the envelope when those keys are absent; do not require isLogin=true.
+        val wbi = data?.optJSONObject("wbi_img")
+        if (wbi == null) {
+            decodeApiResponse(envelope.toString())
+            throw IllegalStateException("B站 nav 响应缺少 data.wbi_img")
+        }
         val imgKey = keyFromImageUrl(wbi.optString("img_url"))
         val subKey = keyFromImageUrl(wbi.optString("sub_url"))
         val mixinKey = BiliWbiSigner.createMixinKey(imgKey, subKey)
@@ -302,12 +360,13 @@ class BiliApi(
             aid: Long,
             cid: Long,
             quality: Int,
-            hasSessionCookie: Boolean
+            hasSessionCookie: Boolean,
+            bvid: String? = null
         ): Map<String, String> {
             require(aid > 0L && cid > 0L) { "B站视频AID/CID无效" }
             require(quality > 0) { "B站画质 qn 无效" }
             return buildMap {
-                put("avid", aid.toString())
+                if (!bvid.isNullOrBlank()) put("bvid", bvid) else put("avid", aid.toString())
                 put("cid", cid.toString())
                 put("qn", quality.toString())
                 put("fnval", "4048")
@@ -316,6 +375,16 @@ class BiliApi(
                 if (!hasSessionCookie) put("try_look", "1")
             }
         }
+
+        internal fun buildStandardPlayUrlUrl(parameters: Map<String, String>): HttpUrl =
+            HttpUrl.Builder()
+                .scheme("https")
+                .host(API_HOST)
+                .addPathSegments("x/player/playurl")
+                .apply {
+                    parameters.forEach { (key, value) -> addQueryParameter(key, value) }
+                }
+                .build()
 
         internal fun buildPlayUrlUrl(
             parameters: Map<String, String>,

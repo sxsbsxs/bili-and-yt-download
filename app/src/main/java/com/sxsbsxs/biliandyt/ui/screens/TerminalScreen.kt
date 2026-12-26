@@ -112,10 +112,12 @@ fun TerminalScreen(onBack: () -> Unit) {
                     context.getExternalFilesDir(null) ?: context.filesDir,
                     "downloads"
                 ).apply { if (!isDirectory) mkdirs() }
+                val ffmpegExecutable = com.sxsbsxs.biliandyt.engine.ytdlp.YtDlpFfmpegRuntime.install(context)
                 val request = YtDlpRequest(parsed.url)
                     .addOption("--newline")
                     .addOption("--no-color")
                     .addOption("--no-playlist")
+                    .addOption("--ffmpeg-location", ffmpegExecutable.absolutePath)
                     .setOutputTemplate(File(directory, "terminal-%(title).180B.%(ext)s").absolutePath)
                 YtDlpPluginInstaller.install(context).forEach { request.addOption("--plugin-dirs", it.absolutePath) }
                 runCatching {
